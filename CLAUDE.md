@@ -42,7 +42,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 6. **Positions** are 0-based base-pair indices in code (unwrapped, any integer, so motion across a circular origin is smooth), shown 1-based. Convert with `bpToX`/`xToBp`, which subtract the camera centre first. Twist uses `i mod 10` so angles stay small.
 7. **Test the maths hardest.** New core code comes with tests; prefer property tests (fast-check). The helix tests check bond lengths, O3′–P links, H-bonds, handedness and periodicity: keep them passing.
 8. **Few dependencies.** Runtime: react, react-dom. Adding one needs a line in an ADR saying why.
-9. **Work on `dev`; ship versions from `main`.** Every push to `main` deploys genomology.com (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
+9. **Work on `dev`; ship versions from `main`.** Every push to `main` deploys genomology.org (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
 10. **One gesture, one action** (as in sp4cetime): a drag or wheel gesture moves *or* turns *or* zooms width *or* height, locked until it ends.
 11. **Same corners as sp4cetime.** New controls go in the boxes (`Pane.tsx`), in the corner where sp4cetime keeps the equivalent.
 

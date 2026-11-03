@@ -11,7 +11,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | First scope (owner, 3 Nov 2026) | Controls only to move the sequence through the viewer (hold still, or move toward 5′ or 3′; start to end; round and round if circular), to zoom the width (base pairs closer or further apart) and the height (how tall), and to turn the strand about its own axis. Zoom from atoms (molecules and their atoms, nucleotides in different colours) to blocks of sequence to gene blocks. |
 | Default sequence | PhiX174, Illumina's sequencing-run control, as Illumina's reference (NC_001422.1 plus five single-base differences). |
 | Fly mode | Not now ("can't see the point of a Fly mode at this point, but maybe later"). On the roadmap. |
-| Hosting | Owner, 3 Nov 2026: the same pathway as sp4cetime. Code in `~/genomology` on the Mac, GitHub `lampdiagnostics/genomology`, a Cloudflare Worker building from `main`, served at **genomology.com** (README "Going live"). |
+| Hosting | Owner, 3 Nov 2026: the same pathway as sp4cetime. Code in `~/genomology` on the Mac, GitHub `lampdiagnostics/genomology`, a Cloudflare Worker building from `main`, served at **genomology.org**, with genomology.com and genomology.ai redirecting to it (as sp4cetime.org). The public beta is the end of 0.2.0 (docs/ROADMAP.md "Shipping 0.2.0"). |
 | Name | Genomology (the owner's project name). Same licence pattern as sp4cetime: code Apache 2.0, docs CC BY 4.0, names trademarks. |
 
 ## 2. Architecture
@@ -49,7 +49,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 
 ## 5. Process
 
-- Owner, 3 Nov 2026: **don't ship each change.** Changes collect on the `dev` branch and in the preview page; a version (next: 0.2.0) ships to genomology.com when the owner says so, by merging `dev` into `main` and tagging it. 0.1.0 includes the wireframe atoms.
+- Owner, 3 Nov 2026: **don't ship each change.** Changes collect on the `dev` branch and in the preview page; a version (next: 0.2.0) ships to genomology.org when the owner says so, by merging `dev` into `main` and tagging it. 0.1.0 includes the wireframe atoms.
 
 - `npm run check` before every commit; property tests on the maths; screenshots of every level, theme and a phone before calling visual work done.
 

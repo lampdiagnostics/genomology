@@ -44,16 +44,17 @@ Above the molecule a ruler numbers the positions, with the origin of a circular 
 - **Stretching** is allowed (width and height zoom separately); the top-left box says when the picture is not in its true shape.
 - **PhiX174** as Illumina's reference: NC_001422.1 with five single-base differences ([content/sequences/CREDITS.md](content/sequences/CREDITS.md)); the genes from NC_001422.1, checked to start with a start codon and end with a stop codon. Single-stranded in the virus; shown as the double-stranded replicative form.
 
-## Going live
+## Going live (0.2.0: the public beta)
 
-Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.com**. The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
+Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**, with genomology.com and genomology.ai redirecting to it. The public beta is the end of 0.2.0; the step-by-step list is in [docs/ROADMAP.md](docs/ROADMAP.md) ("Shipping 0.2.0"). The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
 1. **GitHub.** `lampdiagnostics/genomology`, public; CI (typecheck, tests, build, bundle budget) runs on every push.
 2. **Cloudflare Workers.** A Worker `genomology` builds from GitHub on every push to `main` (build `npm run build`, deploy `npx wrangler deploy`, `NODE_VERSION=22`; `wrangler.jsonc` serves `dist` as a single-page app, `public/_headers` sets caching and safety headers). Temporary address: genomology.lampdiagnostics.workers.dev.
-3. **Domain.** `genomology.com` and `www.genomology.com` attached as custom domains, HTTPS automatic.
-4. **Page counts** (optional, as sp4cetime): Cloudflare Web Analytics, anonymous, no cookies.
+3. **Domain.** `genomology.org` and `www.genomology.org` attached as custom domains, HTTPS automatic; genomology.com and genomology.ai (and `www`) redirect permanently to genomology.org.
+4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.
+5. **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox.
 
-**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.2.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.com.
+**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.2.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.org.
 
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 
@@ -91,7 +92,7 @@ docs/         ROADMAP.md (to-do lists), adr/ (architecture decisions).
 
 ## Where it is going
 
-The to-do list is in [docs/ROADMAP.md](docs/ROADMAP.md): other sequences (paste or open FASTA/GenBank, linear chromosomes, plasmids), codons and reading frames, proteins under their genes, capture (screenshots, GIFs, videos) and paths as in sp4cetime, A- and Z-DNA, and later a 3D Fly mode and Genomology as sp4cetime's **Cellular** mode on the shared spheres model.
+The to-do list is in [docs/ROADMAP.md](docs/ROADMAP.md): 0.2.0 ends with the public beta on genomology.org; then other sequences (paste or open FASTA/GenBank, linear chromosomes, plasmids), codons and reading frames, proteins under their genes, capture (screenshots, GIFs, videos) and paths as in sp4cetime, A- and Z-DNA, and later a 3D Fly mode and Genomology as sp4cetime's **Cellular** mode on the shared spheres model.
 
 ## Licence
 

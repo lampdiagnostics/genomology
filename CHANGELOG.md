@@ -1,10 +1,11 @@
 # Changelog
 
-Versions carry a leading zero until the public launch, which will be 1.0. Changes collect on the `dev` branch; a version ships to genomology.com when it is merged to `main` and tagged.
+Versions carry a leading zero until the public launch, which will be 1.0. Changes collect on the `dev` branch; a version ships to genomology.org when it is merged to `main` and tagged.
 
 ## Unreleased (0.2.0, on `dev`)
 
-- (nothing yet)
+- The site's address is now genomology.org (genomology.com and genomology.ai will redirect to it).
+- The road to the public beta is in docs/ROADMAP.md: 0.2.0 ends with genomology.org live.
 
 ## 0.1.0 — 2026-11-03
 
