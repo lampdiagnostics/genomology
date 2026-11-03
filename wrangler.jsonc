@@ -1,0 +1,11 @@
+// Cloudflare deployment: static assets only, no server code.
+// The Worker `genomology` builds from GitHub on every push to `main`
+// (build `npm run build`, deploy `npx wrangler deploy`, NODE_VERSION=22).
+{
+  "name": "genomology",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

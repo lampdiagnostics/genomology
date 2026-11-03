@@ -1,5 +1,12 @@
 node_modules/
 dist/
-.env*
+.wrangler/
+coverage/
 *.log
 .DS_Store
+.env
+.env.*
+
+# Transfer files used when working from a linked cloud session
+*.bundle
+.gn-*.tgz

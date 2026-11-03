@@ -44,6 +44,17 @@ Above the molecule a ruler numbers the positions, with the origin of a circular 
 - **Stretching** is allowed (width and height zoom separately); the top-left box says when the picture is not in its true shape.
 - **PhiX174** as Illumina's reference: NC_001422.1 with five single-base differences ([content/sequences/CREDITS.md](content/sequences/CREDITS.md)); the genes from NC_001422.1, checked to start with a start codon and end with a stop codon. Single-stranded in the virus; shown as the double-stranded replicative form.
 
+## Going live
+
+Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.com**. The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
+
+1. **GitHub.** `lampdiagnostics/genomology`, public; CI (typecheck, tests, build, bundle budget) runs on every push.
+2. **Cloudflare Workers.** A Worker `genomology` builds from GitHub on every push to `main` (build `npm run build`, deploy `npx wrangler deploy`, `NODE_VERSION=22`; `wrangler.jsonc` serves `dist` as a single-page app, `public/_headers` sets caching and safety headers). Temporary address: genomology.lampdiagnostics.workers.dev.
+3. **Domain.** `genomology.com` and `www.genomology.com` attached as custom domains, HTTPS automatic.
+4. **Page counts** (optional, as sp4cetime): Cloudflare Web Analytics, anonymous, no cookies.
+
+What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
+
 ## Run it
 
 Requires Node 22 or newer.
