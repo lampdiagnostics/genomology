@@ -8,7 +8,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
 - Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
 - It moves along the sequence at a chosen pace toward 5′ or 3′; circular sequences wrap for ever, linear ones stop at their ends.
-- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0**. Default sequence PhiX174 (Illumina's control). No Fly mode yet (owner: "maybe later").
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 in progress on `dev`. Default sequence PhiX174 (Illumina's control). No Fly mode yet (owner: "maybe later").
 
 ## Commands
 
@@ -42,7 +42,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 6. **Positions** are 0-based base-pair indices in code (unwrapped, any integer, so motion across a circular origin is smooth), shown 1-based. Convert with `bpToX`/`xToBp`, which subtract the camera centre first. Twist uses `i mod 10` so angles stay small.
 7. **Test the maths hardest.** New core code comes with tests; prefer property tests (fast-check). The helix tests check bond lengths, O3′–P links, H-bonds, handedness and periodicity: keep them passing.
 8. **Few dependencies.** Runtime: react, react-dom. Adding one needs a line in an ADR saying why.
-9. **Small commits to `main`, always deployable.** CI runs typecheck, tests, build and a 150 KB gzipped JS budget.
+9. **Work on `dev`; ship versions from `main`.** Every push to `main` deploys genomology.com (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
 10. **One gesture, one action** (as in sp4cetime): a drag or wheel gesture moves *or* turns *or* zooms width *or* height, locked until it ends.
 11. **Same corners as sp4cetime.** New controls go in the boxes (`Pane.tsx`), in the corner where sp4cetime keeps the equivalent.
 
@@ -52,7 +52,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - Keep `aria-label`s and keyboard controls working. Respect `prefers-reduced-motion` (flights and tweens jump).
 - UI text and docs in plain language; Canadian/British spelling is fine.
 - Licences: code Apache 2.0, docs CC BY 4.0; anything added must be compatible (MIT, BSD, Apache; data public domain or CC BY; no GPL/AGPL code). Record each new source in NOTICE and `content/**/CREDITS.md`.
-- Each version: bump `package.json` (0.x.y until the public launch), add a CHANGELOG entry written for the user, update or add an ADR for architectural changes, tag `v0.x.y`.
+- Each change: a line under "Unreleased" in CHANGELOG.md, written for the user. Each version (when the owner ships): move those lines under the version heading, bump `package.json` (0.x.0 until the public launch), update or add an ADR for architectural changes, merge `dev` → `main`, tag `v0.x.0`.
 
 ## Working with the owner
 
@@ -64,5 +64,5 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 
 - `npm run check` passes; new maths has tests; the bundle budget holds.
 - Visual changes checked in screenshots.
-- CHANGELOG entry and version bump; ADR for architectural changes; DECISIONS.md updated if a decision changed.
+- A CHANGELOG line under Unreleased; ADR for architectural changes; DECISIONS.md updated if a decision changed. Committed to `dev`, not `main`.
 - Credits and licences recorded for any new code or data.

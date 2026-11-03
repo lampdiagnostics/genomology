@@ -1,6 +1,6 @@
 {
   "name": "genomology",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Genomology: a zoomable, true-geometry view of a DNA sequence, from atoms to genes. A companion to sp4cetime.",

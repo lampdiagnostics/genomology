@@ -53,6 +53,8 @@ Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.com**.
 3. **Domain.** `genomology.com` and `www.genomology.com` attached as custom domains, HTTPS automatic.
 4. **Page counts** (optional, as sp4cetime): Cloudflare Web Analytics, anonymous, no cookies.
 
+**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.2.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.com.
+
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 
 ## Run it

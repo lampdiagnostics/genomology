@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0, 3 November 2026.
+What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 in progress on `dev`.
 
 ## 1. Product
 
@@ -48,6 +48,8 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 - The Width buttons set a matching height (true shape for atoms, a slim band for genes); scroll and pinch change width and height separately. (Choice made in 0.1.0 after trying width-only presets: zooming out left a band hundreds of times too tall. Easy to reverse.)
 
 ## 5. Process
+
+- Owner, 3 Nov 2026: **don't ship each change.** Changes collect on the `dev` branch and in the preview page; a version (next: 0.2.0) ships to genomology.com when the owner says so, by merging `dev` into `main` and tagging it. 0.1.0 includes the wireframe atoms.
 
 - `npm run check` before every commit; property tests on the maths; screenshots of every level, theme and a phone before calling visual work done.
 
