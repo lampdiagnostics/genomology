@@ -1,0 +1,20 @@
+{
+  "id": "colour",
+  "name": "Colour",
+  "background": "#0d0221",
+  "outside": "#05000f",
+  "ink": "#f6e8ff",
+  "muted": "#b49bd0",
+  "grid": "rgba(255,113,206,0.14)",
+  "gridLabel": "rgba(255,170,230,0.8)",
+  "origin": "#01cdfe",
+  "panel": "rgba(26,6,52,0.84)",
+  "panelBorder": "rgba(255,113,206,0.25)",
+  "accent": "#ff71ce",
+  "nucleotides": { "A": "#39ff9f", "C": "#01cdfe", "G": "#fffb96", "T": "#ff3f8e", "N": "#b49bd0" },
+  "backbone": "#b967ff",
+  "hbond": "rgba(255,230,255,0.6)",
+  "fog": 0.6,
+  "elementShift": 0.18,
+  "genes": ["#01cdfe", "#ff71ce", "#05ffa1", "#b967ff", "#fffb96", "#ff9e6e", "#7cf3ff", "#ff5ea0", "#c3ff6e", "#9b8cff", "#ffd36e"]
+}

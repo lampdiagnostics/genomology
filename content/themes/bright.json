@@ -1,0 +1,20 @@
+{
+  "id": "bright",
+  "name": "Bright",
+  "background": "#f7f4ec",
+  "outside": "#e9e4d6",
+  "ink": "#1d2230",
+  "muted": "#5d6475",
+  "grid": "rgba(40,50,70,0.12)",
+  "gridLabel": "rgba(40,50,70,0.7)",
+  "origin": "#1f5fbf",
+  "panel": "rgba(252,250,244,0.9)",
+  "panelBorder": "rgba(0,0,0,0.12)",
+  "accent": "#1f5fbf",
+  "nucleotides": { "A": "#1f8a3b", "C": "#1f5fbf", "G": "#c98a00", "T": "#c0392b", "N": "#7a7f8c" },
+  "backbone": "#3a4152",
+  "hbond": "rgba(30,34,48,0.55)",
+  "fog": 0.55,
+  "elementShift": -0.14,
+  "genes": ["#1f5fbf", "#7b3fb5", "#c45a1d", "#138a72", "#a07a00", "#b83268", "#4b8a1f", "#3f55c4", "#b86b00", "#1488a8", "#8f4b8f"]
+}

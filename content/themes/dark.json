@@ -1,0 +1,20 @@
+{
+  "id": "dark",
+  "name": "Dark",
+  "background": "#05070d",
+  "outside": "#000000",
+  "ink": "#e6e9f2",
+  "muted": "#8a93a6",
+  "grid": "rgba(140,160,200,0.13)",
+  "gridLabel": "rgba(170,185,215,0.75)",
+  "origin": "#7cc4ff",
+  "panel": "rgba(12,16,26,0.84)",
+  "panelBorder": "rgba(255,255,255,0.09)",
+  "accent": "#7cc4ff",
+  "nucleotides": { "A": "#4cc66a", "C": "#4a8fe7", "G": "#f2b33d", "T": "#e5534b", "N": "#8a93a6" },
+  "backbone": "#c9d1e0",
+  "hbond": "rgba(230,235,245,0.55)",
+  "fog": 0.62,
+  "elementShift": 0.16,
+  "genes": ["#7cc4ff", "#c58cff", "#ff9e6e", "#6fe0c8", "#f7d774", "#ff7aa8", "#9fd36a", "#8aa2ff", "#ffb347", "#5fd0f0", "#e0a0e0"]
+}

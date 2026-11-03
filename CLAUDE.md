@@ -1,0 +1,68 @@
+# Working on Genomology
+
+Context for any AI assistant or human picking this project up cold. Read this file, then [DECISIONS.md](DECISIONS.md). [README.md](README.md) has the general direction; [docs/adr/](docs/adr/) has the reasoning behind each architectural choice; [CHANGELOG.md](CHANGELOG.md) has the history.
+
+## What this is (in five lines)
+
+- A static web app: a zoomable view of a DNA sequence as its true double helix, lying horizontally across a round (or full) window, the companion to sp4cetime and built on its bones (corner boxes, three themes as data, a pure `src/core`, one gesture one action, every frame a pure function).
+- The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
+- Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
+- It moves along the sequence at a chosen pace toward 5′ or 3′; circular sequences wrap for ever, linear ones stop at their ends.
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0**. Default sequence PhiX174 (Illumina's control). No Fly mode yet (owner: "maybe later").
+
+## Commands
+
+- `npm install` then `npm run dev` (http://localhost:5173).
+- `npm run check`: typecheck + tests + build. **Must pass before every commit.**
+- `npm run single`: also writes `dist/genomology.html`, the whole app in one file.
+- `python3 -I scripts/build_phix.py …`, `build_fiber.py …`: rebuild the data (usage in each file's header). Outputs are committed.
+
+## Where things live
+
+| Path | What |
+| --- | --- |
+| `src/core/fiber.ts` | Generated: one nucleotide of each base in cylindrical coordinates (r, φ, z), Arnott B-DNA. |
+| `src/core/helix.ts` | Templates for each base on each strand (atoms, covalent bonds by distance), placing an atom of base pair i with a roll, H-bond lists, the strand directions, constants (RISE, TWIST, radii). |
+| `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene lanes, prefix-sum composition. |
+| `src/core/camera.ts` | `Camera = { centre, pxPerBp, pxPerAng, roll }`, bp ↔ x, zoom about a point, true shape, limits. |
+| `src/core/lod.ts` | Level weights from the width zoom, level names, the Width presets and the heights they set. |
+| `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights. |
+| `src/core/render.ts` | `drawFrame(ctx, input)`: ruler, atoms (depth bins, sprites), ladder, blocks, genes, letters, 5′/3′ tags. Pure apart from the context and the sprite source passed in. |
+| `src/core/ticks.ts`, `colour.ts`, `theme.ts` | Ruler steps and labels; colour maths; `parseTheme`. |
+| `src/app/` | `App.tsx` (page, keys, hidden state), `Pane.tsx` (the four boxes), `DnaCanvas.tsx` (frame loop, gestures, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`. |
+| `content/themes/*.json`, `content/sequences/*.json` | Themes and sequences as data, validated on load. |
+
+## Rules
+
+1. **`src/core/` is pure TypeScript.** No React, no DOM except the canvas context (and the `SpriteSource` interface) passed into `drawFrame`. Everything there is unit-testable in Node.
+2. **Every frame is a pure function of (camera, sequence, theme, window).** Motion is an anchor plus speed × elapsed clock time; flights and tweens are functions of time. No accumulated animation state in renderers.
+3. **The geometry is the model's.** Atom positions come only from `fiber.ts` through `helix.ts`. Never hand-place atoms or "fix" a look by moving them; change the look through colour, size, shading or level of detail.
+4. **Be honest.** Say on screen when the picture is stretched; say in How to that the helix is an ideal fiber model (10 bp a turn; ~10.5 in solution). Never draw something that is not in the data (no invented genes, no hydrogens we do not have).
+5. **Themes are data.** A theme changes how things look, never where they are. Three themes (Dark, Bright, Colour) apply to everything.
+6. **Positions** are 0-based base-pair indices in code (unwrapped, any integer, so motion across a circular origin is smooth), shown 1-based. Convert with `bpToX`/`xToBp`, which subtract the camera centre first. Twist uses `i mod 10` so angles stay small.
+7. **Test the maths hardest.** New core code comes with tests; prefer property tests (fast-check). The helix tests check bond lengths, O3′–P links, H-bonds, handedness and periodicity: keep them passing.
+8. **Few dependencies.** Runtime: react, react-dom. Adding one needs a line in an ADR saying why.
+9. **Small commits to `main`, always deployable.** CI runs typecheck, tests, build and a 150 KB gzipped JS budget.
+10. **One gesture, one action** (as in sp4cetime): a drag or wheel gesture moves *or* turns *or* zooms width *or* height, locked until it ends.
+11. **Same corners as sp4cetime.** New controls go in the boxes (`Pane.tsx`), in the corner where sp4cetime keeps the equivalent.
+
+## Conventions
+
+- TypeScript strict, including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+- Keep `aria-label`s and keyboard controls working. Respect `prefers-reduced-motion` (flights and tweens jump).
+- UI text and docs in plain language; Canadian/British spelling is fine.
+- Licences: code Apache 2.0, docs CC BY 4.0; anything added must be compatible (MIT, BSD, Apache; data public domain or CC BY; no GPL/AGPL code). Record each new source in NOTICE and `content/**/CREDITS.md`.
+- Each version: bump `package.json` (0.x.y until the public launch), add a CHANGELOG entry written for the user, update or add an ADR for architectural changes, tag `v0.x.y`.
+
+## Working with the owner
+
+- Same as sp4cetime's CLAUDE.md: they describe what they want to see, often visually. Build it, show screenshots, then ask. They change their minds after trying things; keep DECISIONS.md current.
+- They work on a Mac and run `npm run dev` themselves. Never run `npm install` in their Mac folder from a Linux shell; verify in a copy elsewhere.
+- Verify visual work with real screenshots (Playwright + Chromium) at every level (Atoms, Base pairs, Sequence, Genes, Whole), in all three themes and on a phone-sized window, before saying it works.
+
+## Definition of done
+
+- `npm run check` passes; new maths has tests; the bundle budget holds.
+- Visual changes checked in screenshots.
+- CHANGELOG entry and version bump; ADR for architectural changes; DECISIONS.md updated if a decision changed.
+- Credits and licences recorded for any new code or data.

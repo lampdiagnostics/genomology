@@ -1,0 +1,21 @@
+Genomology
+Copyright 2026 Lamp Diagnostics
+
+Based on sp4cetime (https://sp4cetime.org) by Lamp Diagnostics.
+If you build on this code, please keep this NOTICE and credit
+"Based on Genomology, a companion to sp4cetime, by Lamp Diagnostics".
+
+This product includes data from:
+
+- B-DNA fiber model coordinates: S. Arnott and D. W. L. Hukins, "Optimised parameters
+  for A-DNA and B-DNA", Biochem. Biophys. Res. Commun. 47 (1972) 1504-1509; as
+  tabulated for `abdna` in Amber NAB's fd_helix.nab and transcribed in David O'Connor's
+  mol_defs (src/molecules/nucleic_acid/b_dna_coordinates.rs). Published scientific data.
+  Built into src/core/fiber.ts by scripts/build_fiber.py.
+
+- Bacteriophage phiX174: NCBI RefSeq NC_001422.1 (genes; NCBI data, public domain) and
+  Illumina's PhiX control reference sequence (the same genome with five single-base
+  differences). Built into content/sequences/phix-illumina.json by scripts/build_phix.py.
+  See content/sequences/CREDITS.md.
+
+Runtime dependencies: React (MIT).
