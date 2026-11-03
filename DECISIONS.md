@@ -31,7 +31,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | --- | --- |
 | Helix | B-DNA fiber model: rise 3.38 Å, twist 36° (10 bp a turn), right-handed; P at 8.97 Å, outer radius ~10.3 Å (phosphate oxygens). Solution B-DNA (~10.5 bp a turn, ~34.3°) noted in How to as a known difference. |
 | Axes | Screen right = 5′→3′ along strand I; (s, y, depth) right-handed; orthographic projection; roll about the helix axis. |
-| Atoms | Heavy atoms only (no hydrogens in the model). Ball radii about a third of van der Waals: C 0.66, N 0.62, O 0.60, P 0.90 Å. |
+| Atoms | Owner, 3 Nov 2026: a wireframe skeleton (bonds, constant line width) under round balls; zoom stretches the skeleton, never the balls (ball scale = the smaller of the two px-per-Å scales, so balls stay round and are never larger than in the true shape). Heavy atoms only (no hydrogens in the model). Ball radii about a third of van der Waals: C 0.66, N 0.62, O 0.60, P 0.90 Å. |
 | Colours | Nucleotides as in genome browsers: A green, C blue, G amber, T red. Base atoms full colour; sugar and phosphate mixed toward the theme's backbone colour; N, O, P lightened (darkened in Bright) relative to C. |
 | H-bonds | A·T: N6–O4, N1–N3. G·C: O6–N4, N1–N3, N2–O2. Dashed. |
 | Strand directions | Strand I O3′(i) → P(i+1); strand II O3′(i) → P(i−1) (antiparallel). |

@@ -28,12 +28,12 @@ export function HelpDialog({ onClose, theme }: { onClose: () => void; theme: The
         <h3>What you see as you zoom out</h3>
         <ul>
           <li>
-            <b>Atoms:</b> every atom, as balls and sticks, coloured by nucleotide:{' '}
+            <b>Atoms:</b> every atom, as a wireframe of its bonds with a round ball on each atom, coloured by nucleotide:{' '}
             <span style={{ color: nt.A }}>A</span>, <span style={{ color: nt.C }}>C</span>,{' '}
             <span style={{ color: nt.G }}>G</span>, <span style={{ color: nt.T }}>T</span>. Each base is in its
             nucleotide's full colour, its sugar and phosphate paler; nitrogen, oxygen and phosphorus are
             lighter than carbon. Dashed lines are the hydrogen bonds that hold each pair together (two for
-            A·T, three for G·C). Hydrogen atoms are not drawn.
+            A·T, three for G·C). Hydrogen atoms are not drawn. Zooming stretches the wireframe, never the balls, so when the picture is stretched the bonds show between them.
           </li>
           <li><b>Base pairs:</b> the two backbones (through the phosphorus atoms) and a rung for each pair, half in each base's colour. The wide and narrow gaps between the backbones are the major and minor grooves.</li>
           <li><b>Sequence:</b> a band of colour blocks, the upper half the upper strand and the lower half its complement; each block mixes the colours of the bases in it (1, 2, 5, 10 … bp a block, as the box says).</li>

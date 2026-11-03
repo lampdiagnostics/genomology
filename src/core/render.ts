@@ -171,15 +171,25 @@ function depthBin(depth: number): number {
 }
 
 // ---------------------------------------------------------------------------------------
-// Atoms: ball and stick, every atom of the Arnott B-DNA model, drawn back to front.
+// Atoms: every atom of the Arnott B-DNA model, drawn back to front as a wireframe skeleton
+// (the bonds) with round balls on its joints. Zooming stretches the skeleton (atom positions
+// follow the width and height zooms separately) but never the balls: they stay round, sized
+// by the smaller of the two scales, so a stretched molecule opens up to show its wireframe.
 
-interface AtomItem { x: number; y: number; depth: number; rx: number; ry: number; sprite: CanvasImageSource }
+interface AtomItem { x: number; y: number; depth: number; r: number; sprite: CanvasImageSource }
+
+/** Pixels per Å for balls and line widths: the smaller of the two zoom scales, so balls
+ * never distort and are never larger than in the true shape. */
+export function ballScale(pxPerAngAlong: number, pxPerAngAcross: number): number {
+  return Math.min(pxPerAngAlong, pxPerAngAcross);
+}
 
 function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, cy: number, alpha: number): void {
   const { camera: cam, theme, seq, sprites, width: W } = input;
   const p = cam.pxPerBp;
   const sx = p / RISE; // px per Å along the axis
   const sy = cam.pxPerAng; // px per Å across it
+  const k = ballScale(sx, sy); // px per Å for balls and lines (never stretched)
   const i0 = Math.floor(from);
   const i1 = Math.ceil(to);
 
@@ -235,7 +245,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
         const bin = depthBin(depth);
         const r = BALL_RADIUS[ELEMENT_INDEX[a.element]]!;
         atomsByBin[bin]!.push({
-          x: s[k * 3]!, y: s[k * 3 + 1]!, depth, rx: r * sx, ry: r * sy,
+          x: s[k * 3]!, y: s[k * 3 + 1]!, depth, r: r * k,
           sprite: spriteFor(shown, a.part, a.element, bin),
         });
       }
@@ -284,7 +294,8 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
-  const bondWidth = Math.max(0.8, 0.24 * Math.sqrt(sx * sy));
+  // The wireframe: thin lines of constant width, whatever the stretch.
+  const bondWidth = Math.min(3, Math.max(1, 0.2 * k));
   for (let bin = 0; bin < BINS; bin++) {
     ctx.lineWidth = bondWidth;
     ctx.setLineDash([]);
@@ -293,13 +304,13 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
       ctx.stroke(path);
     });
     ctx.lineWidth = Math.max(0.6, bondWidth * 0.6);
-    ctx.setLineDash([Math.max(1.5, sx * 0.25), Math.max(1.5, sx * 0.2)]);
+    ctx.setLineDash([Math.max(1.5, k * 0.25), Math.max(1.5, k * 0.2)]);
     ctx.strokeStyle = css(fogged(theme, hb, bin), 1);
     ctx.stroke(hbondPaths[bin]!);
     ctx.setLineDash([]);
     const items = atomsByBin[bin]!;
     items.sort((a, b) => a.depth - b.depth);
-    for (const it of items) ctx.drawImage(it.sprite, it.x - it.rx, it.y - it.ry, it.rx * 2, it.ry * 2);
+    for (const it of items) ctx.drawImage(it.sprite, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
   }
   ctx.restore();
 }

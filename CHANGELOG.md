@@ -2,6 +2,10 @@
 
 Versions carry a leading zero until the public launch, which will be 1.0.
 
+## 0.1.1 — 2026-11-03
+
+- **Atoms keep their shape when you zoom.** The molecule is now a wireframe skeleton of its bonds with round, shaded balls on the joints. Width and height zoom stretch the skeleton, never the balls, so a stretched molecule opens up to show the wireframe between the atoms instead of turning the atoms into ovals.
+
 ## 0.1.0 — 2026-11-03
 
 The first version: sp4cetime's instrument, turned from the solar system's path to a DNA molecule.
