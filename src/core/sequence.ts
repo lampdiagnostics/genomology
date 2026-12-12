@@ -108,22 +108,44 @@ export function geneLanes(seq: Sequence): number[] {
   return lanes;
 }
 
-/** Prefix counts of A, C, G, T, N along strand I, for composition of any range in O(1). */
+/** Counts of A, C, G, T, N along strand I, kept at every STRIDE-th index, so the composition
+ * of any range costs two short scans whatever the sequence's length (a 10 Mb genome keeps
+ * about 3 MB of counts, where a full prefix table would need 200 MB). */
 export interface Composition {
   readonly length: number;
   readonly circular: boolean;
-  /** prefix[b][i] = count of base b in [0, i). */
-  readonly prefix: readonly Uint32Array[];
+  readonly bases: string;
+  /** marks[k·5 + b] = count of base b in [0, k·STRIDE). */
+  readonly marks: Uint32Array;
+}
+
+export const STRIDE = 64;
+
+/** Index into BASES for a character code (anything but A, C, G, T in either case is N). */
+const CODE = new Uint8Array(256).fill(4);
+for (const [ch, k] of [['A', 0], ['C', 1], ['G', 2], ['T', 3]] as const) {
+  CODE[ch.charCodeAt(0)] = k;
+  CODE[ch.toLowerCase().charCodeAt(0)] = k;
 }
 
 export function buildComposition(seq: Sequence): Composition {
-  const n = seq.bases.length;
-  const prefix = BASES.map(() => new Uint32Array(n + 1));
+  const bases = seq.bases;
+  const n = bases.length;
+  const marks = new Uint32Array((Math.floor(n / STRIDE) + 1) * 5);
+  const run = [0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
-    const b = BASES.indexOf(toBase(seq.bases.charAt(i)));
-    for (let k = 0; k < BASES.length; k++) prefix[k]![i + 1] = prefix[k]![i]! + (k === b ? 1 : 0);
+    if (i % STRIDE === 0) marks.set(run, (i / STRIDE) * 5);
+    run[CODE[bases.charCodeAt(i) & 255]!]!++;
   }
-  return { length: n, circular: seq.circular, prefix };
+  if (n % STRIDE === 0) marks.set(run, (n / STRIDE) * 5);
+  return { length: n, circular: seq.circular, bases, marks };
+}
+
+/** Counts in [0, i) for 0 ≤ i ≤ length, written into out. */
+function prefixAt(c: Composition, i: number, out: number[]): void {
+  const k = Math.floor(i / STRIDE);
+  for (let b = 0; b < 5; b++) out[b] = c.marks[k * 5 + b]!;
+  for (let j = k * STRIDE; j < i; j++) out[CODE[c.bases.charCodeAt(j) & 255]!]!++;
 }
 
 /** Counts [A, C, G, T, N] in [start, end) of strand I. Circular sequences wrap
@@ -132,18 +154,32 @@ export function countRange(c: Composition, start: number, end: number): number[]
   const n = c.length;
   const out = [0, 0, 0, 0, 0];
   if (n === 0 || end <= start) return out;
+  const lo = [0, 0, 0, 0, 0];
+  const hi = [0, 0, 0, 0, 0];
   if (!c.circular) {
-    const a = Math.max(0, Math.min(n, start));
-    const b = Math.max(0, Math.min(n, end));
-    for (let k = 0; k < 5; k++) out[k] = c.prefix[k]![b]! - c.prefix[k]![a]!;
+    prefixAt(c, Math.max(0, Math.min(n, start)), lo);
+    prefixAt(c, Math.max(0, Math.min(n, end)), hi);
+    for (let k = 0; k < 5; k++) out[k] = hi[k]! - lo[k]!;
     return out;
   }
   // Circular: whole laps plus a remainder.
-  const at = (k: number, i: number): number => {
-    const laps = Math.floor(i / n);
-    return laps * c.prefix[k]![n]! + c.prefix[k]![i - laps * n]!;
-  };
-  for (let k = 0; k < 5; k++) out[k] = at(k, end) - at(k, start);
+  const total = [0, 0, 0, 0, 0];
+  prefixAt(c, n, total);
+  const lapsLo = Math.floor(start / n);
+  const lapsHi = Math.floor(end / n);
+  prefixAt(c, start - lapsLo * n, lo);
+  prefixAt(c, end - lapsHi * n, hi);
+  for (let k = 0; k < 5; k++) out[k] = (lapsHi - lapsLo) * total[k]! + hi[k]! - lo[k]!;
+  return out;
+}
+
+/** A coarse picture of a whole sequence: counts of A, C, G, T, N in `bins` equal slices
+ * (profile[k·5 + b]), for the small strips of the contig stack. One pass. */
+export function contigProfile(bases: string, bins: number): Uint32Array {
+  const n = bases.length;
+  const m = Math.max(1, Math.min(bins, n));
+  const out = new Uint32Array(m * 5);
+  for (let i = 0; i < n; i++) out[Math.floor((i * m) / n) * 5 + CODE[bases.charCodeAt(i) & 255]!]!++;
   return out;
 }
 

@@ -168,6 +168,18 @@ export class ViewController {
     this.changed();
   }
 
+  /** Position 1 (on a circle, the nearest way round). */
+  flyToStart(pxPerBp = this.pxPerBp): void {
+    const c = this.camera().centre;
+    this.flyTo(this.circular ? Math.round(c / this.length) * this.length : 0, pxPerBp);
+  }
+  /** Home: the opening screen. Position 1, the given width in its true shape, level, moving 5′→3′ at 2 bp/s. */
+  home(pxPerBp: number): void {
+    this.motion = { ...this.motion, speed: 2, playing: true };
+    this.flyToStart(pxPerBp);
+    this.heightTo(trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, this.height));
+    this.resetRoll();
+  }
   /** Width zoom to a preset about the middle (and, if given, a matching height). */
   zoomTo(pxPerBp: number, pxPerAng?: number): void {
     this.flyTo(this.camera().centre + (this.motion.playing ? this.motion.speed * 0.6 : 0), pxPerBp);

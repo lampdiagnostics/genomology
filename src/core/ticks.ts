@@ -43,7 +43,7 @@ export function ticks(from: number, to: number, step: number, length: number, ci
         if (index > hi) break;
         if (pos === 1) continue;
         // Skip marks crowding the origin's own mark.
-        if (length - pos < step * 0.5 && pos !== length) continue;
+        if (length - pos < step * 0.5) continue;
         out.push({ index, label: wrapIndex(index, length) + 1, origin: false });
       }
     }

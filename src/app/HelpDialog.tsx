@@ -1,12 +1,19 @@
-// ? How to: instructions, what is drawn and how sure it is, and credits. Centred, with a ×.
+// ? How to: instructions, what is drawn and how sure it is, opening files, about this beta,
+// and credits. Centred, with a ×. It can open at a section (the Beta mark opens About this beta).
 
 import { useEffect, useRef } from 'react';
+import type { HelpAt } from './App';
 import type { Theme } from '../core/theme';
 import { PHIX_DIFFERENCES } from './data';
 
-export function HelpDialog({ onClose, theme }: { onClose: () => void; theme: Theme }) {
+export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme: Theme; at: HelpAt }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    if (at === 'top') return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ref.current?.querySelector(`#about-${at}`)?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  }, [at]);
   const nt = theme.nucleotides;
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -16,24 +23,31 @@ export function HelpDialog({ onClose, theme }: { onClose: () => void; theme: The
         <p>
           A DNA double helix lies across the window. The upper strand is the sequence as given, read
           5′→3′ from left to right; the lower strand is its complement, running the other way. The marks
-          above and below the middle point at the base pair named in the top-left box.
+          above and below the middle point at the base pair whose position is in the title box.
         </p>
         <ul>
-          <li><b>Move along it:</b> drag sideways, scroll sideways, or ← → (Shift: 10 bp). ◀ 5′ and 3′ ▶ set it moving; Space pauses. A circular sequence goes round and round; a linear one stops at its end.</li>
-          <li><b>Turn it about its own axis:</b> drag up or down, or ↑ ↓.</li>
-          <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, + and −, or the Width buttons.</li>
-          <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ], or the Height buttons. <b>True shape</b> (0) puts back its real proportions.</li>
-          <li><b>H</b> or the eye hides the boxes, then the labels, then brings them back. On a phone, tap empty space.</li>
+          <li><b>Move along it:</b> drag, slide sideways, or ← → (Shift: ten times as far). ◀◀ and ▶▶ (J and L) set it moving toward 5′ or 3′, and pressed again step up the pace; Space or K holds it still. A circular sequence goes round and round; a linear one stops at its end.</li>
+          <li><b>Turn it about its own axis:</b> hold Option (Alt) and drag up or down, or drag with the right button, or Option + ↑ ↓. On a touch screen, two fingers moved up or down together.</li>
+          <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, ↑ ↓, the four round buttons at the top (Atoms, Base pairs, Sequence, Genes), or the scale at the bottom right, which steps to the next scale out. On a touch screen, one finger up or down.</li>
+          <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ]. The <b>True shape</b> pill (T) puts back its real proportions and says when the picture is stretched.</li>
+          <li><b>Home</b> (0) goes back to the opening screen; <b>Start</b> (N) flies to position 1.</li>
+          <li><b>☰ More</b> (M) has the rest: opening a file, going to a position or a gene, the three looks, and what is listed under the title.</li>
+          <li><b>H</b> hides the controls, then the labels, then brings them back. On a touch screen, tap empty space.</li>
         </ul>
         <h3>What you see as you zoom out</h3>
         <ul>
           <li>
-            <b>Atoms:</b> every atom, as a wireframe of its bonds with a round ball on each atom, coloured by nucleotide:{' '}
+            <b>Atoms:</b> every atom at its real size (its van der Waals radius), so each nucleotide shows its
+            true shape and how it fits against its neighbours: the bases stacked like a pile of plates, the
+            sugars and phosphates wound round them. Coloured by nucleotide:{' '}
             <span style={{ color: nt.A }}>A</span>, <span style={{ color: nt.C }}>C</span>,{' '}
             <span style={{ color: nt.G }}>G</span>, <span style={{ color: nt.T }}>T</span>. Each base is in its
             nucleotide's full colour, its sugar and phosphate paler; nitrogen, oxygen and phosphorus are
-            lighter than carbon. Dashed lines are the hydrogen bonds that hold each pair together (two for
-            A·T, three for G·C). Hydrogen atoms are not drawn. Zooming stretches the wireframe, never the balls, so when the picture is stretched the bonds show between them.
+            lighter than carbon; neighbouring nucleotides along a strand are a shade lighter and darker so
+            each can be told from the next. Hydrogen atoms are not drawn. ☰ More › Look › <b>Balls and sticks</b> shrinks
+            the atoms to show the bonds between them, with dashed lines for the hydrogen bonds that hold each
+            pair together (two for A·T, three for G·C). Zooming stretches the skeleton, never the balls, so a
+            stretched picture opens up.
           </li>
           <li><b>Base pairs:</b> the two backbones (through the phosphorus atoms) and a rung for each pair, half in each base's colour. The wide and narrow gaps between the backbones are the major and minor grooves.</li>
           <li><b>Sequence:</b> a band of colour blocks, the upper half the upper strand and the lower half its complement; each block mixes the colours of the bases in it (1, 2, 5, 10 … bp a block, as the box says).</li>
@@ -45,7 +59,7 @@ export function HelpDialog({ onClose, theme }: { onClose: () => void; theme: The
           between base pairs, 36° of twist, 10 base pairs a turn, 20 Å across. DNA in water is close to
           it, with about 10.5 base pairs a turn; real DNA also bends and breathes, and the twist varies a
           little with the sequence. Here every pair is ideal. The height and width zooms can stretch the
-          picture; the top-left box says when it is not in its true shape.
+          picture; the pill at the bottom right says when it is not in its true shape.
         </p>
         <p>
           <b>PhiX174</b> is the small virus whose genome Illumina adds to every sequencing run as a
@@ -56,13 +70,37 @@ export function HelpDialog({ onClose, theme }: { onClose: () => void; theme: The
           Its genes overlap, some in different reading frames: B lies inside A, E inside D, and K across A
           and C.
         </p>
+        <h3 id="about-files">Your own sequences</h3>
+        <p>
+          Drop a <b>FASTA</b> or <b>FASTQ</b> file anywhere on the window, or press the open button (O). A
+          bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read by
+          your browser and is sent nowhere.
+        </p>
+        <ul>
+          <li>If the file holds several sequences (contigs, a chromosome and its plasmids), the one you are in lies across the middle and the others wait above and below as small strips, drawn shorter the shorter it is (on a square-root scale, so a small plasmid can still be seen beside a chromosome). Click a strip, or press Page Up and Page Down (or , and .), to bring one to the middle.</li>
+          <li>A file does not say where the genes are, so none are drawn. Letters other than A, C, G and T are shown as N.</li>
+          <li>A sequence is taken to be linear unless its header says it is circular; ☰ More › Sequence › A circle changes that.</li>
+          <li>From a FASTQ file only the bases are used. A file of sequencing reads opens as its first 5,000 reads.</li>
+        </ul>
+        <h3 id="about-beta">About this beta</h3>
+        <p>
+          This is the first public version of Genomology, and it is a beta: it works, it is not finished, and
+          it will change.
+        </p>
+        <ul>
+          <li><b>Privacy:</b> no cookies, no accounts, nothing kept in your browser, and the files you open stay on your computer. The site counts page views without identifying anyone (Cloudflare Web Analytics, which uses no cookies).</li>
+          <li><b>Tell us</b> what you think or what went wrong: <a href="mailto:hello@genomology.org">hello@genomology.org</a>. The kind of device and browser helps.</li>
+          <li><b>Open source:</b> the code (Apache 2.0) and these notes (CC BY 4.0) are at <a href="https://github.com/lampdiagnostics/genomology" target="_blank" rel="noreferrer">github.com/lampdiagnostics/genomology</a>.</li>
+        </ul>
         <h3>Credits</h3>
         <ul className="credits">
           <li>A companion to <a href="https://sp4cetime.org" target="_blank" rel="noreferrer">sp4cetime</a> by Lamp Diagnostics; the same bones, turned from the solar system's path to a molecule's.</li>
           <li>B-DNA coordinates: S. Arnott &amp; D. W. L. Hukins, <i>Biochem. Biophys. Res. Commun.</i> 47 (1972) 1504–1509, as tabulated in Amber NAB (fd_helix) and transcribed in David O'Connor's mol_defs.</li>
           <li>PhiX174: NCBI RefSeq NC_001422.1 (genes; public domain) and Illumina's PhiX control reference (sequence).</li>
           <li>Nucleotide colours follow the convention of genome browsers (A green, C blue, G amber, T red).</li>
+          <li>Atom sizes in the solid look: van der Waals radii of A. Bondi, <i>J. Phys. Chem.</i> 68 (1964) 441–451.</li>
         </ul>
+        <p className="version-line">Genomology {__APP_VERSION__} · beta</p>
       </div>
     </div>
   );

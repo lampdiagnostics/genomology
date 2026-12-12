@@ -14,7 +14,7 @@ import {
   type Base, type Composition, type Sequence,
 } from './sequence';
 import type { Theme } from './theme';
-import { formatInt, niceStep, ticks } from './ticks';
+import { formatBp, formatInt, niceStep, ticks } from './ticks';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -34,6 +34,44 @@ export interface FrameInput {
   /** Labels (letters, ruler numbers, gene names, 5′/3′ tags) shown. */
   readonly labels: boolean;
   readonly sprites: SpriteSource;
+  /** How atoms are drawn: solid (each atom at its full van der Waals size, so every molecule
+   * shows its real shape and how it fits its neighbours) or balls and sticks. */
+  readonly atomLook: AtomLook;
+  /** The other sequences of an opened file, drawn small above and below this one. */
+  readonly stack?: Stack;
+}
+
+export type AtomLook = 'solid' | 'sticks';
+
+export interface StackItem {
+  /** Place in the file (0-based). */
+  readonly index: number;
+  readonly name: string;
+  readonly length: number;
+  /** contigProfile(): counts of A, C, G, T, N in equal slices. */
+  readonly profile: Uint32Array;
+}
+
+export interface Stack {
+  /** The neighbours to draw, nearest first, before and after the sequence in the middle. */
+  readonly before: readonly StackItem[];
+  readonly after: readonly StackItem[];
+  /** How many more there are beyond those given. */
+  readonly moreBefore: number;
+  readonly moreAfter: number;
+  /** Length of the longest sequence in the file (strip widths are relative to it). */
+  readonly longest: number;
+  /** A change of sequence in progress: rows still to slide, +1 … −1, 0 when at rest. */
+  readonly slide: number;
+}
+
+/** Where a small strip is on screen, so a click can choose it. */
+export interface StackHit {
+  readonly index: number;
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
 }
 
 export interface FrameInfo {
@@ -44,13 +82,23 @@ export interface FrameInfo {
   readonly stretch: number;
   /** Composition block size in base pairs, at the Sequence level. */
   readonly blockBp: number;
+  readonly stackHits: readonly StackHit[];
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
 const PART_INDEX: Record<Part, number> = { base: 0, sugar: 1, phosphate: 2 };
 const ELEMENT_INDEX: Record<Element, number> = { C: 0, N: 1, O: 2, P: 3 };
-/** Ball radii, Å (about a third of the van der Waals radii: ball and stick). */
-const BALL_RADIUS = [0.66, 0.62, 0.6, 0.9];
+/** Ball radii, Å, for C, N, O, P. Sticks: about a third of the van der Waals radii.
+ * Solid: the van der Waals radii themselves (Bondi 1964), the size atoms keep each other at. */
+const BALL_RADIUS: Record<AtomLook, readonly number[]> = {
+  sticks: [0.66, 0.62, 0.6, 0.9],
+  solid: [1.7, 1.55, 1.52, 1.8],
+};
+/** In the solid look, neighbouring nucleotides along a strand are told apart by this much
+ * lighter and darker, so each one's outline can be followed where they stack. */
+const NEIGHBOUR_SHADE = 0.07;
+const STACK_ROW = 30;
+const STACK_MAX_ROWS = 4;
 /** Lightening of each element relative to carbon, in units of theme.elementShift. */
 const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
@@ -85,6 +133,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const rowTop = cy - R - 14;
   const rowBottom = cy + R + 18;
 
+  const slide = input.stack?.slide ?? 0;
+  if (slide !== 0) ctx.translate(0, slide * 40);
   drawRuler(ctx, input, from, to, rowTop - 20);
   if (!input.seq.circular) drawEnds(ctx, input, cy, R);
 
@@ -96,6 +146,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   if (input.labels && lv.letters > 0.001) drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.letters);
   if (input.labels) drawEndTags(ctx, input, rowTop, rowBottom, halfChord);
   drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
+  if (slide !== 0) ctx.translate(0, -slide * 40);
+  const stackHits = input.stack
+    ? drawStack(ctx, input, input.stack, rowTop - 62, rowBottom + 44 + lv.genes * (laneCount * (GENE_LANE + 4) + 8), halfChord)
+    : [];
 
   ctx.restore();
   if (round) {
@@ -105,7 +159,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
-  return { level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp };
+  return { level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, stackHits };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -189,17 +243,20 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   const p = cam.pxPerBp;
   const sx = p / RISE; // px per Å along the axis
   const sy = cam.pxPerAng; // px per Å across it
-  const k = ballScale(sx, sy); // px per Å for balls and lines (never stretched)
+  const scale = ballScale(sx, sy); // px per Å for balls and lines (never stretched)
   const i0 = Math.floor(from);
   const i1 = Math.ceil(to);
 
   // Sprites for every (nucleotide, part, element, depth bin) used this frame.
   const spriteCache = new Map<number, CanvasImageSource>();
-  const spriteFor = (base: Base, part: Part, el: Element, bin: number): CanvasImageSource => {
-    const key = ((NT_INDEX[base] * 3 + PART_INDEX[part]) * 4 + ELEMENT_INDEX[el]) * BINS + bin;
+  const solid = input.atomLook === 'solid';
+  const radii = BALL_RADIUS[input.atomLook];
+  const spriteFor = (base: Base, part: Part, el: Element, bin: number, odd: number): CanvasImageSource => {
+    const key = (((NT_INDEX[base] * 3 + PART_INDEX[part]) * 4 + ELEMENT_INDEX[el]) * BINS + bin) * 2 + odd;
     let s = spriteCache.get(key);
     if (!s) {
-      s = sprites.ball(css(fogged(theme, atomColour(theme, base, part, el), bin)));
+      const c = atomColour(theme, base, part, el);
+      s = sprites.ball(css(fogged(theme, solid ? shade(c, odd ? NEIGHBOUR_SHADE : -NEIGHBOUR_SHADE) : c, bin)));
       spriteCache.set(key, s);
     }
     return s;
@@ -243,10 +300,10 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
         const a = t.atoms[k]!;
         const depth = s[k * 3 + 2]!;
         const bin = depthBin(depth);
-        const r = BALL_RADIUS[ELEMENT_INDEX[a.element]]!;
+        const r = radii[ELEMENT_INDEX[a.element]]!;
         atomsByBin[bin]!.push({
-          x: s[k * 3]!, y: s[k * 3 + 1]!, depth, r: r * k,
-          sprite: spriteFor(shown, a.part, a.element, bin),
+          x: s[k * 3]!, y: s[k * 3 + 1]!, depth, r: r * scale,
+          sprite: spriteFor(shown, a.part, a.element, bin, wrapIndex(i, 2)),
         });
       }
       const colourSlot = (part: Part): number => (part === 'base' ? NT_INDEX[shown] : 5);
@@ -295,7 +352,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
   // The wireframe: thin lines of constant width, whatever the stretch.
-  const bondWidth = Math.min(3, Math.max(1, 0.2 * k));
+  const bondWidth = Math.min(3, Math.max(1, 0.2 * scale));
   for (let bin = 0; bin < BINS; bin++) {
     ctx.lineWidth = bondWidth;
     ctx.setLineDash([]);
@@ -304,7 +361,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
       ctx.stroke(path);
     });
     ctx.lineWidth = Math.max(0.6, bondWidth * 0.6);
-    ctx.setLineDash([Math.max(1.5, k * 0.25), Math.max(1.5, k * 0.2)]);
+    ctx.setLineDash([Math.max(1.5, scale * 0.25), Math.max(1.5, scale * 0.2)]);
     ctx.strokeStyle = css(fogged(theme, hb, bin), 1);
     ctx.stroke(hbondPaths[bin]!);
     ctx.setLineDash([]);
@@ -511,6 +568,74 @@ function drawGenes(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     }
   });
   ctx.restore();
+}
+
+// ---------------------------------------------------------------------------------------
+// The stack: the other sequences of an opened file as small strips above (those before
+// this one) and below (those after), each as long as its share of the longest, coloured by
+// its composition, with its name and length. Returns where each strip is, for clicks.
+
+function drawStack(
+  ctx: CanvasRenderingContext2D, input: FrameInput, stack: Stack, yAbove: number, yBelow: number,
+  halfChord: (y: number) => number,
+): StackHit[] {
+  const { theme, width: W, height: H } = input;
+  const hits: StackHit[] = [];
+  const nts = (['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x]));
+  ctx.save();
+  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const row = (item: StackItem, y: number, fade: number): void => {
+    const room = Math.min(halfChord(y), W / 2) * 2 - 60;
+    if (room < 80) return;
+    const full = Math.min(room, 460);
+    const w = Math.max(10, full * stackShare(item.length, stack.longest));
+    const x0 = W / 2 - w / 2;
+    const bins = item.profile.length / 5;
+    ctx.globalAlpha = fade;
+    for (let k = 0; k < bins; k++) {
+      const c = item.profile.subarray(k * 5, k * 5 + 5);
+      ctx.fillStyle = css(weighted(nts, [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!]));
+      ctx.fillRect(x0 + (k * w) / bins, y, w / bins + 0.4, 6);
+    }
+    if (input.labels) {
+      ctx.fillStyle = theme.gridLabel;
+      ctx.fillText(`${clip(ctx, item.name, room - 90)} · ${formatBp(item.length)}`, W / 2, y - 5);
+    }
+    hits.push({ index: item.index, x0: W / 2 - Math.max(w, 160) / 2, y0: y - 18, x1: W / 2 + Math.max(w, 160) / 2, y1: y + 10 });
+  };
+  const more = (count: number, y: number): void => {
+    if (count <= 0 || !input.labels) return;
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = theme.muted;
+    ctx.fillText(`${formatInt(count)} more`, W / 2, y);
+  };
+  const shift = stack.slide * STACK_ROW;
+  const rowsAbove = Math.max(0, Math.min(STACK_MAX_ROWS, Math.floor((yAbove - 96) / STACK_ROW) + 1));
+  const rowsBelow = Math.max(0, Math.min(STACK_MAX_ROWS, Math.floor((H - 96 - yBelow) / STACK_ROW) + 1));
+  stack.before.slice(0, rowsAbove).forEach((item, j) => row(item, yAbove - j * STACK_ROW + shift, 1 - j * 0.16));
+  stack.after.slice(0, rowsBelow).forEach((item, j) => row(item, yBelow + j * STACK_ROW + shift, 1 - j * 0.16));
+  const shownAbove = Math.min(rowsAbove, stack.before.length);
+  const shownBelow = Math.min(rowsBelow, stack.after.length);
+  more(stack.moreBefore + stack.before.length - shownAbove, yAbove - shownAbove * STACK_ROW + 4);
+  more(stack.moreAfter + stack.after.length - shownBelow, yBelow + shownBelow * STACK_ROW + 2);
+  ctx.restore();
+  return hits;
+}
+
+/** A strip's width as a share of the longest sequence's. Lengths in one file differ by
+ * thousands of times (a chromosome and a small plasmid), so the share is of the square
+ * roots: a sequence a hundred times shorter is drawn a tenth as long. Its label gives the length. */
+export function stackShare(length: number, longest: number): number {
+  return Math.sqrt(Math.max(0, length) / Math.max(1, longest, length));
+}
+
+function clip(ctx: CanvasRenderingContext2D, text: string, room: number): string {
+  if (ctx.measureText(text).width <= room) return text;
+  let t = text;
+  while (t.length > 4 && ctx.measureText(`${t}…`).width > room) t = t.slice(0, -1);
+  return `${t}…`;
 }
 
 // ---------------------------------------------------------------------------------------
