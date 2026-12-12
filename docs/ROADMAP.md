@@ -15,6 +15,7 @@ To-do lists by version. Everything not done is here. Changes collect on the `dev
 
 ### Changes on `dev` before the launch
 - [ ] The changes we make together (listed in CHANGELOG.md under Unreleased as they land).
+- [x] On branch `beta-0.2.0` (12 Dec 2026, for the owner to try before it joins `dev`): condensed controls as sp4cetime's, chosen lines under the title, solid atoms, Option + drag to turn, FASTA/FASTQ drop with stacked contigs (brought forward from 0.3.0), About this beta, the link preview.
 - [ ] Beta basics, as sp4cetime had them at its launch: an "About this beta" note in ? How to (what it is, how true it is, privacy: no cookies, anonymous page counts), feedback address hello@genomology.org, a link preview image (`public/og.png`, `og:image` and `twitter:image` on genomology.org), no public source maps.
 - [x] Canonical address and link tags point at **genomology.org** (`index.html`).
 - [ ] Pre-launch review for bugs; fixes in CHANGELOG.md.
@@ -33,7 +34,8 @@ To-do lists by version. Everything not done is here. Changes collect on the `dev
 
 ## 0.3.0 — your own sequences
 
-- [ ] Open or paste a sequence: FASTA, GenBank (genes from CDS/gene features), plain text; linear or circular. A Sequence menu in the bottom-left box (sp4cetime's SPACE corner). Validated like themes; kept in the browser (IndexedDB) and as files.
+- [x] Open a FASTA or FASTQ file by dropping it (done in 0.2.0).
+- [ ] Paste a sequence; GenBank (genes from CDS/gene features); linear or circular. A Sequence menu in the bottom-left box (sp4cetime's SPACE corner). Validated like themes; kept in the browser (IndexedDB) and as files.
 - [ ] A few bundled examples: pUC19 (circular plasmid), lambda (linear, 48.5 kb), a human gene (e.g. HBB with its exons and introns), the E. coli genome (4.6 Mb: needs tiled composition and lazy loading).
 - [ ] Search for a short sequence (and its reverse complement); jump between hits.
 

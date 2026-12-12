@@ -4,6 +4,16 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 ## Unreleased (0.2.0, on `dev`)
 
+- **Open your own sequence:** drop a FASTA or FASTQ file anywhere on the window, or press the open button (O). A bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read in your browser and sent nowhere.
+- **Several sequences in one file are stacked:** the one you are in lies across the middle, the others wait above and below as small strips with their names and lengths. Click one, or press Page Up and Page Down, to bring it to the middle. A sequence is linear unless its header says it is circular; ☰ More › Sequence › A circle changes that.
+- **Atoms in their real shape:** every atom is drawn at its full size (its van der Waals radius), shaded as a ball, so each nucleotide shows its true form and how it fits its neighbours. ☰ More › Look › Balls and sticks brings back the skeleton view.
+- **Option (Alt) + drag turns the molecule** (or the right button, or Option + ↑ ↓). A plain drag now only travels; ↑ ↓ zoom.
+- **Condensed controls, as in sp4cetime:** a small title pill (name, position, Start), a row of round buttons (Home, the four levels, ?, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out, with a True shape pill under it. Everything else is in ☰ More.
+- **You choose what is listed under the title:** ☰ More › Listed under the title (sequence, file, base pair, gene, showing, whole, pace, turn).
+- **About this beta** in ? How to (privacy, where to write, where the code is); the Beta mark opens it. The version is at the foot.
+- A link preview image for genomology.org.
+- New keys: 0 Home, N Start, T true shape, J K L pace, M More, O open, ? How to.
+- Fixed: in the atom view the balls' sizes followed their place in a list instead of the zoom.
 - The site's address is now genomology.org (genomology.com and genomology.ai will redirect to it).
 - The road to the public beta is in docs/ROADMAP.md: 0.2.0 ends with genomology.org live.
 

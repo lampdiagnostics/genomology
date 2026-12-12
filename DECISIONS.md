@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 in progress on `dev`.
+What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 in progress (branch `beta-0.2.0`, off `dev`, 12 December 2026).
 
 ## 1. Product
 
@@ -10,6 +10,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | Who builds it | One person, part-time, with AI help (as sp4cetime). |
 | First scope (owner, 3 Nov 2026) | Controls only to move the sequence through the viewer (hold still, or move toward 5′ or 3′; start to end; round and round if circular), to zoom the width (base pairs closer or further apart) and the height (how tall), and to turn the strand about its own axis. Zoom from atoms (molecules and their atoms, nucleotides in different colours) to blocks of sequence to gene blocks. |
 | Default sequence | PhiX174, Illumina's sequencing-run control, as Illumina's reference (NC_001422.1 plus five single-base differences). |
+| Your own sequences (owner, 12 Dec 2026) | Drag and drop a FASTA or FASTQ file for a typical prokaryotic genome: simple and fast, not slowed by genomes up to 10 MB. Several contigs are stacked: the one in the middle large and central, the others small and selectable or scrollable. Read in the browser, sent nowhere. Part of the first public beta. |
 | Fly mode | Not now ("can't see the point of a Fly mode at this point, but maybe later"). On the roadmap. |
 | Hosting | Owner, 3 Nov 2026: the same pathway as sp4cetime. Code in `~/genomology` on the Mac, GitHub `lampdiagnostics/genomology`, a Cloudflare Worker building from `main`, served at **genomology.org**, with genomology.com and genomology.ai redirecting to it (as sp4cetime.org). The public beta is the end of 0.2.0 (docs/ROADMAP.md "Shipping 0.2.0"). |
 | Name | Genomology (the owner's project name). Same licence pattern as sp4cetime: code Apache 2.0, docs CC BY 4.0, names trademarks. |
@@ -23,6 +24,8 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | A3 | Four levels of detail chosen by the width zoom, cross-fading; atoms drawn as shaded sprites in 8 depth bins with bonds batched per bin. | Thousands of atoms at 60 fps on Canvas 2D; smooth zoom from atoms to the whole genome. | [0003](docs/adr/0003-levels-of-detail.md) |
 | A4 | Sequences as validated JSON built by scripts from named sources; positions unwrapped in code, wrapped for display. | Reproducible data; smooth motion round a circular origin. | [0004](docs/adr/0004-sequences.md) |
 | A5 | Motion is an anchor and a speed; flights are van Wijk–Nuij curves; tweens for height and roll. | Every frame a pure function of the clock (sp4cetime rule). | [0003](docs/adr/0003-levels-of-detail.md) |
+| A7 | Files are parsed from bytes in one pass (`fasta.ts`); composition is kept as counts every 64 bp, not a full prefix table; the stack's strips are drawn from a 64-slice profile made when first shown. | A 10 Mb genome opens in about 0.1 s and keeps about 3 MB of counts (a full table would be 200 MB). | [0005](docs/adr/0005-files-and-big-sequences.md) |
+| A8 | Controls condensed as sp4cetime's 0.5.0 (title pill, round buttons, dock, scale button, ☰ More); Option turns; two looks for atoms (solid, balls and sticks). | Owner, 12 Dec 2026; one hand for both apps. | [0006](docs/adr/0006-controls-and-solid-atoms.md) |
 | A6 | Runtime dependencies: react, react-dom only. | As few as possible. | ADRs |
 
 ## 3. Science and geometry
@@ -31,7 +34,8 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | --- | --- |
 | Helix | B-DNA fiber model: rise 3.38 Å, twist 36° (10 bp a turn), right-handed; P at 8.97 Å, outer radius ~10.3 Å (phosphate oxygens). Solution B-DNA (~10.5 bp a turn, ~34.3°) noted in How to as a known difference. |
 | Axes | Screen right = 5′→3′ along strand I; (s, y, depth) right-handed; orthographic projection; roll about the helix axis. |
-| Atoms | Owner, 3 Nov 2026: a wireframe skeleton (bonds, constant line width) under round balls; zoom stretches the skeleton, never the balls (ball scale = the smaller of the two px-per-Å scales, so balls stay round and are never larger than in the true shape). Heavy atoms only (no hydrogens in the model). Ball radii about a third of van der Waals: C 0.66, N 0.62, O 0.60, P 0.90 Å. |
+| Atoms, solid (default; owner, 12 Dec 2026: "see the actual shape of each interlocking molecule in 3 dimensions") | Every heavy atom as a shaded ball at its van der Waals radius (Bondi 1964: C 1.70, N 1.55, O 1.52, P 1.80 Å), drawn back to front with fog. Neighbouring nucleotides along a strand are 7% lighter and darker so each can be told from the next. Positions are the model's; only size and shading changed. |
+| Atoms, balls and sticks (☰ More › Look) | Owner, 3 Nov 2026: a wireframe skeleton (bonds, constant line width) under round balls; zoom stretches the skeleton, never the balls (ball scale = the smaller of the two px-per-Å scales, so balls stay round and are never larger than in the true shape). Heavy atoms only (no hydrogens in the model). Ball radii about a third of van der Waals: C 0.66, N 0.62, O 0.60, P 0.90 Å. |
 | Colours | Nucleotides as in genome browsers: A green, C blue, G amber, T red. Base atoms full colour; sugar and phosphate mixed toward the theme's backbone colour; N, O, P lightened (darkened in Bright) relative to C. |
 | H-bonds | A·T: N6–O4, N1–N3. G·C: O6–N4, N1–N3, N2–O2. Dashed. |
 | Strand directions | Strand I O3′(i) → P(i+1); strand II O3′(i) → P(i−1) (antiparallel). |
@@ -40,10 +44,12 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 
 ## 4. Interaction (owner's preferences carried over from sp4cetime)
 
-- Round window with controls in the corners; ▭ Full; phones always full screen, with ☰ More.
-- Same corners: title box top left; view (theme, round/full, start) top right; moving bottom left; speed and zoom bottom right; the eye bottom centre; H hides boxes → labels → nothing.
-- One gesture, one action; Space plays and pauses; every transition flies or tweens, never cuts (instant with reduced motion).
-- Every reload opens the same way: Dark, round, position 1, Atoms in true shape, moving 5′→3′ at 2 bp/s.
+- Round window; ☰ More › Look › Full window; phones always full screen.
+- Controls condensed as in sp4cetime (owner, 12 Dec 2026): the title pill top left (name, Beta, position, Start); a row of round buttons top right (Home, Atoms, Base pairs, Sequence, Genes, ?, open, ☰ More); the dock bottom centre (toward 5′, hold or move, toward 3′; a second press steps the pace); the scale bottom right (a button: the next scale out) with the True shape pill under it. Everything else is in ☰ More. H hides controls → labels → nothing. The four corner boxes of 0.1.0 and the eye are gone.
+- What is listed under the title is the user's choice (☰ More › Listed under the title). By default only the sequence's name. Not kept between visits.
+- **Option (Alt) is the one key that turns** (owner, 12 Dec 2026): Option + drag, the right button, Option + arrows. A plain drag travels; ↑ ↓ zoom the width. Touch: one finger sideways travels, up or down zooms; two fingers moved together turn.
+- One gesture, one action; Space plays and pauses; every transition flies or tweens, never cuts (instant with reduced motion). A change of sequence slides in from its side of the stack.
+- Every reload opens the same way: PhiX174, Dark, round, position 1, Atoms (solid) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
 - Three looks: Dark, Bright (ink on paper), Colour.
 - The Width buttons set a matching height (true shape for atoms, a slim band for genes); scroll and pinch change width and height separately. (Choice made in 0.1.0 after trying width-only presets: zooming out left a band hundreds of times too tall. Easy to reverse.)
 
@@ -57,5 +63,8 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 
 - Ideal fiber B-DNA everywhere: no sequence-dependent twist, roll or bending; no A- or Z-DNA; no supercoiling (PhiX174's replicative form is supercoiled).
 - The genome is shown double-stranded; the virion carries the single (+) strand.
-- Only one sequence; no way yet to open another.
+- An opened file has no genes (FASTA does not carry them); GenBank files are not read yet. Nothing opened is kept between visits.
+- A FASTQ file of reads opens as its first 5,000 records; reads are not assembled or aligned.
+- The turn is about the helix's own axis only; the molecule cannot be tilted or seen end-on.
+- At the Sequence level and in the stack's strips a real genome is close to one colour (its composition varies little); GC content as a line is on the roadmap.
 - No capture or paths yet (sp4cetime has both).

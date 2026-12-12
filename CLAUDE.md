@@ -8,11 +8,11 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
 - Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
 - It moves along the sequence at a chosen pace toward 5′ or 3′; circular sequences wrap for ever, linear ones stop at their ends.
-- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 in progress on `dev`. Default sequence PhiX174 (Illumina's control). No Fly mode yet (owner: "maybe later").
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 in progress on `dev`. Default sequence PhiX174 (Illumina's control); any FASTA or FASTQ file can be dropped on the window. No Fly mode yet (owner: "maybe later").
 
 ## Commands
 
-- `npm install` then `npm run dev` (http://localhost:5173).
+- `npm install` then `npm run dev` (http://localhost:5174; sp4cetime keeps 5173).
 - `npm run check`: typecheck + tests + build. **Must pass before every commit.**
 - `npm run single`: also writes `dist/genomology.html`, the whole app in one file.
 - `python3 -I scripts/build_phix.py …`, `build_fiber.py …`: rebuild the data (usage in each file's header). Outputs are committed.
@@ -24,12 +24,13 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | `src/core/fiber.ts` | Generated: one nucleotide of each base in cylindrical coordinates (r, φ, z), Arnott B-DNA. |
 | `src/core/helix.ts` | Templates for each base on each strand (atoms, covalent bonds by distance), placing an atom of base pair i with a roll, H-bond lists, the strand directions, constants (RISE, TWIST, radii). |
 | `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene lanes, prefix-sum composition. |
+| `src/core/fasta.ts` | `parseSequenceFile(bytes)`: FASTA, FASTQ and plain text in one pass over the bytes; `recordToSequence`. |
 | `src/core/camera.ts` | `Camera = { centre, pxPerBp, pxPerAng, roll }`, bp ↔ x, zoom about a point, true shape, limits. |
 | `src/core/lod.ts` | Level weights from the width zoom, level names, the Width presets and the heights they set. |
 | `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights. |
 | `src/core/render.ts` | `drawFrame(ctx, input)`: ruler, atoms (depth bins, sprites), ladder, blocks, genes, letters, 5′/3′ tags. Pure apart from the context and the sprite source passed in. |
 | `src/core/ticks.ts`, `colour.ts`, `theme.ts` | Ruler steps and labels; colour maths; `parseTheme`. |
-| `src/app/` | `App.tsx` (page, keys, hidden state), `Pane.tsx` (the four boxes), `DnaCanvas.tsx` (frame loop, gestures, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`. |
+| `src/app/` | `App.tsx` (page, keys, opening files, hidden state), `Pane.tsx` (title pill, round buttons, dock, scale, ☰ More), `Icons.tsx`, `DnaCanvas.tsx` (frame loop, gestures, the stack, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `files.ts` (reading a dropped file), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`. |
 | `content/themes/*.json`, `content/sequences/*.json` | Themes and sequences as data, validated on load. |
 
 ## Rules
@@ -44,7 +45,8 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 8. **Few dependencies.** Runtime: react, react-dom. Adding one needs a line in an ADR saying why.
 9. **Work on `dev`; ship versions from `main`.** Every push to `main` deploys genomology.org (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
 10. **One gesture, one action** (as in sp4cetime): a drag or wheel gesture moves *or* turns *or* zooms width *or* height, locked until it ends.
-11. **Same corners as sp4cetime.** New controls go in the boxes (`Pane.tsx`), in the corner where sp4cetime keeps the equivalent.
+11. **Same controls as sp4cetime.** A new control goes where sp4cetime keeps the equivalent; if it is not needed all the time, it goes in ☰ More (`Pane.tsx`).
+12. **Big sequences stay fast.** Nothing per frame, and nothing on opening, may cost more than one pass over the bases; no table as long as the sequence times more than a byte or two. A 10 MB genome is the test (`fasta.test.ts`).
 
 ## Conventions
 
