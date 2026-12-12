@@ -12,6 +12,7 @@ html = html.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, p
 // The script needs the page's #root, so run it after the body has loaded.
 const scripts = [];
 html = html.replace(/<script type="module">[\s\S]*?<\/script>/g, (m) => (scripts.push(m), ''));
-html = html.replace('</body>', `${scripts.join('\n')}\n</body>`);
+// (a function, so that $ sequences in the script are not read as replacement patterns)
+html = html.replace('</body>', () => `${scripts.join('\n')}\n</body>`);
 writeFileSync(out, html);
 console.log(`${out}: ${(html.length / 1024).toFixed(0)} KB`);
