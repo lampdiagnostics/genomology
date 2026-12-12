@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { ballScale, stackShare } from './render';
+import { RISE } from './helix';
+import { END_ON_DEPTH, ballScale, pairVisibility, stackShare } from './render';
 
 describe('the stack of sequences', () => {
   it('draws the longest at full width, shorter ones shorter, and none longer', () => {
@@ -12,6 +13,36 @@ describe('the stack of sequences', () => {
         expect(stackShare(a, longest) >= stackShare(b, longest)).toBe(a >= b);
       }),
     );
+  });
+});
+
+describe('the molecule swung round', () => {
+  const END = Math.PI / 2;
+  it('side-on, and up to 30° of swing, every base pair across the window is drawn in full', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -30, max: 30, noNaN: true }), fc.double({ min: -Math.PI / 6, max: Math.PI / 6, noNaN: true }), (ahead, yaw) => {
+        expect(pairVisibility(ahead, yaw)).toBe(1);
+      }),
+    );
+  });
+  it('end-on, the pair in the middle is the nearest one drawn, and pairs come and go one at a time', () => {
+    for (const yaw of [END, -END]) {
+      expect(pairVisibility(0, yaw)).toBe(1);
+      expect(pairVisibility(-RISE, yaw)).toBe(1); // the next one in
+      expect(pairVisibility(1.5 * RISE, yaw)).toBe(0); // the one that has passed
+      expect(pairVisibility(RISE, yaw)).toBeGreaterThan(0); // the one passing
+      expect(pairVisibility(RISE, yaw)).toBeLessThan(1);
+    }
+  });
+  it('end-on, nearer pairs are never drawn more than farther ones up to the middle, and the far end fades out', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 20, noNaN: true }), fc.double({ min: 0, max: 20, noNaN: true }), (a, b) => {
+        const [near, far] = a > b ? [a, b] : [b, a];
+        expect(pairVisibility(near, END)).toBeLessThanOrEqual(pairVisibility(far, END));
+      }),
+    );
+    expect(pairVisibility(-END_ON_DEPTH, END)).toBe(0);
+    expect(pairVisibility(-END_ON_DEPTH * 0.5, END)).toBe(1);
   });
 });
 

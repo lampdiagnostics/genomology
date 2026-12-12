@@ -135,19 +135,30 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const rowTop = cy - R - 14;
   const rowBottom = cy + R + 18;
 
+  // Swung round (Atoms only), the ruler, letters and marks follow the axis as it foreshortens,
+  // and fade out as the molecule nears end-on, where positions along it can no longer be told apart.
+  const yaw = (cam.yaw ?? 0) * lv.atoms;
+  const across = Math.abs(Math.cos(yaw));
+  const flat = across >= 0.85 ? 1 : across <= 0.55 ? 0 : (across - 0.55) / 0.3;
+  const flatInput: FrameInput = yaw === 0 ? input : { ...input, camera: { ...cam, pxPerBp: p * Math.max(across, 0.05) } };
+  const flatFrom = yaw === 0 ? from : xToBp(flatInput.camera, 0, W) - 2;
+  const flatTo = yaw === 0 ? to : xToBp(flatInput.camera, W, W) + 2;
+
   const slide = input.stack?.slide ?? 0;
   if (slide !== 0) ctx.translate(0, slide * 40);
-  drawRuler(ctx, input, from, to, rowTop - 20);
-  if (!input.seq.circular) drawEnds(ctx, input, cy, R);
+  if (flat > 0.5) {
+    drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - 20);
+    if (!input.seq.circular) drawEnds(ctx, flatInput, cy, R);
+  }
 
   let blockBp = 1;
   if (lv.blocks > 0.001) blockBp = drawBlocks(ctx, input, from, to, cy, lv.blocks);
   if (lv.ladder > 0.001) drawLadder(ctx, input, from, to, cy, lv.ladder);
   if (lv.atoms > 0.001) drawAtoms(ctx, input, from, to, cy, lv.atoms);
   if (lv.genes > 0.001) drawGenes(ctx, input, from, to, rowBottom + 22, lv.genes, halfChord);
-  if (input.labels && lv.letters > 0.001) drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.letters);
-  if (input.labels) drawEndTags(ctx, input, rowTop, rowBottom, halfChord);
-  drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
+  if (input.labels && lv.letters * flat > 0.001) drawLetters(ctx, flatInput, flatFrom, flatTo, rowTop, rowBottom, lv.letters * flat);
+  if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord);
+  if (flat > 0.5) drawCentreMarks(ctx, flatInput, rowTop - 10, rowBottom + 10);
   if (slide !== 0) ctx.translate(0, -slide * 40);
   const stackHits = input.stack
     ? drawStack(ctx, input, input.stack, rowTop - 62, rowBottom + 44 + lv.genes * (laneCount * (GENE_LANE + 4) + 8), halfChord)
@@ -216,8 +227,8 @@ function atomColour(theme: Theme, base: Base, part: Part, element: Element): RGB
 }
 
 /** Fades toward the background with depth (bin 0 at the back, BINS−1 at the front). */
-function fogged(theme: Theme, c: RGBA, bin: number): RGBA {
-  const front = (bin + 0.5) / BINS;
+function fogged(theme: Theme, c: RGBA, bin: number, bins = BINS): RGBA {
+  const front = (bin + 0.5) / bins;
   return mix(parseColour(theme.background), c, 1 - theme.fog * (1 - front));
 }
 
@@ -232,7 +243,26 @@ function depthBin(depth: number): number {
 // follow the width and height zooms separately) but never the balls: they stay round, sized
 // by the smaller of the two scales, so a stretched molecule opens up to show its wireframe.
 
-interface AtomItem { x: number; y: number; depth: number; r: number; sprite: CanvasImageSource }
+interface AtomItem { x: number; y: number; depth: number; r: number; a: number; sprite: CanvasImageSource }
+
+/** Seen end-on, how far into the molecule is drawn (Å; about 32 base pairs) before it is lost in the distance. */
+export const END_ON_DEPTH = 110;
+/** Seen end-on, the eye's distance from the base pair in the middle (Å): far things are drawn smaller. */
+const EYE_DISTANCE = 260;
+
+/** How much of a base pair is drawn when the molecule is swung round (yaw), from where its
+ * point on the axis lies: `ahead` Å toward the viewer from the pair in the middle (negative: beyond it).
+ * Side-on (yaw 0) everything is drawn. End-on the pair in the middle is the nearest one drawn:
+ * pairs nearer than it are cut away (fading over one pair's thickness, so that as the molecule
+ * moves, pairs appear or disappear one at a time), and far ones fade into the distance. */
+export function pairVisibility(ahead: number, yaw: number): number {
+  const smooth = (u: number): number => { const t = u < 0 ? 0 : u > 1 ? 1 : u; return t * t * (3 - 2 * t); };
+  // Nothing is cut away up to 30° of swing; from about 65° the cut is complete.
+  const turned = smooth((Math.abs(Math.sin(yaw)) - 0.5) / 0.4);
+  const cut = 1 - turned * smooth(ahead / RISE - 0.5);
+  const far = 1 - smooth((-ahead - 0.55 * END_ON_DEPTH) / (0.45 * END_ON_DEPTH));
+  return cut * far;
+}
 
 /** Pixels per Å for balls and line widths: the smaller of the two zoom scales, so balls
  * never distort and are never larger than in the true shape. */
@@ -246,8 +276,28 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   const sx = p / RISE; // px per Å along the axis
   const sy = cam.pxPerAng; // px per Å across it
   const scale = ballScale(sx, sy); // px per Å for balls and lines (never stretched)
-  const i0 = Math.floor(from);
-  const i1 = Math.ceil(to);
+  // The swing about the upright axis (at the Atoms level only: it eases out as the level fades).
+  const yaw = (cam.yaw ?? 0) * alpha;
+  const sn = Math.sin(yaw);
+  const cs = Math.cos(yaw);
+  const turned = Math.abs(sn);
+  // Which base pairs: those across the window and, when swung, those within the depth drawn.
+  let i0 = Math.floor(from);
+  let i1 = Math.ceil(to);
+  if (turned > 1e-4) {
+    const across = (W / 2 + 60) / (sx * Math.max(Math.abs(cs), 1e-3)) / RISE;
+    const reach = Math.min(across, (END_ON_DEPTH + OUTER_RADIUS) / turned / RISE, 160);
+    i0 = Math.floor(cam.centre - reach);
+    i1 = Math.ceil(cam.centre + reach);
+  }
+  // Depth runs from the far end of what is drawn to the near side of the molecule.
+  const BINS = 8 + Math.round(16 * turned);
+  const depthMin = -(OUTER_RADIUS + END_ON_DEPTH * turned);
+  const depthMax = OUTER_RADIUS + RISE * turned;
+  const depthBin = (depth: number): number => {
+    const b = Math.floor(((depth - depthMin) / (depthMax - depthMin)) * BINS);
+    return b < 0 ? 0 : b >= BINS ? BINS - 1 : b;
+  };
 
   // Sprites for every (nucleotide, part, element, depth bin) used this frame.
   const spriteCache = new Map<number, CanvasImageSource>();
@@ -259,7 +309,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     let s = spriteCache.get(key);
     if (!s) {
       const c = atomColour(theme, base, part, el);
-      s = sprites.ball(css(fogged(theme, solid ? shade(c, odd ? NEIGHBOUR_SHADE : -NEIGHBOUR_SHADE) : c, bin)));
+      s = sprites.ball(css(fogged(theme, solid ? shade(c, odd ? NEIGHBOUR_SHADE : -NEIGHBOUR_SHADE) : c, bin, BINS)));
       spriteCache.set(key, s);
     }
     return s;
@@ -271,16 +321,22 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   const hbondPaths: Path2D[] = Array.from({ length: BINS }, () => new Path2D());
 
   // Screen positions of each base pair's atoms (strand I and II), for bonds between pairs.
-  const pos = new Map<number, { s1: Float64Array; s2: Float64Array; b1: Nucleotide; b2: Nucleotide }>();
+  // out: x, y, depth and the size of things at that depth (1 side-on; smaller with distance end-on).
+  const pos = new Map<number, { s1: Float64Array; s2: Float64Array; b1: Nucleotide; b2: Nucleotide; whole: boolean }>();
   const placeAll = (t: readonly TemplateAtom[], i: number, out: Float64Array): void => {
     const rel = i - cam.centre;
     const turn = TWIST * wrapIndex(i, BP_PER_TURN) - cam.roll;
     for (let k = 0; k < t.length; k++) {
       const a = t[k]!;
       const ang = a.phi - turn;
-      out[k * 3] = W / 2 + (rel + a.s / RISE) * p;
-      out[k * 3 + 1] = cy - a.r * Math.sin(ang) * sy;
-      out[k * 3 + 2] = a.r * Math.cos(ang);
+      const along = rel * RISE + a.s; // Å along the axis from the middle
+      const out0 = a.r * Math.cos(ang); // Å toward the viewer, side-on
+      const depth = out0 * cs - along * sn;
+      const q = 1 / (1 - (depth / EYE_DISTANCE) * turned);
+      out[k * 4] = W / 2 + (along * cs + out0 * sn) * sx * q;
+      out[k * 4 + 1] = cy - a.r * Math.sin(ang) * sy * q;
+      out[k * 4 + 2] = depth;
+      out[k * 4 + 3] = q;
     }
   };
 
@@ -291,41 +347,44 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     const n2: Nucleotide = complement(n1) as Nucleotide;
     const t1 = template(n1, 1);
     const t2 = template(n2, 2);
-    const s1 = new Float64Array(t1.atoms.length * 3);
-    const s2 = new Float64Array(t2.atoms.length * 3);
+    const seen = turned > 1e-4 ? pairVisibility(-(i - cam.centre) * RISE * sn, yaw) : 1;
+    if (seen < 0.02) continue;
+    const whole = seen > 0.5; // bonds are drawn in batches, so a pair's skeleton is all or nothing
+    const s1 = new Float64Array(t1.atoms.length * 4);
+    const s2 = new Float64Array(t2.atoms.length * 4);
     placeAll(t1.atoms, i, s1);
     placeAll(t2.atoms, i, s2);
-    pos.set(i, { s1, s2, b1: n1, b2: n2 });
+    pos.set(i, { s1, s2, b1: n1, b2: n2, whole });
     const shown1: Base = b;
     const shown2: Base = b === 'N' ? 'N' : n2;
     for (const [t, s, shown] of [[t1, s1, shown1], [t2, s2, shown2]] as const) {
       for (let k = 0; k < t.atoms.length; k++) {
         const a = t.atoms[k]!;
-        const depth = s[k * 3 + 2]!;
+        const depth = s[k * 4 + 2]!;
         const bin = depthBin(depth);
         const r = radii[ELEMENT_INDEX[a.element]]!;
         atomsByBin[bin]!.push({
-          x: s[k * 3]!, y: s[k * 3 + 1]!, depth, r: r * scale,
+          x: s[k * 4]!, y: s[k * 4 + 1]!, depth, r: r * scale * s[k * 4 + 3]!, a: seen,
           sprite: spriteFor(shown, a.part, a.element, bin, wrapIndex(i, 2)),
         });
       }
       const colourSlot = (part: Part): number => (part === 'base' ? NT_INDEX[shown] : 5);
-      for (const [ka, kb] of t.bonds) {
+      if (whole) for (const [ka, kb] of t.bonds) {
         const a = t.atoms[ka]!;
-        const bin = depthBin((s[ka * 3 + 2]! + s[kb * 3 + 2]!) / 2);
+        const bin = depthBin((s[ka * 4 + 2]! + s[kb * 4 + 2]!) / 2);
         const path = bondPaths[bin]![colourSlot(a.part === 'base' || t.atoms[kb]!.part === 'base' ? 'base' : 'sugar')]!;
-        path.moveTo(s[ka * 3]!, s[ka * 3 + 1]!);
-        path.lineTo(s[kb * 3]!, s[kb * 3 + 1]!);
+        path.moveTo(s[ka * 4]!, s[ka * 4 + 1]!);
+        path.lineTo(s[kb * 4]!, s[kb * 4 + 1]!);
       }
     }
     // Hydrogen bonds across the pair.
-    if (b !== 'N') {
+    if (b !== 'N' && whole) {
       for (const [an, bn] of hydrogenBonds(n1)) {
         const ka = t1.index[an]!;
         const kb = t2.index[bn]!;
-        const bin = depthBin((s1[ka * 3 + 2]! + s2[kb * 3 + 2]!) / 2);
-        hbondPaths[bin]!.moveTo(s1[ka * 3]!, s1[ka * 3 + 1]!);
-        hbondPaths[bin]!.lineTo(s2[kb * 3]!, s2[kb * 3 + 1]!);
+        const bin = depthBin((s1[ka * 4 + 2]! + s2[kb * 4 + 2]!) / 2);
+        hbondPaths[bin]!.moveTo(s1[ka * 4]!, s1[ka * 4 + 1]!);
+        hbondPaths[bin]!.lineTo(s2[kb * 4]!, s2[kb * 4 + 1]!);
       }
     }
   }
@@ -333,16 +392,16 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   for (const [i, here] of pos) {
     for (const strand of [1, 2] as Strand[]) {
       const next = pos.get(i + NEXT_ON_STRAND[strand]);
-      if (!next) continue;
+      if (!next || !here.whole || !next.whole) continue;
       const tHere = template(strand === 1 ? here.b1 : here.b2, strand);
       const tNext = template(strand === 1 ? next.b1 : next.b2, strand);
       const sHere = strand === 1 ? here.s1 : here.s2;
       const sNext = strand === 1 ? next.s1 : next.s2;
       const ka = tHere.index["O3'"]!;
       const kb = tNext.index.P!;
-      const bin = depthBin((sHere[ka * 3 + 2]! + sNext[kb * 3 + 2]!) / 2);
-      bondPaths[bin]![5]!.moveTo(sHere[ka * 3]!, sHere[ka * 3 + 1]!);
-      bondPaths[bin]![5]!.lineTo(sNext[kb * 3]!, sNext[kb * 3 + 1]!);
+      const bin = depthBin((sHere[ka * 4 + 2]! + sNext[kb * 4 + 2]!) / 2);
+      bondPaths[bin]![5]!.moveTo(sHere[ka * 4]!, sHere[ka * 4 + 1]!);
+      bondPaths[bin]![5]!.lineTo(sNext[kb * 4]!, sNext[kb * 4 + 1]!);
     }
   }
 
@@ -360,17 +419,21 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     ctx.lineWidth = bondWidth;
     ctx.setLineDash([]);
     bondPaths[bin]!.forEach((path, slot) => {
-      ctx.strokeStyle = css(fogged(theme, bondColours[slot]!, bin));
+      ctx.strokeStyle = css(fogged(theme, bondColours[slot]!, bin, BINS));
       ctx.stroke(path);
     });
     ctx.lineWidth = Math.max(0.6, bondWidth * 0.6);
     ctx.setLineDash([Math.max(1.5, scale * 0.25), Math.max(1.5, scale * 0.2)]);
-    ctx.strokeStyle = css(fogged(theme, hb, bin), 1);
+    ctx.strokeStyle = css(fogged(theme, hb, bin, BINS), 1);
     ctx.stroke(hbondPaths[bin]!);
     ctx.setLineDash([]);
     const items = atomsByBin[bin]!;
     items.sort((a, b) => a.depth - b.depth);
-    for (const it of items) ctx.drawImage(it.sprite, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
+    for (const it of items) {
+      if (it.a < 1) ctx.globalAlpha = alpha * it.a;
+      ctx.drawImage(it.sprite, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
+      if (it.a < 1) ctx.globalAlpha = alpha;
+    }
   }
   ctx.restore();
 }

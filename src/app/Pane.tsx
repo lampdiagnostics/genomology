@@ -1,9 +1,9 @@
 // The window's controls, condensed as in sp4cetime:
 //   top left      the title pill: name, position, START, and the lines chosen in ☰ More
-//   top right     a row of round buttons: Home · Atoms, Base pairs, Sequence, Genes · ? · Open · ☰
+//   top right     a row of round buttons: Home · ? · Open · ☰
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
 //   bottom right  the scale (a button: the next scale out) and the True shape pill
-//   ☰ More        everything else: the sequence and its file, go to, look, height, turn,
+//   ☰ More        everything else: the sequence and its file, go to, width, height, turn, look,
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
@@ -17,7 +17,7 @@ import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
 import type { OpenedFile } from './files';
 import { HelpDialog } from './HelpDialog';
-import { AtomsIcon, BackIcon, BandIcon, ForwardIcon, GenesIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PairsIcon, PauseIcon, PlayIcon } from './Icons';
+import { BackIcon, ForwardIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PauseIcon, PlayIcon } from './Icons';
 import type { ViewController } from './view';
 
 /** The lines that can be listed under the title, in the order they are shown. */
@@ -45,13 +45,6 @@ export function stepPace(view: ViewController, direction: 1 | -1): void {
     view.setSpeed(direction * next);
   } else view.go(direction);
 }
-
-const LEVEL_ICONS: Record<LevelName, () => ReactNode> = {
-  Atoms: AtomsIcon,
-  'Base pairs': PairsIcon,
-  Sequence: BandIcon,
-  Genes: GenesIcon,
-};
 
 /** How long that much DNA really is (3.38 Å a base pair). */
 export function formatLength(angstrom: number): string {
@@ -100,6 +93,8 @@ export function Pane(p: Props) {
   const pos = seq.circular ? wrapIndex(centre, n) : Math.min(Math.max(centre, 0), n - 1);
   const m = view.motion;
   const rollDeg = Math.round(((((view.roll * 180) / Math.PI) % 360) + 540) % 360 - 180);
+  const yawDeg = Math.round((view.yaw * 180) / Math.PI);
+  const atoms = (info?.level ?? 'Atoms') === 'Atoms';
   const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
   const many = !!opened && opened.contigs.length > 1;
 
@@ -166,7 +161,7 @@ export function Pane(p: Props) {
       case 'pace':
         return m.playing ? <>{paceText(Math.abs(m.speed))} <span className="muted">toward {m.speed < 0 ? '5′' : '3′'}</span></> : <span className="muted">held</span>;
       case 'turn':
-        return <>{rollDeg}°</>;
+        return <>{rollDeg}°{yawDeg !== 0 && <span className="muted"> · swung {yawDeg}°</span>}</>;
     }
   };
   const lines = INFO_ITEMS.filter((it) => p.listed.has(it.key)).map((it) => ({ ...it, node: line(it.key) })).filter((l) => l.node !== null);
@@ -204,19 +199,6 @@ export function Pane(p: Props) {
 
           <nav className="watch-row" aria-label="Views and controls">
             <button className="wb" onClick={p.home} aria-label="Home: back to the opening screen" title="Home (0)"><HomeIcon /></button>
-            {!phone && (
-              <div className="wb-group" role="group" aria-label="Level of detail">
-                {WIDTH_PRESETS.map((z) => {
-                  const I = LEVEL_ICONS[z.name];
-                  return (
-                    <button
-                      key={z.name} className="wb" aria-label={z.name} title={z.name} aria-pressed={info?.level === z.name}
-                      onClick={() => view.zoomTo(z.pxPerBp, presetPxPerAng(z.name, z.pxPerBp, view.height))}
-                    ><I /></button>
-                  );
-                })}
-              </div>
-            )}
             <button className="wb" onClick={() => p.setHelp('top')} aria-label="How to" title="How to (?)"><HelpIcon /></button>
             <button className="wb" onClick={p.chooseFile} aria-label="Open a FASTA or FASTQ file" title="Open a file (O), or drop one on the window"><OpenIcon /></button>
             <button className="wb" onClick={() => p.setMore(!p.more)} aria-label="More" aria-expanded={p.more} aria-pressed={p.more} title="More (M)"><MoreIcon /></button>
@@ -305,8 +287,14 @@ export function Pane(p: Props) {
               <div className="row">
                 <button onClick={() => view.rollBy(Math.PI / 6, true)} aria-label="Turn up 30 degrees">⟲ 30°</button>
                 <button onClick={() => view.rollBy(-Math.PI / 6, true)} aria-label="Turn down 30 degrees">⟳ 30°</button>
-                <button onClick={() => view.resetRoll()} disabled={rollDeg === 0}>Level</button>
+                <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0}>Level</button>
                 <span className="muted readout">{rollDeg}°</span>
+              </div>
+              <div className="row">
+                <button onClick={() => view.yawBy(-Math.PI / 2 - view.yaw, true)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
+                <button onClick={() => view.yawBy(-view.yaw, true)} disabled={yawDeg === 0}>Side-on</button>
+                <button onClick={() => view.yawBy(Math.PI / 2 - view.yaw, true)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
+                <span className="muted readout">{yawDeg}°</span>
               </div>
 
               <h2>Look</h2>

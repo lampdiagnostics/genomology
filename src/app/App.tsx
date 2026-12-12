@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
+import { levels } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, geneLanes, type Sequence } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
@@ -172,8 +173,11 @@ export function App() {
       const turn = Math.PI / 12;
       if (e.altKey) {
         switch (e.key) {
-          case 'ArrowUp': case 'ArrowRight': view.rollBy(turn, true); break;
-          case 'ArrowDown': case 'ArrowLeft': view.rollBy(-turn, true); break;
+          case 'ArrowUp': view.rollBy(turn, true); break;
+          case 'ArrowDown': view.rollBy(-turn, true); break;
+          // Swing toward end-on, at the Atoms level only.
+          case 'ArrowRight': if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(turn, true); break;
+          case 'ArrowLeft': if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(-turn, true); break;
           default: return;
         }
         e.preventDefault();

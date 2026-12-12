@@ -27,8 +27,9 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         </p>
         <ul>
           <li><b>Move along it:</b> drag, slide sideways, or ← → (Shift: ten times as far). ◀◀ and ▶▶ (J and L) set it moving toward 5′ or 3′, and pressed again step up the pace; Space or K holds it still. A circular sequence goes round and round; a linear one stops at its end.</li>
-          <li><b>Turn it about its own axis:</b> hold Option (Alt) and drag up or down, or drag with the right button, or Option + ↑ ↓. On a touch screen, two fingers moved up or down together.</li>
-          <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, ↑ ↓, the four round buttons at the top (Atoms, Base pairs, Sequence, Genes), or the scale at the bottom right, which steps to the next scale out. On a touch screen, one finger up or down.</li>
+          <li><b>Turn it about its own axis:</b> hold Option (Alt) and scroll or drag up and down, or drag with the right button, or Option + ↑ ↓. On a touch screen, two fingers moved up or down together.</li>
+          <li><b>Swing it round to see it end-on</b> (in the atom view): hold Option (Alt) and scroll or drag from side to side, or Option + ← →, or ☰ More › Turn. One way you look along the molecule from its 3′ end: as it moves toward 3′, base pairs appear in front, one at a time. The other way you look from its 5′ end, and they disappear one at a time. The pair in the middle of the window is always the nearest one drawn; about thirty pairs beyond it fade into the distance.</li>
+          <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, ↑ ↓, the Width buttons in ☰ More, or the scale at the bottom right, which steps to the next scale out. On a touch screen, one finger up or down.</li>
           <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ]. The <b>True shape</b> pill (T) puts back its real proportions and says when the picture is stretched.</li>
           <li><b>Home</b> (0) goes back to the opening screen; <b>Start</b> (N) flies to position 1.</li>
           <li><b>☰ More</b> (M) has the rest: opening a file, going to a position or a gene, the three looks, and what is listed under the title.</li>

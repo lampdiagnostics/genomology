@@ -44,9 +44,11 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 ## 4. Interaction (owner's preferences carried over from sp4cetime)
 
 - Round window; ☰ More › Look › Full window; phones always full screen.
-- Controls condensed as in sp4cetime (owner, 12 Dec 2026): the title pill top left (name, Beta, position, Start); a row of round buttons top right (Home, Atoms, Base pairs, Sequence, Genes, ?, open, ☰ More); the dock bottom centre (toward 5′, hold or move, toward 3′; a second press steps the pace); the scale bottom right (a button: the next scale out) with the True shape pill under it. Everything else is in ☰ More. H hides controls → labels → nothing. The four corner boxes of 0.1.0 and the eye are gone.
+- Controls condensed as in sp4cetime (owner, 12 Dec 2026): the title pill top left (name, Beta, position, Start); a row of round buttons top right (Home, ?, open, ☰ More; the four level buttons were tried and removed the same day: "the size can be zoomed with the trackpad and in the menu, that's enough"); the dock bottom centre (toward 5′, hold or move, toward 3′; a second press steps the pace); the scale bottom right (a button: the next scale out) with the True shape pill under it. Everything else is in ☰ More. H hides controls → labels → nothing. The four corner boxes of 0.1.0 and the eye are gone.
 - What is listed under the title is the user's choice (☰ More › Listed under the title). By default only the sequence's name. Not kept between visits.
-- **Option (Alt) is the one key that turns** (owner, 12 Dec 2026): Option + drag, the right button, Option + arrows. A plain drag travels; ↑ ↓ zoom the width. Touch: one finger sideways travels, up or down zooms; two fingers moved together turn.
+- **Option (Alt) is the one key that turns** (owner, 12 Dec 2026): Option + scroll or drag up and down turns the molecule about its own (horizontal) axis; the right button and Option + ↑ ↓ too.
+- **End-on** (owner, 12 Dec 2026): in the atom view only, Option + scroll or drag side to side (Option + ← →; ☰ More › Turn) swings it about the upright axis, up to 90° either way, "so that it can be seen head-on, with the base pairs appearing as time moves, or tail-on with the base pairs disappearing as time moves". The pair in the middle is the nearest one drawn; nearer ones are cut away; about 32 beyond it fade with distance and are drawn smaller (the only place the app uses perspective). The ruler and letters follow the axis and fade out past about 45°. Zooming out of the atom view eases it back side-on.
+- Also: A plain drag travels; ↑ ↓ zoom the width. Touch: one finger sideways travels, up or down zooms; two fingers moved together turn.
 - One gesture, one action; Space plays and pauses; every transition flies or tweens, never cuts (instant with reduced motion). A change of sequence slides in from its side of the stack.
 - Every reload opens the same way: PhiX174, Dark, round, position 1, Atoms (size 30%) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
 - Three looks: Dark, Bright (ink on paper), Colour.
@@ -64,6 +66,6 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 - The genome is shown double-stranded; the virion carries the single (+) strand.
 - An opened file has no genes (FASTA does not carry them); GenBank files are not read yet. Nothing opened is kept between visits.
 - A FASTQ file of reads opens as its first 5,000 records; reads are not assembled or aligned.
-- The turn is about the helix's own axis only; the molecule cannot be tilted or seen end-on.
+- End-on is for the atom view only, and the swing stops at 90°: the molecule cannot be turned right round to read it from behind.
 - At the Sequence level and in the stack's strips a real genome is close to one colour (its composition varies little); GC content as a line is on the roadmap.
 - No capture or paths yet (sp4cetime has both).

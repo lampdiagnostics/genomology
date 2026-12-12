@@ -7,6 +7,7 @@
 //          height) or, moved together up or down, turn.
 
 import { useEffect, useRef } from 'react';
+import { levels } from '../core/lod';
 import { ease } from '../core/motion';
 import { drawFrame, type FrameInfo, type Stack, type StackHit, type StackItem } from '../core/render';
 import { contigProfile, type Composition, type Sequence } from '../core/sequence';
@@ -32,7 +33,7 @@ interface Props {
   onTap: () => void;
 }
 
-type Lock = 'none' | 'pan' | 'roll' | 'width' | 'height';
+type Lock = 'none' | 'pan' | 'roll' | 'yaw' | 'width' | 'height';
 
 const PROFILE_BINS = 64;
 const NEIGHBOURS = 4;
@@ -136,9 +137,10 @@ export function DnaCanvas(props: Props) {
     if (!canvas) return;
     const pointers = new Map<number, { x: number; y: number }>();
     let lock: Lock = 'none';
-    let start = { x: 0, y: 0, centre: 0, roll: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
+    let start = { x: 0, y: 0, centre: 0, roll: 0, yaw: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
     let moved = false;
     let turning = false;
+    const atomsNow = (): boolean => levels(view.pxPerBp).atoms > 0.5;
     const spans = (): { x: number; y: number; cx: number; cy: number } => {
       const ps = [...pointers.values()];
       const a = ps[0]!;
@@ -154,7 +156,7 @@ export function DnaCanvas(props: Props) {
       const cam = view.camera();
       const s = spans();
       const first = [...pointers.values()][0]!;
-      start = { x: first.x, y: first.y, centre: cam.centre, roll: cam.roll, px: cam.pxPerBp, pa: cam.pxPerAng, spanX: s.x, spanY: s.y, midY: s.cy };
+      start = { x: first.x, y: first.y, centre: cam.centre, roll: cam.roll, yaw: cam.yaw ?? 0, px: cam.pxPerBp, pa: cam.pxPerAng, spanX: s.x, spanY: s.y, midY: s.cy };
       lock = 'none';
       turning = e.altKey || e.button === 2;
       moved = pointers.size > 1;
@@ -174,12 +176,14 @@ export function DnaCanvas(props: Props) {
         const dy = y - start.y;
         if (lock === 'none' && Math.hypot(dx, dy) > 5) {
           moved = true;
-          if (turning) lock = 'roll';
+          // Option + drag: up and down turns it about its own axis; at the Atoms level, sideways swings it end-on.
+          if (turning) lock = Math.abs(dx) > Math.abs(dy) && atomsNow() ? 'yaw' : 'roll';
           else if (e.pointerType === 'touch') lock = Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'width';
           else lock = 'pan';
         }
         if (lock === 'pan') view.setCentre(start.centre - dx / start.px);
         if (lock === 'roll') turnBy(dy);
+        if (lock === 'yaw') view.yawBy(start.yaw + (dx / (view.width / 2)) * Math.PI - view.yaw);
         // One finger up or down zooms about the middle (up: closer), as in sp4cetime.
         if (lock === 'width') view.zoomWidthAbout((start.px * Math.exp(-dy * 0.008)) / view.pxPerBp, view.width / 2);
       } else if (pointers.size === 2) {
@@ -211,13 +215,13 @@ export function DnaCanvas(props: Props) {
         // One finger left after a pinch: start a new gesture from here.
         const cam = view.camera();
         const first = [...pointers.values()][0]!;
-        start = { ...start, x: first.x, y: first.y, centre: cam.centre, roll: cam.roll, px: cam.pxPerBp, pa: cam.pxPerAng };
+        start = { ...start, x: first.x, y: first.y, centre: cam.centre, roll: cam.roll, yaw: cam.yaw ?? 0, px: cam.pxPerBp, pa: cam.pxPerAng };
         lock = 'none';
       }
     };
 
     // Wheel and trackpad: one action per gesture, locked until it pauses.
-    let wheelLock: Lock = 'none';
+    let wheelLock: Lock | 'held' = 'none';
     let wheelTimer = 0;
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
@@ -227,13 +231,19 @@ export function DnaCanvas(props: Props) {
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
       if (wheelLock === 'none') {
-        if (e.ctrlKey) wheelLock = 'width';
+        // Option + scroll turns the atom view, and only that view: up and down about the
+        // molecule's own axis, side to side about the upright one, toward end-on.
+        // (Shift makes a mouse wheel scroll sideways, so Option + Shift + wheel swings it too.)
+        if (e.altKey) wheelLock = !atomsNow() ? 'held' : Math.abs(dx) > Math.abs(dy) ? 'yaw' : 'roll';
+        else if (e.ctrlKey) wheelLock = 'width';
         else if (e.shiftKey) wheelLock = 'height';
         else wheelLock = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'width';
       }
       clearTimeout(wheelTimer);
       wheelTimer = window.setTimeout(() => (wheelLock = 'none'), 180);
       const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+      if (wheelLock === 'roll') view.rollBy(dy * 0.006);
+      if (wheelLock === 'yaw') view.yawBy(dx * 0.006);
       if (wheelLock === 'pan') view.panBy(dx / view.pxPerBp);
       if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0018)), x);
       if (wheelLock === 'height') view.zoomHeight(Math.exp(-d * 0.0018));

@@ -2,7 +2,7 @@
 // and the flights and tweens between views. The canvas asks it for a camera every frame;
 // the boxes call its methods.
 
-import { clamp, clampCentre, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
+import { clamp, clampCentre, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_YAW, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
 import { centreAt, ease, flight, flightSeconds, reanchor, type Flight, type Motion } from '../core/motion';
 
 interface Tween { from: number; to: number; t0: number; dur: number }
@@ -22,6 +22,9 @@ export class ViewController {
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
   private rollTw: Tween | null = null;
+  /** Swing about the upright axis (Atoms level): 0 side-on, ±π/2 end-on. */
+  yaw = 0;
+  private yawTw: Tween | null = null;
   private listeners = new Set<() => void>();
 
   constructor(readonly length: number, readonly circular: boolean, opts: { centre: number; pxPerBp: number; pxPerAng: number; speed: number }) {
@@ -68,7 +71,8 @@ export class ViewController {
     }
     this.pxPerAng = this.step(this.heightTw, now, this.pxPerAng, () => (this.heightTw = null));
     this.roll = this.step(this.rollTw, now, this.roll, () => (this.rollTw = null));
-    return { centre, pxPerBp: this.pxPerBp, pxPerAng: this.pxPerAng, roll: this.roll };
+    this.yaw = this.step(this.yawTw, now, this.yaw, () => (this.yawTw = null));
+    return { centre, pxPerBp: this.pxPerBp, pxPerAng: this.pxPerAng, roll: this.roll, yaw: this.yaw };
   }
 
   private step(tw: Tween | null, now: number, value: number, done: () => void): number {
@@ -141,7 +145,23 @@ export class ViewController {
     this.changed();
   }
 
+  /** Swing toward end-on (stops there: ±90°). */
+  yawBy(d: number, animate = false): void {
+    const from = this.camera().yaw ?? 0;
+    const base = this.yawTw ? this.yawTw.to : from;
+    if (animate && !reducedMotion()) this.yawTw = { from, to: clamp(base + d, -MAX_YAW, MAX_YAW), t0: performance.now(), dur: 450 };
+    else {
+      this.yawTw = null;
+      this.yaw = clamp(from + d, -MAX_YAW, MAX_YAW);
+    }
+    this.changed();
+  }
+
+  /** Level and side-on again. */
   resetRoll(): void {
+    const y = this.camera().yaw ?? 0;
+    this.yawTw = reducedMotion() || y === 0 ? null : { from: y, to: 0, t0: performance.now(), dur: 450 };
+    if (!this.yawTw) this.yaw = 0;
     const r = this.camera().roll;
     // Back to 0 the short way round.
     const target = r - Math.round(r / (2 * Math.PI)) * 2 * Math.PI;
