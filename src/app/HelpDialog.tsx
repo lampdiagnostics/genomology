@@ -37,17 +37,16 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <h3>What you see as you zoom out</h3>
         <ul>
           <li>
-            <b>Atoms:</b> every atom at its real size (its van der Waals radius), so each nucleotide shows its
-            true shape and how it fits against its neighbours: the bases stacked like a pile of plates, the
-            sugars and phosphates wound round them. Coloured by nucleotide:{' '}
+            <b>Atoms:</b> every atom as a round ball on a skeleton of its bonds, coloured by nucleotide:{' '}
             <span style={{ color: nt.A }}>A</span>, <span style={{ color: nt.C }}>C</span>,{' '}
             <span style={{ color: nt.G }}>G</span>, <span style={{ color: nt.T }}>T</span>. Each base is in its
             nucleotide's full colour, its sugar and phosphate paler; nitrogen, oxygen and phosphorus are
-            lighter than carbon; neighbouring nucleotides along a strand are a shade lighter and darker so
-            each can be told from the next. Hydrogen atoms are not drawn. ☰ More › Look › <b>Balls and sticks</b> shrinks
-            the atoms to show the bonds between them, with dashed lines for the hydrogen bonds that hold each
-            pair together (two for A·T, three for G·C). Zooming stretches the skeleton, never the balls, so a
-            stretched picture opens up.
+            lighter than carbon. The balls are drawn smaller than the atoms really are, so there is space
+            between them and the bonds show; dashed lines are the hydrogen bonds that hold each pair
+            together (two for A·T, three for G·C). ☰ More › Look › <b>Atom size</b> grows them, up to their
+            full size (the van der Waals radius), where the balls merge into the solid shape of each
+            nucleotide and neighbours along a strand are shaded a little apart. Hydrogen atoms are not
+            drawn. Zooming stretches the skeleton, never the balls.
           </li>
           <li><b>Base pairs:</b> the two backbones (through the phosphorus atoms) and a rung for each pair, half in each base's colour. The wide and narrow gaps between the backbones are the major and minor grooves.</li>
           <li><b>Sequence:</b> a band of colour blocks, the upper half the upper strand and the lower half its complement; each block mixes the colours of the bases in it (1, 2, 5, 10 … bp a block, as the box says).</li>
@@ -98,7 +97,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li>B-DNA coordinates: S. Arnott &amp; D. W. L. Hukins, <i>Biochem. Biophys. Res. Commun.</i> 47 (1972) 1504–1509, as tabulated in Amber NAB (fd_helix) and transcribed in David O'Connor's mol_defs.</li>
           <li>PhiX174: NCBI RefSeq NC_001422.1 (genes; public domain) and Illumina's PhiX control reference (sequence).</li>
           <li>Nucleotide colours follow the convention of genome browsers (A green, C blue, G amber, T red).</li>
-          <li>Atom sizes in the solid look: van der Waals radii of A. Bondi, <i>J. Phys. Chem.</i> 68 (1964) 441–451.</li>
+          <li>Full atom sizes: van der Waals radii of A. Bondi, <i>J. Phys. Chem.</i> 68 (1964) 441–451.</li>
         </ul>
         <p className="version-line">Genomology {__APP_VERSION__} · beta</p>
       </div>

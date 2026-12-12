@@ -10,7 +10,7 @@
 import { useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
-import type { AtomLook, FrameInfo } from '../core/render';
+import { ATOM_SIZE_MIN, type FrameInfo } from '../core/render';
 import { baseAt, complement, countRange, geneSpan, genesAt, wrapIndex, type Composition, type Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
 import { formatBp, formatInt, niceStep } from '../core/ticks';
@@ -73,8 +73,8 @@ interface Props {
   round: boolean;
   setRound: (r: boolean) => void;
   phone: boolean;
-  atomLook: AtomLook;
-  setAtomLook: (a: AtomLook) => void;
+  atomSize: number;
+  setAtomSize: (a: number) => void;
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
@@ -316,11 +316,15 @@ export function Pane(p: Props) {
                 </select>
                 {!phone && <button onClick={() => p.setRound(!p.round)}>{p.round ? '▭ Full window' : '◯ Round window'}</button>}
               </div>
-              <div className="row wrap" role="group" aria-label="Atoms">
-                <span className="muted">Atoms</span>
-                <button className={p.atomLook === 'solid' ? 'on' : ''} aria-pressed={p.atomLook === 'solid'} onClick={() => p.setAtomLook('solid')}>Solid</button>
-                <button className={p.atomLook === 'sticks' ? 'on' : ''} aria-pressed={p.atomLook === 'sticks'} onClick={() => p.setAtomLook('sticks')}>Balls and sticks</button>
-              </div>
+              <label className="row slider">
+                <span className="muted">Atom size</span>
+                <input
+                  type="range" min={ATOM_SIZE_MIN} max={1} step={0.05} value={p.atomSize}
+                  onChange={(e) => p.setAtomSize(Number(e.target.value))}
+                  aria-valuetext={`${Math.round(p.atomSize * 100)}% of full size`}
+                />
+                <span className="muted readout">{p.atomSize >= 0.999 ? 'full' : `${Math.round(p.atomSize * 100)}%`}</span>
+              </label>
 
               <h2>Listed under the title</h2>
               <div className="checks">

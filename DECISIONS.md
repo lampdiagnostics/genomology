@@ -25,7 +25,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | A4 | Sequences as validated JSON built by scripts from named sources; positions unwrapped in code, wrapped for display. | Reproducible data; smooth motion round a circular origin. | [0004](docs/adr/0004-sequences.md) |
 | A5 | Motion is an anchor and a speed; flights are van Wijk–Nuij curves; tweens for height and roll. | Every frame a pure function of the clock (sp4cetime rule). | [0003](docs/adr/0003-levels-of-detail.md) |
 | A7 | Files are parsed from bytes in one pass (`fasta.ts`); composition is kept as counts every 64 bp, not a full prefix table; the stack's strips are drawn from a 64-slice profile made when first shown. | A 10 Mb genome opens in about 0.1 s and keeps about 3 MB of counts (a full table would be 200 MB). | [0005](docs/adr/0005-files-and-big-sequences.md) |
-| A8 | Controls condensed as sp4cetime's 0.5.0 (title pill, round buttons, dock, scale button, ☰ More); Option turns; two looks for atoms (solid, balls and sticks). | Owner, 12 Dec 2026; one hand for both apps. | [0006](docs/adr/0006-controls-and-solid-atoms.md) |
+| A8 | Controls condensed as sp4cetime's 0.5.0 (title pill, round buttons, dock, scale button, ☰ More); Option turns; an atom size the user sets. | Owner, 12 Dec 2026; one hand for both apps. | [0006](docs/adr/0006-controls-and-solid-atoms.md) |
 | A6 | Runtime dependencies: react, react-dom only. | As few as possible. | ADRs |
 
 ## 3. Science and geometry
@@ -34,8 +34,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | --- | --- |
 | Helix | B-DNA fiber model: rise 3.38 Å, twist 36° (10 bp a turn), right-handed; P at 8.97 Å, outer radius ~10.3 Å (phosphate oxygens). Solution B-DNA (~10.5 bp a turn, ~34.3°) noted in How to as a known difference. |
 | Axes | Screen right = 5′→3′ along strand I; (s, y, depth) right-handed; orthographic projection; roll about the helix axis. |
-| Atoms, solid (default; owner, 12 Dec 2026: "see the actual shape of each interlocking molecule in 3 dimensions") | Every heavy atom as a shaded ball at its van der Waals radius (Bondi 1964: C 1.70, N 1.55, O 1.52, P 1.80 Å), drawn back to front with fog. Neighbouring nucleotides along a strand are 7% lighter and darker so each can be told from the next. Positions are the model's; only size and shading changed. |
-| Atoms, balls and sticks (☰ More › Look) | Owner, 3 Nov 2026: a wireframe skeleton (bonds, constant line width) under round balls; zoom stretches the skeleton, never the balls (ball scale = the smaller of the two px-per-Å scales, so balls stay round and are never larger than in the true shape). Heavy atoms only (no hydrogens in the model). Ball radii about a third of van der Waals: C 0.66, N 0.62, O 0.60, P 0.90 Å. |
+| Atoms | Round shaded balls on a wireframe skeleton (bonds, constant line width), drawn back to front with fog; zoom stretches the skeleton, never the balls (owner, 3 Nov 2026). Heavy atoms only. Ball radius = atom size × van der Waals radius (Bondi 1964: C 1.70, N 1.55, O 1.52, P 1.80 Å). **Atom size opens at 30%** (owner, 12 Dec 2026, after trying full size: "smaller and less crowded, so that the space between them is visible"): C 0.51 Å against a 1.5 Å bond. ☰ More › Look › Atom size runs from 15% to full; from 60% the balls merge and neighbouring nucleotides along a strand are shaded 7% apart. Positions are the model's; only size and shading change. |
 | Colours | Nucleotides as in genome browsers: A green, C blue, G amber, T red. Base atoms full colour; sugar and phosphate mixed toward the theme's backbone colour; N, O, P lightened (darkened in Bright) relative to C. |
 | H-bonds | A·T: N6–O4, N1–N3. G·C: O6–N4, N1–N3, N2–O2. Dashed. |
 | Strand directions | Strand I O3′(i) → P(i+1); strand II O3′(i) → P(i−1) (antiparallel). |
@@ -49,7 +48,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 - What is listed under the title is the user's choice (☰ More › Listed under the title). By default only the sequence's name. Not kept between visits.
 - **Option (Alt) is the one key that turns** (owner, 12 Dec 2026): Option + drag, the right button, Option + arrows. A plain drag travels; ↑ ↓ zoom the width. Touch: one finger sideways travels, up or down zooms; two fingers moved together turn.
 - One gesture, one action; Space plays and pauses; every transition flies or tweens, never cuts (instant with reduced motion). A change of sequence slides in from its side of the stack.
-- Every reload opens the same way: PhiX174, Dark, round, position 1, Atoms (solid) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
+- Every reload opens the same way: PhiX174, Dark, round, position 1, Atoms (size 30%) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
 - Three looks: Dark, Bright (ink on paper), Colour.
 - The Width buttons set a matching height (true shape for atoms, a slim band for genes); scroll and pinch change width and height separately. (Choice made in 0.1.0 after trying width-only presets: zooming out left a band hundreds of times too tall. Easy to reverse.)
 

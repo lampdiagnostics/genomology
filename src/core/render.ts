@@ -34,14 +34,19 @@ export interface FrameInput {
   /** Labels (letters, ruler numbers, gene names, 5′/3′ tags) shown. */
   readonly labels: boolean;
   readonly sprites: SpriteSource;
-  /** How atoms are drawn: solid (each atom at its full van der Waals size, so every molecule
-   * shows its real shape and how it fits its neighbours) or balls and sticks. */
-  readonly atomLook: AtomLook;
+  /** How large the atoms' balls are, as a share of their van der Waals radii:
+   * ATOM_SIZE_MIN … 1. Small, there is clear space between the balls and the bonds show;
+   * at 1 every atom is its full size and the balls merge into each molecule's solid shape. */
+  readonly atomSize: number;
   /** The other sequences of an opened file, drawn small above and below this one. */
   readonly stack?: Stack;
 }
 
-export type AtomLook = 'solid' | 'sticks';
+export const ATOM_SIZE_MIN = 0.15;
+/** The opening size: balls about a third of the way to their neighbours, space between them all. */
+export const ATOM_SIZE_DEFAULT = 0.3;
+/** From this size up the balls overlap into solid shapes, and neighbouring nucleotides are shaded apart. */
+export const ATOM_SIZE_SOLID = 0.6;
 
 export interface StackItem {
   /** Place in the file (0-based). */
@@ -88,13 +93,10 @@ export interface FrameInfo {
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
 const PART_INDEX: Record<Part, number> = { base: 0, sugar: 1, phosphate: 2 };
 const ELEMENT_INDEX: Record<Element, number> = { C: 0, N: 1, O: 2, P: 3 };
-/** Ball radii, Å, for C, N, O, P. Sticks: about a third of the van der Waals radii.
- * Solid: the van der Waals radii themselves (Bondi 1964), the size atoms keep each other at. */
-const BALL_RADIUS: Record<AtomLook, readonly number[]> = {
-  sticks: [0.66, 0.62, 0.6, 0.9],
-  solid: [1.7, 1.55, 1.52, 1.8],
-};
-/** In the solid look, neighbouring nucleotides along a strand are told apart by this much
+/** Van der Waals radii, Å, for C, N, O, P (Bondi 1964): the size atoms keep each other at.
+ * A ball's radius is this times the atom size chosen. */
+const VDW_RADIUS = [1.7, 1.55, 1.52, 1.8];
+/** When the balls are large enough to merge, neighbouring nucleotides along a strand are told apart by this much
  * lighter and darker, so each one's outline can be followed where they stack. */
 const NEIGHBOUR_SHADE = 0.07;
 const STACK_ROW = 30;
@@ -249,8 +251,9 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
 
   // Sprites for every (nucleotide, part, element, depth bin) used this frame.
   const spriteCache = new Map<number, CanvasImageSource>();
-  const solid = input.atomLook === 'solid';
-  const radii = BALL_RADIUS[input.atomLook];
+  const size = Math.min(1, Math.max(ATOM_SIZE_MIN, input.atomSize));
+  const solid = size >= ATOM_SIZE_SOLID;
+  const radii = VDW_RADIUS.map((r) => r * size);
   const spriteFor = (base: Base, part: Part, el: Element, bin: number, odd: number): CanvasImageSource => {
     const key = (((NT_INDEX[base] * 3 + PART_INDEX[part]) * 4 + ELEMENT_INDEX[el]) * BINS + bin) * 2 + odd;
     let s = spriteCache.get(key);

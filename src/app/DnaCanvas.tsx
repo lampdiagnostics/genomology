@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from 'react';
 import { ease } from '../core/motion';
-import { drawFrame, type AtomLook, type FrameInfo, type Stack, type StackHit, type StackItem } from '../core/render';
+import { drawFrame, type FrameInfo, type Stack, type StackHit, type StackItem } from '../core/render';
 import { contigProfile, type Composition, type Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
@@ -22,7 +22,7 @@ interface Props {
   theme: Theme;
   round: boolean;
   labels: boolean;
-  atomLook: AtomLook;
+  atomSize: number;
   /** Every sequence of the opened file (one or none: no stack). */
   contigs: readonly Sequence[];
   contigIndex: number;
@@ -110,7 +110,7 @@ export function DnaCanvas(props: Props) {
       }
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomLook: p.atomLook,
+        lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize,
         ...(stack ? { stack } : {}),
       });
       hits.current = info.stackHits;

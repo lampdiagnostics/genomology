@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
-import type { AtomLook, FrameInfo } from '../core/render';
+import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, geneLanes, type Sequence } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
@@ -30,7 +30,7 @@ export function App() {
   const phone = useIsPhone();
   const [roundPref, setRound] = useState(true);
   const round = roundPref && !phone;
-  const [atomLook, setAtomLook] = useState<AtomLook>('solid');
+  const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
   const [hidden, setHidden] = useState<Hidden>(0);
   const [more, setMore] = useState(false);
@@ -164,7 +164,8 @@ export function App() {
       const t = e.target as HTMLElement | null;
       // Typing in a field is typing; a ticked box still lets the keys through (but keeps Space).
       const box = t instanceof HTMLInputElement && t.type === 'checkbox';
-      if (t && !box && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+      if (t instanceof HTMLInputElement && t.type === 'range' && e.key.startsWith('Arrow')) return;
+      if (t && !box && !(t instanceof HTMLInputElement && t.type === 'range') && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
       if (box && e.key === ' ') return;
       if (e.metaKey || e.ctrlKey) return;
       const fast = e.shiftKey ? 10 : 1;
@@ -230,14 +231,14 @@ export function App() {
     <div className={`page theme-${theme.id}${phone ? ' phone' : ''}`} style={style}>
       <DnaCanvas
         view={view} seq={seq} comp={comp} lanes={lanes} theme={theme}
-        round={round} labels={hidden < 2} atomLook={atomLook}
+        round={round} labels={hidden < 2} atomSize={atomSize}
         contigs={opened ? opened.contigs : NO_CONTIGS} contigIndex={contigIndex} longest={opened?.longest ?? seq.bases.length}
         onPick={pickContig} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomLook={atomLook} setAtomLook={setAtomLook} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} contigIndex={contigIndex} pickContig={pickContig} setCircular={setCircular}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
