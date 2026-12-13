@@ -44,3 +44,9 @@ The owner: "A and D are currently rotate vertical, R and F are rotate horizontal
 - **Genes at every level.** The genes are no longer faded out above 4 px a base pair: they float above and below the ladder and the atoms as they do off the wheel. At the Atoms level they stay level (the molecule's own turn does not carry them round) and swing with it.
 - **Kept in the window.** When the molecule is taller than the window, the rows of letters are held 118 px inside its top and bottom, on a band of the background's colour, and the genes above and below them, three levels deep, 44 px inside; the beam is left out when a gene lies over the molecule.
 - **One colour a base pair.** At the Atoms level both nucleotides of a pair are drawn in the colour of the pair's letter on the strand as given, and both of the pair's letters in that colour. A colour there now tells the pair (A·T, T·A, C·G, G·C) and which way round it lies, not the single base. The ladder's rungs and the colour blocks are unchanged.
+
+## Amendment, 13 December 2026 (2): A, C, G and T keep their colours
+
+The owner, on one colour a base pair: "The colours of A C T G should be consistent, not by pair."
+
+"One colour a base pair" above is withdrawn. At the Atoms level each nucleotide, whole (its base, its sugar and its phosphate), is in its own letter's colour, and each letter is in its base's colour as at every other level; so each half of a base pair matches the letter beside it. The backbone is no longer mixed toward the backbone colour, and the elements differ in lightness by two fifths of what they did.

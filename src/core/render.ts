@@ -995,9 +995,12 @@ function drawParts(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
 
 /** A nucleotide's colour for one part and element, before fog. */
 function atomColour(theme: Theme, base: Base, part: Part, element: Element): RGBA {
+  // The whole nucleotide (its base, sugar and phosphate) is in its letter's colour: A, C, G
+  // and T are each one colour wherever they are, and each half of a base pair matches the
+  // letter beside it. The elements differ only a little in lightness, to keep the balls apart.
+  void part;
   const nt = parseColour(theme.nucleotides[base]);
-  const c = part === 'base' ? nt : mix(nt, parseColour(theme.backbone), part === 'sugar' ? 0.5 : 0.62);
-  return shade(c, theme.elementShift * ELEMENT_SHIFT[ELEMENT_INDEX[element]]!);
+  return shade(nt, 0.4 * theme.elementShift * ELEMENT_SHIFT[ELEMENT_INDEX[element]]!);
 }
 
 /** Fades toward the background with depth (bin 0 at the back, BINS−1 at the front). */
@@ -1172,8 +1175,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     placeAll(t2.atoms, i, s2);
     pos.set(i, { s1, s2, b1: n1, b2: n2, whole });
     const shown1: Base = b;
-    // Both nucleotides of a pair are in one colour: that of the pair's letter on the strand as given.
-    const shown2: Base = b;
+    const shown2: Base = b === 'N' ? 'N' : n2;
     for (const [t, s, shown] of [[t1, s1, shown1], [t2, s2, shown2]] as const) {
       if (input.shading && size < 0.95) {
         // This nucleotide's shape as two flat-sided pieces: its base (a plate) and its sugar and
@@ -1416,8 +1418,9 @@ function drawLetters(
     ctx.globalAlpha = alpha * a;
     ctx.fillStyle = theme.nucleotides[b];
     ctx.fillText(b, x, yTop);
-    // (The pair's two letters are in the pair's one colour, as its atoms are.)
-    ctx.fillText(complement(b), x, yBottom);
+    const c = complement(b);
+    ctx.fillStyle = theme.nucleotides[c];
+    ctx.fillText(c, x, yBottom);
   };
   ctx.font = font(size);
   if (others > 0) {
