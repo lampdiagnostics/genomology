@@ -9,7 +9,7 @@ import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
-import { openFiles, type OpenedFile } from './files';
+import { humanModel, openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
 
@@ -128,6 +128,13 @@ export function App() {
     }
   }, []);
   const chooseFile = useCallback(() => fileInput.current?.click(), []);
+  // The draft model of the human genome opens at its widest view: all the chromosomes as one wheel.
+  const openHuman = useCallback(() => {
+    const f = humanModel();
+    carry.current = { view: viewRef.current, keepPlace: false };
+    setOpened(f);
+    setNote({ text: f.note, bad: false });
+  }, []);
   useEffect(() => {
     if (!note) return;
     const t = window.setTimeout(() => setNote(null), note.bad ? 9000 : 6000);
@@ -339,7 +346,7 @@ export function App() {
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart} setCircular={setCircular}
-        closeFile={closeFile} chooseFile={chooseFile} home={home}
+        closeFile={closeFile} chooseFile={chooseFile} openHuman={openHuman} home={home}
       />
       {note && hidden === 0 && (
         <div className={`top-line${note.bad ? ' bad' : ''}`} role="status">{note.text}</div>

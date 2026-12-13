@@ -146,3 +146,28 @@ export async function openFiles(files: readonly File[], current: OpenedFile | nu
   if (!last) throw new Error('No file was dropped.');
   return last;
 }
+
+/** A draft model of the haploid human genome (GRCh38 lengths): the 22 autosomes, X, Y and the
+ * mitochondrial chromosome, end to end, to scale with each other. It is a model of sizes, not
+ * of sequence: one position stands for HUMAN_SCALE base pairs and every base is N (unknown),
+ * because the sequence itself (3.1 billion letters) is not in the app. */
+export const HUMAN_SCALE = 1000;
+const HUMAN_CHROMOSOMES: readonly (readonly [string, number])[] = [
+  ['chr1', 248_956_422], ['chr2', 242_193_529], ['chr3', 198_295_559], ['chr4', 190_214_555], ['chr5', 181_538_259],
+  ['chr6', 170_805_979], ['chr7', 159_345_973], ['chr8', 145_138_636], ['chr9', 138_394_717], ['chr10', 133_797_422],
+  ['chr11', 135_086_622], ['chr12', 133_275_309], ['chr13', 114_364_328], ['chr14', 107_043_718], ['chr15', 101_991_189],
+  ['chr16', 90_338_345], ['chr17', 83_257_441], ['chr18', 80_373_285], ['chr19', 58_617_616], ['chr20', 64_444_167],
+  ['chr21', 46_709_983], ['chr22', 50_818_468], ['chrX', 156_040_895], ['chrY', 57_227_415], ['chrM (mitochondrion)', 16_569],
+];
+export function humanModel(): OpenedFile {
+  const parts: Part[] = [];
+  let start = 0;
+  for (const [name, bp] of HUMAN_CHROMOSOMES) {
+    const length = Math.max(1, Math.round(bp / HUMAN_SCALE));
+    parts.push({ name, description: `${bp.toLocaleString('en-CA')} bp`, start, length, circular: name.startsWith('chrM') });
+    start += length;
+  }
+  const title = `Human genome, haploid · draft model · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
+  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts };
+  return { fileName: 'Human genome (model)', seq, note: 'A draft model of the human genome: chromosome sizes to scale (GRCh38), 1 position for 1,000 base pairs. The sequence itself is not here: every base is N.' };
+}

@@ -85,6 +85,7 @@ interface Props {
   pickPart: (index: number) => void;
   setCircular: (c: boolean) => void;
   closeFile: () => void;
+  openHuman: () => void;
   chooseFile: () => void;
   home: () => void;
 }
@@ -273,6 +274,7 @@ export function Pane(p: Props) {
               <div className="row wrap">
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
+                <button onClick={p.openHuman} title="A draft model: the chromosomes' sizes to scale, without their sequence">Human genome (model)</button>
               </div>
               <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
               {parts && (
