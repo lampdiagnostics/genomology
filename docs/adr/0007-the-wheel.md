@@ -99,3 +99,14 @@ The owner: "Now focus on rendering of gene labels to make sure they are always l
 - **Fit** (`fitOnBar`). The gene's name and product, else its name alone (for an overlap: all the names), set at 13 px and shrunk to fit the bar's length, to no less than 9.5 px. It must also be seen at least 8 px tall and not squeezed along to under half its width.
 - **Beside the bar.** A name that fails that is written level, 12 px, on a plate of the background's colour, at the end of a line that leads away from the rim through the bar. The longest genes are placed first; each takes the first of four distances at which it runs into no other and stays in the window; at most 48; none is written twice in one view.
 - **Typeface.** Barlow Semi Condensed 600 (SIL Open Font License; `src/app/fonts/`, licence beside it), Latin and Latin Extended, about 38 KB together, inside the stylesheet so that the one-file build stays one file. The canvas asks for it at start (`document.fonts.load`); until it arrives, and for letters it lacks, a narrow system face stands in. It is used for gene names only.
+
+## Amendment, 12 December 2026 (later): genes as holograms
+
+The owner: "I am not crazy about the way overlapping genes are being blended together right now, I would like to see the gene boxes appear as if they are being 'projected' off the surface of the genome circle, like holograms into the night sky, from the coding region (side of ring) it is coming from, and where the coding regions overlap the projections gently jostle for space but always remain visible with clear labelling always adjusted from the viewer's perspective."
+
+- **Where.** A gene floats `GENE_LIFT` (46 px, clear of the ruler's numbers) off the molecule's surface, over the stretch that codes for it: off the outer side for a gene read along the sequence as given (the outer half of the rim is that strand), off the inner side for a gene on the complement (the inner half). Under the straight molecule that is above and below. Turned, the bar lies midway through the rim's thickness.
+- **Light.** The bar is see-through (its colour at about a third strength) with bright edges and, seen flat with up to 80 genes in view, a soft glow. A beam at a tenth strength joins it to its stretch of the rim.
+- **Overlaps.** `geneLanes` is back, now levelling each strand's genes among themselves: overlapping genes on one side sit on different levels, 22 px apart. `geneCover` and the blended pieces are gone. The levels are fixed for a sequence; they do not move with time (every frame is a function of the camera, the sequence, the theme and the window).
+- **Names** as in the amendment above, in the theme's ink, since the bars are see-through.
+- **Room.** `WHEEL_FILL` 0.27 (from 0.30), so that four levels (PhiX174's A, A*, B and K) fit in the window.
+- The one row at the edge of the wheel's face, which changed faces with the viewer, is replaced by this.

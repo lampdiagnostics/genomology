@@ -53,7 +53,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
           <li><b>Zoom</b>: scroll with the pointer off the rim (inside the wheel, say), pinch, W and S, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Genes</b>: one row of bars along the edge of the wheel's face, on the side you are looking from (it changes sides as you pass the wheel's edge). Where genes overlap, the stretch they share is the mix of their colours, named for both.</li>
+          <li><b>Genes</b>: see-through bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Genes that overlap float at different heights, each whole, each with its name.</li>
         </ul>
         <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 
@@ -74,7 +74,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           </li>
           <li><b>Base pairs</b>: two backbones and a rung for each pair.</li>
           <li><b>Sequence</b>: blocks of colour, each the mix of its bases.</li>
-          <li><b>Genes</b>: one row; a gene on its own ends in an arrowhead, pointing the way it is read. Overlaps are a blend.</li>
+          <li><b>Genes</b>: floating bars, each with an arrowhead pointing the way it is read; above the molecule for one strand, below for the other.</li>
         </ul>
 
         <h3>How true it is</h3>

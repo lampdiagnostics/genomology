@@ -21,7 +21,7 @@ import type { Camera } from './camera';
 import { smoothstep } from './colour';
 
 /** The standing wheel's radius, as a share of the window's shorter side. */
-export const WHEEL_FILL = 0.3;
+export const WHEEL_FILL = 0.27;
 /** The rim starts to curve below the upper width (px per base pair) and is a true circle from
  * the lower, easing evenly over the steps of zoom between (three octaves). A short sequence's
  * circle is true a little before its widest view, and its curve starts that much sooner. */

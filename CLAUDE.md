@@ -23,7 +23,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | --- | --- |
 | `src/core/fiber.ts` | Generated: one nucleotide of each base in cylindrical coordinates (r, φ, z), Arnott B-DNA. |
 | `src/core/helix.ts` | Templates for each base on each strand (atoms, covalent bonds by distance), placing an atom of base pair i with a roll, H-bond lists, the strand directions, constants (RISE, TWIST, radii). |
-| `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, the genes as one row (`geneCover`), prefix-sum composition. |
+| `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene levels per strand (`geneLanes`), prefix-sum composition. |
 | `src/core/fasta.ts` | `parseSequenceFile(bytes)`: FASTA, FASTQ and plain text in one pass over the bytes; `recordToSequence`. |
 | `src/core/annotation.ts` | `parseGenBank`, `parseGff`, `fileKind`: genes (and sequence) from GenBank and GFF3. |
 | `src/core/wheel.ts` | The wheel: curvature from the camera, `rimPoint`, `rimRange`, `onRim`, `spinAt` (a flick's spin as a function of time). |

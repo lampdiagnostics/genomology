@@ -119,41 +119,67 @@ export function genesAt(seq: Sequence, i: number): Gene[] {
   });
 }
 
-/** A stretch of the sequence and the genes that lie over it (indices into seq.genes). */
-export interface Cover {
-  readonly start: number;
-  readonly end: number;
-  readonly genes: readonly number[];
+/** Levels, so that genes which overlap do not sit on each other: one level number for each
+ * gene, 0 the nearest the molecule. Genes read along the sequence as given and genes on the
+ * complement are levelled apart, each among their own, because they are shown on opposite
+ * sides of the molecule. */
+export function geneLanes(seq: Sequence): number[] {
+  const lanes = new Array<number>(seq.genes.length).fill(0);
+  for (const strand of [1, -1] as const) {
+    const which = seq.genes.map((g, k) => (g.strand === strand ? k : -1)).filter((k) => k >= 0);
+    const own = lanesAmong(which.map((k) => geneSpan(seq.genes[k]!, seq.bases.length)), seq.bases.length, seq.circular);
+    which.forEach((k, j) => (lanes[k] = own[j]!));
+  }
+  return lanes;
 }
 
-/** The genes as one row: the stretches each covered by the same genes, in order, none
- * overlapping another, within [0, length). Where two genes overlap, the stretch they share is
- * one piece listing both. A gene across the origin of a circular sequence is in two pieces. */
-export function geneCover(seq: Sequence): Cover[] {
-  const n = seq.bases.length;
-  const edges: { at: number; gene: number; on: boolean }[] = [];
-  const add = (start: number, end: number, gene: number): void => {
-    const a = Math.max(0, start);
-    const b = Math.min(n, end);
-    if (b <= a) return;
-    edges.push({ at: a, gene, on: true }, { at: b, gene, on: false });
+function lanesAmong(spans: readonly Span[], n: number, circular: boolean): number[] {
+  const order = spans.map((_, k) => k).sort((a, b) => spans[a]!.start - spans[b]!.start || spans[b]!.end - spans[a]!.end);
+  const laneEnds: Span[][] = [];
+  const lanes = new Array<number>(spans.length).fill(0);
+  const overlaps = (a: Span, b: Span): boolean => {
+    const shifts = circular ? [-n, 0, n] : [0];
+    return shifts.some((d) => a.start < b.end + d && b.start + d < a.end);
   };
-  seq.genes.forEach((g, k) => {
-    const sp = geneSpan(g, n);
-    add(sp.start, sp.end, k);
-    if (seq.circular && sp.end > n) add(0, Math.min(sp.end - n, sp.start), k);
-  });
-  edges.sort((u, v) => u.at - v.at || Number(u.on) - Number(v.on));
-  const cover: Cover[] = [];
-  const active: number[] = [];
-  let at = 0;
-  for (const e of edges) {
-    if (e.at > at && active.length > 0) cover.push({ start: at, end: e.at, genes: [...active].sort((u, v) => u - v) });
-    at = e.at;
-    if (e.on) active.push(e.gene);
-    else active.splice(active.indexOf(e.gene), 1);
+  if (!circular) {
+    // Linear, in order of start: a lane is free once the last gene on it has ended.
+    const ends: number[] = [];
+    for (const k of order) {
+      const sp = spans[k]!;
+      let lane = 0;
+      while (lane < ends.length && ends[lane]! > sp.start) lane++;
+      ends[lane] = sp.end;
+      lanes[k] = lane;
+    }
+    return lanes;
   }
-  return cover;
+  if (spans.length > 300) {
+    // A genome's worth, round a circle: as if linear, then lift onto lanes of their own the few
+    // genes that run across the origin and so meet the genes at the start.
+    const ends: number[] = [];
+    for (const k of order) {
+      const sp = spans[k]!;
+      let lane = 0;
+      while (lane < ends.length && ends[lane]! > sp.start) lane++;
+      ends[lane] = sp.end;
+      lanes[k] = lane;
+    }
+    let top = ends.length;
+    for (const k of order) {
+      const sp = spans[k]!;
+      if (sp.end <= n) continue;
+      if (order.some((j) => j !== k && lanes[j] === lanes[k] && spans[j]!.start < sp.end - n)) lanes[k] = top++;
+    }
+    return lanes;
+  }
+  for (const k of order) {
+    const s = spans[k]!;
+    let lane = 0;
+    while (laneEnds[lane]?.some((t) => overlaps(s, t))) lane++;
+    (laneEnds[lane] ??= []).push(s);
+    lanes[k] = lane;
+  }
+  return lanes;
 }
 
 /** Counts of A, C, G, T, N along strand I, kept at every STRIDE-th index, so the composition
