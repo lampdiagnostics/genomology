@@ -74,3 +74,11 @@ The owner: "1) use W, A, S, D, R and F to fly around the circle, to zoom and adj
 - **One order of painting.** Turned, the rim's pieces and the genes' go into one list, painted from the farthest to the nearest (`Piece`, `paintPieces`), in place of genes-behind, rim, genes-in-front.
 - **Fast.** Stretches under 2 px long are run together into pieces about that long, in the mix of their colours, and the sines and cosines of the view are kept between points: a 4.85 Mb genome with 4,489 genes, turned, went from about 47 ms a frame to about 20 on the test machine.
 - **Flying.** While W, S, A, D, R or F is held: W nearer and S farther (the width zoom, about ×3 a second), A and D round to the left and right (yaw, 1 radian a second), R up and F down (roll); Shift three times as fast. The position along the sequence does not change. They work at every zoom (at the atoms: nearer, round toward end-on, about the molecule's axis).
+
+## Amendment, 12 December 2026 (last of the day): one row of genes, at the edge of the face
+
+The owner, on the two rows midway across the faces: "The genes should be displayed at the edge of the circle's face, not midway between, and should flicker from which edge they appear from as the viewer changes position, never duplicated in any resting postion of the viewer."
+
+- **One row, never two.** The row stands 7 px off whichever face of the wheel is turned toward the viewer (the sign of the wheel's axis toward the viewer). It changes faces at once, with no fade, as the viewer passes the wheel's edge.
+- **At the edge of the face.** Its outer side is level with the rim's outer edge when the whole wheel is seen (`standing` ≥ 0.5); zoomed in under the rim, its inner side is level with the rim's inner edge. That change is at once too. Under the straight molecule it lies below it, as before.
+- This replaces "a second the same off its back face" and "over the middle of the rim's face" in the amendment above.

@@ -53,7 +53,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
           <li><b>Pinch</b>, + and −, or a mouse's wheel: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Genes</b>: a row of bars beside the rim, a small gap off its face. Where genes overlap, the stretch they share is the mix of their colours, named for both.</li>
+          <li><b>Genes</b>: one row of bars along the edge of the wheel's face, on the side you are looking from (it changes sides as you pass the wheel's edge). Where genes overlap, the stretch they share is the mix of their colours, named for both.</li>
         </ul>
         <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 

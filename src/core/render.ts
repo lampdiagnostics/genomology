@@ -493,13 +493,13 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
 }
 
 /** The genes: one row of bars. Under the straight molecule they lie in its plane, below it.
- * As the rim curves into a wheel the row moves beside it: on the wheel it is a hoop of square
- * section at the rim's own radius, standing a small gap off its face, so that seen from the
- * wheel's edge the two run side by side. There is such a row off each face of the wheel, so
- * that the genes can be seen from in front, from behind and from the edge (the one behind is
- * left out while the rim hides it). Where genes overlap, the stretch they share is one
- * piece in the mix of their colours. Seen flat the row is painted here (arrows, pointing the
- * way each gene is read); turned, its pieces go to `sink`. */
+ * As the rim curves into a wheel the row moves onto it: a hoop of square section standing a
+ * small gap off the wheel's face, along an edge of that face. There is only ever one row. It is
+ * off whichever face of the wheel is turned toward the viewer (so it changes sides as the
+ * viewer passes the wheel's edge), and along the face's outer edge when the whole wheel is
+ * seen, its inner edge when zoomed in under the rim. Where genes overlap, the stretch they
+ * share is one piece in the mix of their colours. Seen flat the row is painted here (arrows,
+ * pointing the way each gene is read); turned, its pieces go to `sink`. */
 function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null): void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
@@ -508,18 +508,17 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const palette = theme.genes.map((c) => parseColour(c));
   const half = GENE_LANE / 2;
   const t = wh.bend;
-  const oc = -(Rb + 16 + half) * (1 - t); // the row's middle line: below the molecule, or at the rim's
-  // Each row's face nearer the wheel's front: level with the rim's face under the straight
-  // molecule; on the wheel, out in front of the rim, and (the second row) out behind it.
-  const axisZ = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2]; // how squarely the wheel's front faces the viewer
-  const rows: number[] = [];
-  if (!sink || axisZ > -0.95 || t === 0) rows.push(-(GENE_GAP + GENE_LANE) * t);
-  if (sink && t > 0 && axisZ < 0.95) rows.push((2 * Rb + GENE_GAP) * t);
+  // The row's middle line: below the straight molecule; on the wheel, just inside an edge of the rim's face.
+  const oc = wh.standing >= 0.5 ? Rb - half : -(Rb + 16 + half) * (1 - t) - (Rb - half) * t;
+  // Which face of the wheel is turned toward the viewer, and so which the row stands off.
+  const axisZ = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2];
+  // The row's face nearer the wheel's front: level with the rim's face under the straight
+  // molecule; on the wheel, out in front of the rim or out behind it.
+  const kFront = (axisZ >= 0 ? -(GENE_GAP + GENE_LANE) : 2 * Rb + GENE_GAP) * t;
+  const frontNear = axisZ >= 0;
   const oLo = oc - half;
   const oHi = oc + half;
   const scale = 1 + (wh.k === 0 ? 0 : oc / wh.rho);
-  // Which of the row's two faces is turned toward the viewer is the same all the way round.
-  const frontNear = axisZ >= 0;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
@@ -562,7 +561,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     }
   }
   flush();
-  for (const kFront of rows) for (const { a, b, colour, cover: c } of items) {
+  for (const { a, b, colour, cover: c } of items) {
     const kBack = kFront + GENE_LANE;
     const kNear = frontNear ? kFront : kBack;
     const solo = c && c.genes.length === 1 ? seq.genes[c.genes[0]!]! : null;
