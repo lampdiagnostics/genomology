@@ -12,6 +12,8 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 - **Genes outside the wheel** when you see the whole of it, inside when you are zoomed in under the rim.
 - **One direction of view at every zoom:** turn the view with Option + scroll or drag at any level, and zooming in or out keeps it. A tilted wheel zooms in to a molecule seen from the same side; it is no longer brought back level on the way.
 - **A, D, R and F fly; they no longer turn the view:** left, right, up and down at the present zoom, with W and S nearer and farther. Along the straight molecule, left and right travel along it. Home brings you back. (Option turns the view, as before.)
+- **A rounder Base pairs level:** the backbones are smooth shaded cords and each base is a rounded bar in its colour, with a small gap between the two of a pair; nearer pieces are a little thicker.
+- **Genes come in after the Base pairs level** (zooming out): none over the atoms or the base pairs.
 - **A thinner wheel:** the rim opens about half as thick as it did, and Shift + scroll stops when the rim is 0.3 of the wheel's radius across, well short of filling the circle.
 - **No beam under the genes at the Atoms level**, where it lay over the letters.
 - **Letters and genes at every zoom:** the genes now float above and below the molecule at the Base pairs and Atoms levels too; and when the molecule is taller than the window, the rows of letters and the genes stay in the window, near its top and bottom.

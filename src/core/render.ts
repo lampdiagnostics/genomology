@@ -93,6 +93,8 @@ const NEIGHBOUR_SHADE = 0.07;
 /** Lightening of each element relative to carbon, in units of theme.elementShift. */
 const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
+/** The gap left at the middle of a base pair's two bars, as a share of the pair's length each side. */
+const RUNG_GAP = 0.035;
 const GENE_LANE = 18;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between levels. */
 const GENE_LIFT = 46;
@@ -278,21 +280,22 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
     drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
-    // (The genes are shown at every zoom.)
-    const showGenes = seq.genes.length > 0;
+    // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
+    const geneAlpha = 1 - lv.ladder;
+    const showGenes = geneAlpha > 0.001 && seq.genes.length > 0;
     const Rg = Math.max(Rb, lv.ladder * R);
     let besideGenes: (() => void) | null = null;
     if (!turned) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, 1, null);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null);
     } else {
       // Turned, the rim's pieces are painted from the farthest to the nearest, and then the
       // genes' in the same order over them: the genes are light, and the rim does not hide them,
       // so that every gene and its name can be seen from every side.
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, 1, pieces);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
@@ -328,19 +331,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
     drawAtoms(ctx, input, from, to, cy, 1);
-    // The genes float above and below the atoms too, level (the molecule's own turn does not
-    // carry them round) and swung with it.
-    if (seq.genes.length > 0) {
-      const level: Wheel = { ...wh, pitch: 0 };
-      const pieces: Piece[] | null = yaw !== 0 ? [] : null;
-      // (No beam here: it would lie over the rows of letters.)
-      const beside = drawGenesRim(ctx, input, level, from, to, R, 1, pieces, false);
-      if (pieces) {
-        pieces.sort((u, v) => u.z - v.z);
-        paintPieces(ctx, level, cam, pieces, () => true);
-      }
-      beside();
-    }
     if (input.labels) {
       if (rowsOver) {
         // (Over the molecule, the letters stand on a band of the background's colour.)
@@ -389,7 +379,7 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     const ang = t.phi - TWIST * (wrapIndex(Math.floor(bp), BP_PER_TURN) + (bp - Math.floor(bp)));
     return rimPlace(wh, cam, bp + t.s / RISE, t.r * Math.sin(ang) * sy, -t.r * Math.cos(ang) * sy);
   };
-  // Every stroke with its depth and colour slot (0–4 a nucleotide's rung, 5 backbone).
+  // Every stroke with its depth and colour slot (0–4 a nucleotide's bar, 5 backbone).
   const segs: number[] = []; // x0, y0, x1, y1, z, slot
   let zMin = Infinity;
   let zMax = -Infinity;
@@ -399,7 +389,8 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     if (z > zMax) zMax = z;
     segs.push(a[0], a[1], b[0], b[1], z, slot);
   };
-  const steps = Math.max(1, Math.min(6, Math.round(p / 2)));
+  // The two backbones are smooth cords through the phosphates: enough points that no bend shows.
+  const steps = Math.max(3, Math.min(8, Math.ceil(p / 1.5)));
   for (const strand of [1, 2] as Strand[]) {
     const P = template('A', strand).atoms[0]!;
     let prev = at(P, lo - 1);
@@ -417,9 +408,11 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     if (b === null) continue;
     const a = at(c1a, i);
     const c = at(c1b, i);
-    const m: [number, number, number] = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2];
-    add(a, m, NT_INDEX[b]);
-    add(m, c, NT_INDEX[complement(b)]);
+    // The pair: two rounded bars, one for each base in its colour, from its sugar's C1′ almost
+    // to the middle, where a small gap is left for the hydrogen bonds between them.
+    const part = (t: number): [number, number, number] => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
+    add(a, part(0.5 - RUNG_GAP), NT_INDEX[b]);
+    add(part(0.5 + RUNG_GAP), c, NT_INDEX[complement(b)]);
   }
   const paths: Path2D[][] = Array.from({ length: BINS }, () => Array.from({ length: 6 }, () => new Path2D()));
   const span = Math.max(1e-6, zMax - zMin);
@@ -432,15 +425,30 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
-  const rungWidth = Math.max(1, Math.min(p * 0.6, 3 * sy));
-  const bbWidth = Math.max(1.2, Math.min(p * 0.4, 1.8 * sy));
-  const colours = [...(['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x])), parseColour(theme.backbone)];
+  ctx.lineJoin = 'round';
+  const rungWidth = Math.max(1.8, Math.min(p * 0.72, 4 * sy));
+  const bbWidth = Math.max(2.2, Math.min(p * 0.8, 3 * sy));
+  const backbone = parseColour(theme.backbone);
+  const colours = [...(['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x])), backbone];
+  // From the back to the front; nearer pieces are a little thicker. Each piece is drawn as a
+  // rounded rod: a darker body, its colour, and a thin light along it.
   for (let bin = 0; bin < BINS; bin++) {
-    paths[bin]!.forEach((path, slot) => {
-      ctx.lineWidth = slot === 5 ? bbWidth : rungWidth;
-      ctx.strokeStyle = css(fogged(theme, colours[slot]!, bin));
+    const near = 0.78 + (0.44 * (bin + 0.5)) / BINS;
+    for (const slot of [0, 1, 2, 3, 4, 5]) {
+      const path = paths[bin]![slot]!;
+      const w = (slot === 5 ? bbWidth : rungWidth) * near;
+      const c = colours[slot]!;
+      ctx.lineWidth = w;
+      ctx.strokeStyle = css(fogged(theme, shade(c, -0.38), bin));
       ctx.stroke(path);
-    });
+      if (w < 2.2) continue;
+      ctx.lineWidth = w * 0.64;
+      ctx.strokeStyle = css(fogged(theme, c, bin));
+      ctx.stroke(path);
+      ctx.lineWidth = Math.max(0.6, w * 0.2);
+      ctx.strokeStyle = css(fogged(theme, shade(c, 0.4), bin));
+      ctx.stroke(path);
+    }
   }
   ctx.restore();
 }

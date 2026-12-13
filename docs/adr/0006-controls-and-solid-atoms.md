@@ -54,3 +54,10 @@ The owner, on one colour a base pair: "The colours of A C T G should be consiste
 ## Amendment, 13 December 2026 (3): no beam over the letters
 
 The owner: "Don't project the gene name with a shaded bar that covers the base pair letters in atom view." At the Atoms level the genes are drawn without their beams (the faint band from the molecule up to each gene, and its two end lines), which lay over the rows of letters and the ruler. The genes and their names are as before; the beams remain at every other level.
+
+## Amendment, 13 December 2026 (4): genes from the Sequence level out; a rounder ladder
+
+The owner: "1) The gene boxes should not be visible in atom view/home view, they should come in after base pair view, 2) Right now the representations of the molecular structure at base pair view is just sticks of different colours, can you make the structure less angular and more visually pleasing?"
+
+- **Genes.** "Genes at every level" (above) is withdrawn. The genes are shown at `1 − ladder`: none at the Atoms or Base pairs levels, fading in between 2.6 and 1.2 px a base pair as the ladder of base pairs fades out.
+- **The ladder.** The same geometry (backbones through the phosphates, a pair between its two C1′ atoms; nothing is moved), drawn rounder: each backbone through three to eight points a base pair, so no bend shows; every stroke a rod with round ends and joins (a darker body, its colour, a thin light along it); a base pair as two bars with a small gap at the middle; nearer pieces up to a fifth thicker, farther ones thinner.
