@@ -1,7 +1,9 @@
-// Levels of detail. The width zoom (pixels per base pair) decides what is drawn, and
-// neighbouring levels cross-fade so zooming never jumps:
-//   Atoms       every atom of every nucleotide, ball and stick        (≳ 13 px/bp)
-//   Base pairs  the two backbones and a coloured rung per base pair   (≈ 2.6–7 px/bp)
+// Levels of detail. The width zoom (pixels per base pair) decides what is drawn.
+// Base pairs, Sequence and Genes cross-fade into each other. Atoms and Base pairs do not:
+// the atom view can be turned and swung end-on while the ladder cannot, so two pictures of
+// the same molecule would lie across each other. One or the other is drawn, never both.
+//   Atoms       every atom of every nucleotide, ball and stick        (≥ 10 px/bp)
+//   Base pairs  the two backbones and a coloured rung per base pair   (≈ 2.6–10 px/bp)
 //   Sequence    a band of colour blocks (composition of 1, 10, 100 … bp)
 //   Genes       the genes as labelled arrows under the band           (≲ 2 px/bp)
 
@@ -18,22 +20,25 @@ export interface Levels {
   readonly letters: number;
 }
 
+/** The width, px per base pair, at which the atom view takes over from the ladder (and back). */
+export const ATOMS_FROM = 10;
+
 export function levels(pxPerBp: number): Levels {
-  const atoms = smoothstep(7, 13, pxPerBp);
+  const atoms = pxPerBp >= ATOMS_FROM ? 1 : 0;
   const ladderIn = smoothstep(1.2, 2.6, pxPerBp);
   return {
     atoms,
     ladder: ladderIn * (1 - atoms),
     blocks: 1 - ladderIn,
     genes: 1 - smoothstep(2, 4, pxPerBp),
-    letters: smoothstep(8, 11, pxPerBp),
+    letters: atoms,
   };
 }
 
 export type LevelName = 'Atoms' | 'Base pairs' | 'Sequence' | 'Genes';
 
 export function levelName(pxPerBp: number): LevelName {
-  if (pxPerBp >= 10) return 'Atoms';
+  if (pxPerBp >= ATOMS_FROM) return 'Atoms';
   if (pxPerBp >= 1.9) return 'Base pairs';
   if (pxPerBp >= 0.35) return 'Sequence';
   return 'Genes';

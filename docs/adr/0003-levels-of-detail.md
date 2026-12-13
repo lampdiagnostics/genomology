@@ -25,3 +25,7 @@ Motion is an anchor plus speed × elapsed time (`motion.ts`); Width buttons and 
 
 - The busiest frames (the start of the Atoms level on a wide window: ~10,000 atoms and as many bonds) were checked for looks in headless Chromium, not for speed; frame rate on real devices still needs checking.
 - The band shows composition, not the helix: honest at that scale, explained in How to.
+
+## Amendment, 12 December 2026
+
+Atoms and Base pairs no longer cross-fade. With the atom view able to turn and swing end-on (ADR 0006), the fading ladder lay unturned across it. The owner asked for the change to be abrupt, "so that only one view is present on screen at a time". `levels()` now gives atoms 0 or 1, switching at `ATOMS_FROM` (10 px a base pair, where the level's name already changed); the letters appear with the atoms. Base pairs, Sequence and Genes still cross-fade. A test holds that atoms and ladder are never both drawn.

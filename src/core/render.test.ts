@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RISE } from './helix';
+import { levelName, levels } from './lod';
 import { END_ON_DEPTH, ballScale, pairVisibility, stackShare } from './render';
 
 describe('the stack of sequences', () => {
@@ -11,6 +12,20 @@ describe('the stack of sequences', () => {
         expect(stackShare(longest, longest)).toBe(1);
         expect(stackShare(Math.min(a, b), longest)).toBeLessThanOrEqual(1);
         expect(stackShare(a, longest) >= stackShare(b, longest)).toBe(a >= b);
+      }),
+    );
+  });
+});
+
+describe('levels of detail', () => {
+  it('never draws the atoms and the ladder together, and always draws something', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0.0001, max: 160, noNaN: true }), (px) => {
+        const lv = levels(px);
+        expect(lv.atoms === 0 || lv.ladder === 0).toBe(true);
+        expect(lv.atoms === 0 || lv.atoms === 1).toBe(true);
+        expect(lv.atoms === 1).toBe(levelName(px) === 'Atoms');
+        expect(lv.atoms + lv.ladder + lv.blocks).toBeGreaterThan(0.99);
       }),
     );
   });
