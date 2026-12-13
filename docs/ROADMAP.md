@@ -57,3 +57,17 @@ To-do lists by version. Everything not done is here. Changes collect on the `dev
 - [ ] Space-filling (van der Waals) and element (CPK) colouring as Elements toggles.
 - [ ] **Fly mode** (3D, Three.js, lazy-loaded) along and around the molecule, as in sp4cetime: only if the owner sees a point.
 - [ ] Genomology as sp4cetime's **Cellular** mode on the shared spheres model (sp4cetime docs/SPHERES.md).
+
+## The human genome (decided 13 December 2026; nothing here is built)
+
+The owner's decisions: hold **T2T-CHM13** as the one human reference; show any other human genome as its **differences** from that reference; **convert** positions to and from GRCh38.
+
+In order:
+
+1. **Pack sequence at 2 bits a base** in memory (with a mask for N), and raise the file limit, so that one chromosome opens from a local file. No server.
+2. **The model's chromosomes from T2T-CHM13**: lengths and centromere places taken from the assembly's own files, not from memory (the draft model's are GRCh38's, from memory).
+3. **Windows, not the whole**: the sequence becomes a source asked for the stretch in view; summaries at several resolutions are prepared once, outside the app, for the zoomed-out levels. A stretch not yet arrived is drawn as unknown.
+4. **Hosting** of the packed reference and its summaries beside genomology.org, fetched by byte range. Needs the owner's word: it is a deployment.
+5. **Differences**: read a variant file (VCF) against the reference and draw the person's genome as the reference with their differences laid on it. Each file's reference is recorded; GRCh38 files are converted with a chain file, and what does not convert is counted and said.
+
+Open: large rearrangements do not fit "differences from one line of sequence" well; a pangenome graph is the field's answer and is not planned here.
