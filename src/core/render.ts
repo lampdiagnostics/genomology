@@ -78,7 +78,7 @@ export interface FrameInfo {
   readonly blockBp: number;
   readonly partHits: readonly PartHit[];
   /** The wheel as drawn (for dragging it round), or null when the molecule is drawn straight. */
-  readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number }) | null;
+  readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number; readonly rimMax: number }) | null;
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
@@ -274,7 +274,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 
   if (lv.atoms < 1) {
     const [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
-    const Rb = P_RADIUS * cam.pxPerAng;
+    const Rb = Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax);
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
     drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
@@ -367,7 +367,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     ctx.stroke();
   }
   return {
-    level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, partHits,
+    level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(lv.atoms < 1 ? { ...cam, pxPerAng: Math.min(cam.pxPerAng, wh.rimMax / P_RADIUS) } : cam), blockBp, partHits,
     wheel: lv.atoms < 1 && wh.k > 0 ? wh : null,
   };
 }
@@ -540,7 +540,7 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   const p = cam.pxPerBp;
   const n = seq.bases.length;
   const N = niceStep(p, 3.5);
-  const Rb = P_RADIUS * cam.pxPerAng;
+  const Rb = Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax);
   const nts = (['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x]));
   const lo = seq.circular ? from : Math.max(from, 0);
   const hi = seq.circular ? to : Math.min(to, n);

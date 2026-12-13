@@ -27,6 +27,8 @@ export const WHEEL_FILL = 0.27;
  * circle is true a little before its widest view, and its curve starts that much sooner. */
 const BEND_FROM = 5;
 const BEND_FULL = 0.6;
+/** The rim's greatest width across, as a share of the standing wheel's radius. */
+export const RIM_MAX = 0.3;
 const BEND_OCTAVES = Math.log(BEND_FROM / BEND_FULL);
 /** The eye's distance from what is in the middle of the window, in standing-wheel radii: nearer things are drawn larger. */
 const EYE = 5;
@@ -69,6 +71,10 @@ export interface Wheel {
    * stands in the window, the top of its rim when it is larger than the window; as turned, from
    * the hub), and where on the screen that point is put. Nearer things grow, and farther ones
    * shrink, about that point, so that the stretch in view keeps its shape however large the wheel. */
+  /** The most the rim's half-width may be, px: on the wheel the rim is never thicker than
+   * RIM_MAX of the standing wheel's radius across, so that it stays a ring, well short of
+   * filling the circle. No limit while the molecule is straight; it comes in with the curve. */
+  readonly rimMax: number;
   readonly pivotX: number;
   readonly pivotY: number;
   readonly ox: number;
@@ -108,7 +114,7 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const yaw = cam.yaw ?? 0;
   const pitch = cam.roll;
   const eye = EYE * R;
-  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch, eye, z0: 0, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
+  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch, eye, z0: 0, rimMax: Infinity, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
   const k = (bend * 2 * Math.PI) / (rimLength(length) * cam.pxPerBp);
   const rho = 1 / k;
   // The top of the rim rises from the middle of the window as the wheel comes into view, so
@@ -127,7 +133,7 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const ox = width / 2;
   const oy = axisY + rho * (1 - hold);
   const q = nearer(0, { eye, z0 }); // (the hub, for cx and cy)
-  return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, eye, z0, pivotX, pivotY, ox, oy };
+  return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, eye, z0, rimMax: ((RIM_MAX / 2) * R) / (bend * bend * bend), pivotX, pivotY, ox, oy };
 }
 
 /** Angle round the wheel from its top, clockwise, of base-pair index i (0 when straight). */

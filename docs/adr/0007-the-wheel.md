@@ -118,3 +118,10 @@ The owner: "the gene should always be projected from the nearest edge of the cir
 - **The nearer edge.** Turned, a gene's bar is level with whichever face of the wheel is toward the viewer (its front face, or its back one), not midway through the rim's thickness; it changes over at once as the viewer passes the wheel's edge.
 - **By strand**, as built: off the outer side for genes read along the sequence as given, off the inner side for genes on the reverse strand.
 - **Never hidden.** The genes' pieces are painted after all the rim's (among themselves still from the farthest to the nearest). A gene inside the wheel, or on its far side, shows through the rim as light would; so does its name.
+
+## Amendment, 13 December 2026: a thinner rim, with a greatest thickness
+
+The owner: "Make the default thickness of the circle thinner than right now, with Shift-scroll stopping at a maximum thickness well short of filling the whole circle."
+
+- **Thinner.** The height that the Sequence, Genes and Whole buttons set is 0.026 of the window's height for the molecule's outer radius (it was 0.05): on the whole wheel the rim is about 0.17 of the radius across (it was about a third).
+- **A greatest thickness.** On the wheel the rim is never drawn more than `RIM_MAX` (0.3) of the standing wheel's radius across (`Wheel.rimMax`, the half-width in px; no limit while straight, coming in with the curve as 1 / bend³). Shift + scroll and the Thickness buttons stop there (`ViewController.heightCap`, set from the frame) and come back from there at once. A molecule brought out from the atoms at its tall true shape is drawn at that thickness on the wheel too, and the note under the scale reports the stretch as drawn.

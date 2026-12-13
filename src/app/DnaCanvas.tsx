@@ -77,6 +77,7 @@ export function DnaCanvas(props: Props) {
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;
+      view.heightCap = info.wheel ? info.wheel.rimMax / P_RADIUS : Infinity;
       if (t0 - lastInfo > 120) {
         lastInfo = t0;
         p.onInfo(info);

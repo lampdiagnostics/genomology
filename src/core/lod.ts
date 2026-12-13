@@ -57,5 +57,5 @@ export const WIDTH_PRESETS: readonly { readonly name: LevelName; readonly pxPerB
 export function presetPxPerAng(name: LevelName | 'Whole', pxPerBp: number, windowHeight: number): number {
   if (name === 'Atoms') return trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, windowHeight);
   if (name === 'Base pairs') return (windowHeight * 0.085) / OUTER_RADIUS;
-  return (windowHeight * 0.05) / OUTER_RADIUS;
+  return (windowHeight * 0.026) / OUTER_RADIUS;
 }

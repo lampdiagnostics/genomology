@@ -26,6 +26,8 @@ export class ViewController {
   /** The magnifier: the whole picture drawn `mag` times larger, as through a glass, moved by
    * (magX, magY) px so that the part wanted is in the window. It changes nothing about what
    * is drawn (the level of detail, the view, the position): only how large it is shown. */
+  /** The greatest height (px per ångström) in the present view: on the wheel, what makes the rim its thickest. Set by the canvas each frame. */
+  heightCap = Infinity;
   mag = 1;
   /** Flying sideways and up or down: the picture moved this many px across the window (before the magnifier). */
   panX = 0;
@@ -178,7 +180,9 @@ export class ViewController {
 
   zoomHeight(factor: number): void {
     this.heightTw = null;
-    this.pxPerAng = clamp(this.pxPerAng * factor, MIN_PX_PER_ANG, MAX_PX_PER_ANG);
+    // (On the wheel the rim has a greatest thickness: start from it, and stop at it.)
+    const most = Math.min(MAX_PX_PER_ANG, this.heightCap);
+    this.pxPerAng = clamp(Math.min(this.pxPerAng, most) * factor, MIN_PX_PER_ANG, most);
     this.changed();
   }
 
