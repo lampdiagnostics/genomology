@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Camera } from './camera';
-import { onRim, rimAngle, rimPoint, rimRange, spinAt, tiltPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
+import { onRim, rimAngle, rimDepth, rimPoint, rimRange, spinAt, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
 
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
 describe('the wheel', () => {
-  it('is drawn straight at the Atoms and Base pairs widths', () => {
+  it('is drawn straight above 1.2 px a base pair', () => {
     for (const px of [1.2, 6.5, 34, 160]) {
       const w = wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400);
       expect(w.k).toBe(0);
       expect(w.axisY).toBe(400);
+      // Straight and face-on, a point is where the straight camera puts it.
+      expect(rimPoint(w, cam(10, px), 12, 7)).toEqual([700 + 2 * px, 393]);
     }
   });
   it('at the widest view stands whole and centred in the window, closed for a circle', () => {
@@ -40,46 +42,41 @@ describe('the wheel', () => {
     expect(rimAngle(w, c, n)).toBeCloseTo(2 * Math.PI, 9);
     expect(rimRange(w, c, n, false, 1400, 800)).toEqual([0, n]);
   });
-  it('tilted, keeps every point of the rim its distance from the hub in space, and the hub where it is', () => {
+  it('turned, keeps every point its distance from the hub, and the hub where it is', () => {
     fc.assert(
       fc.property(fc.double({ min: -7, max: 7, noNaN: true }), fc.double({ min: -7, max: 7, noNaN: true }), fc.double({ min: 0, max: 6.28, noNaN: true }), (yaw, pitch, a) => {
         const rho = 300;
-        const [x, y, z] = tiltPoint(rho * Math.sin(a), -rho * Math.cos(a), 0, yaw, pitch, rho);
-        const q = 5 / (5 - z / rho);
-        expect(Math.hypot(x / q, y / q, z)).toBeCloseTo(rho, 6);
-        expect(tiltPoint(0, 0, 0, yaw, pitch, rho).slice(0, 2)).toEqual([0, 0]);
+        expect(Math.hypot(...turnPoint(rho * Math.sin(a), -rho * Math.cos(a), 0, yaw, pitch))).toBeCloseTo(rho, 6);
+        expect(turnPoint(0, 0, 0, yaw, pitch).map((v) => Math.abs(v))).toEqual([0, 0, 0]);
       }),
     );
-    // Face-on is untouched; a quarter turn about the upright axis is edge-on (no width).
-    expect(tiltPoint(120, -50, 0, 0, 0, 300)).toEqual([120, -50, 0]);
-    expect(Math.abs(tiltPoint(300, 0, 0, Math.PI / 2, 0, 300)[0])).toBeLessThan(1e-9);
+    // A quarter turn about the upright axis is edge-on (no width).
+    expect(Math.abs(turnPoint(300, 0, 0, Math.PI / 2, 0)[0])).toBeLessThan(1e-9);
   });
-  it('keeps its tilt at every zoom where it is a circle, so that zooming never turns it', () => {
+  it('is seen the same way at every zoom: the camera\'s yaw and roll, never eased', () => {
     const n = 5_000_000;
-    const tilt = { yaw: 1, pitch: 0.5 };
-    for (const px of [wheelPxPerBp(n, 1400, 800), 0.001, 0.05, 0.6]) {
-      const w = wheelFor({ ...cam(0, px), tilt }, n, 1400, 800, 1400, 400);
+    for (const px of [wheelPxPerBp(n, 1400, 800), 0.001, 0.05, 0.6, 0.9, 1.2, 6.5]) {
+      const w = wheelFor({ ...cam(0, px), yaw: 1, roll: 0.5 }, n, 1400, 800, 1400, 400);
       expect(w.yaw).toBe(1);
       expect(w.pitch).toBe(0.5);
     }
-    // Many turns are the same view as none.
-    expect(wheelFor({ ...cam(0, 0.05), tilt: { yaw: 1 + 6 * Math.PI, pitch: 0 } }, n, 1400, 800, 1400, 400).yaw).toBeCloseTo(1, 9);
   });
-  it('too large for the window, is held by its top: the base pair in the title stays where it was', () => {
+  it('whatever the view and the zoom, the base pair in the title stays at the top, at its own size', () => {
     fc.assert(
-      fc.property(fc.double({ min: -3, max: 3, noNaN: true }), fc.double({ min: -3, max: 3, noNaN: true }), (yaw, pitch) => {
+      fc.property(fc.double({ min: -3, max: 3, noNaN: true }), fc.double({ min: -3, max: 3, noNaN: true }), fc.constantFrom(0.01, 0.05, 0.3, 0.7, 1, 1.2, 6.5), (yaw, roll, px) => {
         const n = 5_000_000;
-        const c = { ...cam(1234, 0.05), tilt: { yaw, pitch } };
+        const c = { ...cam(1234, px), yaw, roll };
         const w = wheelFor(c, n, 1400, 800, 1400, 400);
         const [x, y] = rimPoint(w, c, c.centre, 0);
-        expect(x).toBeCloseTo(700, 4);
-        expect(y).toBeCloseTo(w.axisY, 4);
+        expect(x).toBeCloseTo(700, 3);
+        expect(y).toBeCloseTo(w.axisY, 3);
+        expect(rimDepth(w, c, c.centre, 0) - w.z0).toBeCloseTo(0, 3);
       }),
     );
   });
   it('standing, turns about its hub in the middle of the window', () => {
     const n = 5_000_000;
-    const w = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), tilt: { yaw: 1, pitch: 0.5 } }, n, 1400, 800, 1400, 400);
+    const w = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), yaw: 1, roll: 0.5 }, n, 1400, 800, 1400, 400);
     expect(w.cx).toBeCloseTo(700, 9);
     expect(w.cy).toBeCloseTo(400, 6);
   });

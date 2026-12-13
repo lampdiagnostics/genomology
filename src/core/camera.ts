@@ -12,14 +12,14 @@ export interface Camera {
   readonly pxPerBp: number;
   /** Height zoom: screen pixels per Å across the axis. */
   readonly pxPerAng: number;
-  /** Turn about the helix axis, radians. */
+  /** Turn about the molecule's own (level) axis, radians. Zoomed right out, the same angle
+   * tips the wheel about its level axis (wheel.ts): one direction of view at every zoom. */
   readonly roll: number;
   /** Swing about the upright line through the middle of the window, radians, any angle:
    * 0 is side-on, a quarter turn either way is end-on, half a turn is side-on from behind
-   * (the sequence then reads right to left). Used at the Atoms level only. */
+   * (the sequence then reads right to left). Zoomed right out it turns the wheel about its
+   * upright axis. */
   readonly yaw?: number;
-  /** How the standing wheel (the whole sequence, zoomed right out) is turned in space: see wheel.ts. */
-  readonly tilt?: { readonly yaw: number; readonly pitch: number };
 }
 
 export const MAX_PX_PER_BP = 160;

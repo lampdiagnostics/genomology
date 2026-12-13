@@ -99,10 +99,8 @@ export function Pane(p: Props) {
   const m = view.motion;
   const rollDeg = Math.round(((((view.roll * 180) / Math.PI) % 360) + 540) % 360 - 180);
   const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
-  const atoms = (info?.level ?? 'Atoms') === 'Atoms';
   // The whole sequence standing as a wheel: the controls then mean other things, and say so.
   const wheel = (info?.wheel?.standing ?? 0) > 0.5;
-  const deg = (r: number): number => Math.round((((r * 180) / Math.PI) % 360 + 540) % 360 - 180);
   const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
   // Laid end to end, positions are read out within the sequence the middle of the window is in.
   const parts = seq.parts;
@@ -176,7 +174,7 @@ export function Pane(p: Props) {
       case 'pace':
         return m.playing ? <>{paceText(Math.abs(m.speed))} <span className="muted">toward {m.speed < 0 ? '5′' : '3′'}</span></> : <span className="muted">held</span>;
       case 'turn':
-        return <>{rollDeg}°{yawDeg !== 0 && <span className="muted"> · swung {yawDeg}°</span>}</>;
+        return <>{yawDeg}° round · {rollDeg}° over</>;
     }
   };
   const lines = INFO_ITEMS.filter((it) => p.listed.has(it.key)).map((it) => ({ ...it, node: line(it.key) })).filter((l) => l.node !== null);
@@ -230,8 +228,7 @@ export function Pane(p: Props) {
             <dl className="hints" aria-label="What the controls do here">
               <div><dt>Scroll or pinch</dt><dd>zoom in and out</dd></div>
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
-              {wheel && <div><dt>Option + scroll or drag</dt><dd>tilt the wheel: sideways, and up and down</dd></div>}
-              {!wheel && atoms && <div><dt>Option + scroll or drag</dt><dd>turn it: up and down about its axis, sideways to end-on</dd></div>}
+              <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
               <div><dt>{wheel ? 'Drag or flick' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel; your view stays put' : 'travel along the sequence'}</dd></div>
             </dl>
           )}
@@ -305,35 +302,24 @@ export function Pane(p: Props) {
                 {!wheel && <button onClick={() => view.trueShape()} disabled={trueNow}>True shape</button>}
                 <span className="muted">Shift + scroll</span>
               </div>
-              {wheel ? (
+              <h2>{wheel ? 'Turn the wheel in space' : 'Turn the view'}</h2>
+              <div className="row wrap">
+                <button onClick={() => view.yawBy(-Math.PI / 12, true)} aria-label="Turn to the left about the upright axis">◀</button>
+                <button onClick={() => view.yawBy(Math.PI / 12, true)} aria-label="Turn to the right about the upright axis">▶</button>
+                <button onClick={() => view.rollBy(Math.PI / 12, true)} aria-label="Turn back about the level axis">▲</button>
+                <button onClick={() => view.rollBy(-Math.PI / 12, true)} aria-label="Turn forward about the level axis">▼</button>
+                <button onClick={() => view.resetRoll()} disabled={!view.turned}>{wheel ? 'Face-on' : 'Level'}</button>
+              </div>
+              <div className="row wrap">
+                <button onClick={() => view.yawTo(-Math.PI / 2)} title="A quarter turn about the upright axis: seen from the 3′ end, or the wheel from its edge">⤺ End-on</button>
+                <button onClick={() => view.yawTo(Math.PI / 2)} title="A quarter turn the other way: seen from the 5′ end, or the wheel from its other edge">End-on ⤻</button>
+                <span className="muted readout">{yawDeg}° round · {rollDeg}° over</span>
+              </div>
+              <div className="row"><span className="muted">Option + scroll or drag. Zooming keeps the view.</span></div>
+              {wheel && (
                 <>
-                  <h2>Tilt the wheel</h2>
-                  <div className="row wrap">
-                    <button onClick={() => view.tiltBy(-Math.PI / 12, 0, true)} aria-label="Turn the wheel to the left about its upright axis">◀</button>
-                    <button onClick={() => view.tiltBy(Math.PI / 12, 0, true)} aria-label="Turn the wheel to the right about its upright axis">▶</button>
-                    <button onClick={() => view.tiltBy(0, Math.PI / 12, true)} aria-label="Tip the wheel back about its level axis">▲</button>
-                    <button onClick={() => view.tiltBy(0, -Math.PI / 12, true)} aria-label="Tip the wheel forward about its level axis">▼</button>
-                    <button onClick={() => view.resetRoll()} disabled={!view.tilted}>Face-on</button>
-                  </div>
-                  <div className="row"><span className="muted readout">{deg(view.tilt.yaw)}° round · {deg(view.tilt.pitch)}° over · Option + scroll</span></div>
                   <h2>Spin the wheel</h2>
                   <div className="row"><span className="muted">Drag it, flick it, or ◀◀ ▶▶ below. Your view stays as it is.</span></div>
-                </>
-              ) : (
-                <>
-                  <h2>Turn</h2>
-                  <div className="row">
-                    <button onClick={() => view.rollBy(Math.PI / 6, true)} aria-label="Turn up 30 degrees">⟲ 30°</button>
-                    <button onClick={() => view.rollBy(-Math.PI / 6, true)} aria-label="Turn down 30 degrees">⟳ 30°</button>
-                    <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0 && !view.tilted}>Level</button>
-                    <span className="muted readout">{rollDeg}°</span>
-                  </div>
-                  <div className="row">
-                    <button onClick={() => view.yawTo(-Math.PI / 2)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
-                    <button onClick={() => view.yawTo(0)} disabled={yawDeg === 0}>Side-on</button>
-                    <button onClick={() => view.yawTo(Math.PI / 2)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
-                    <span className="muted readout">{yawDeg}°</span>
-                  </div>
                 </>
               )}
 

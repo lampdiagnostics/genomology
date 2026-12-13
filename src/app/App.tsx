@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
 import { wheelPxPerBp } from '../core/wheel';
-import { levelName, levels, presetPxPerAng } from '../core/lod';
+import { levelName, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, geneLanes, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
@@ -183,14 +183,13 @@ export function App() {
       if (e.metaKey || e.ctrlKey) return;
       const fast = e.shiftKey ? 10 : 1;
       const turn = Math.PI / 12;
-      const wheelStands = view.pxPerBp <= view.minPx * 1.25;
       if (e.altKey) {
         switch (e.key) {
-          // The standing wheel tilts; the molecule turns (and, at the Atoms level, swings toward end-on).
-          case 'ArrowUp': if (wheelStands) view.tiltBy(0, turn, true); else view.rollBy(turn, true); break;
-          case 'ArrowDown': if (wheelStands) view.tiltBy(0, -turn, true); else view.rollBy(-turn, true); break;
-          case 'ArrowRight': if (wheelStands) view.tiltBy(turn, 0, true); else if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(turn, true); break;
-          case 'ArrowLeft': if (wheelStands) view.tiltBy(-turn, 0, true); else if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(-turn, true); break;
+          // Turn the view, at every zoom: about the level axis and about the upright one.
+          case 'ArrowUp': view.rollBy(turn, true); break;
+          case 'ArrowDown': view.rollBy(-turn, true); break;
+          case 'ArrowRight': view.yawBy(turn, true); break;
+          case 'ArrowLeft': view.yawBy(-turn, true); break;
           default: return;
         }
         e.preventDefault();

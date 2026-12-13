@@ -37,21 +37,21 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Shift + scroll</b>, [ ]: height. <b>T</b>: true shape.</li>
         </ul>
 
-        <h3>The wheel (zoomed right out)</h3>
+        <h3>Turn the view (any zoom)</h3>
         <ul>
-          <li><b>Scroll or pinch</b>: zoom in and out. Zooming never turns the wheel.</li>
-          <li><b>Shift + scroll</b>, [ ]: its thickness.</li>
-          <li><b>Option + scroll or drag</b>: tilt it. Sideways about its upright axis, up and down about its level one. Option + arrows in steps.</li>
-          <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it. Your view stays where you set it.</li>
-          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when you are zoomed in under it.</li>
-          <li><b>Home</b> (0), or Face-on in ☰ More: stand it upright again.</li>
+          <li><b>Option + scroll or drag, sideways</b>: about the upright axis. A quarter turn is end-on.</li>
+          <li><b>Option + scroll or drag, up and down</b>: about the level axis (the molecule's own, when zoomed in).</li>
+          <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way.</li>
+          <li><b>Home</b> (0), or Level in ☰ More: side-on and level again.</li>
+          <li>At the atoms, end-on, base pairs appear or disappear one at a time as it moves.</li>
         </ul>
 
-        <h3>Turn (atom view)</h3>
+        <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Option + scroll or drag, up and down</b>: about its own axis.</li>
-          <li><b>Option + scroll or drag, sideways</b>: swing it round. A quarter turn is end-on.</li>
-          <li>End-on, base pairs appear or disappear one at a time as it moves.</li>
+          <li><b>Scroll or pinch</b>: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
+          <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
+          <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it. Your view stays where you set it.</li>
+          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when zoomed in under it. Turned, they are boxes as deep as the rim.</li>
         </ul>
         <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 
@@ -59,7 +59,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Drop</b> FASTA, FASTQ, GenBank or GFF on the window (O to browse). .gz works.</li>
           <li><b>GFF alone</b>: adds genes to the open sequence. Drop it with its FASTA, or after.</li>
-          <li><b>Several sequences</b> lie end to end. Click one in the bar, or Page Up / Page Down.</li>
+          <li><b>Several sequences</b> lie end to end. Click one in the map at the top, or Page Up / Page Down.</li>
           <li><b>Private</b>: files are read in your browser and sent nowhere.</li>
         </ul>
 
