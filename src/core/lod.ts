@@ -1,8 +1,8 @@
 // Levels of detail. The width zoom (pixels per base pair) decides what is drawn.
-// Base pairs, Sequence and Genes cross-fade into each other. Atoms and Base pairs do not:
-// the atom view can be turned and swung end-on while the ladder cannot, so two pictures of
-// the same molecule would lie across each other. One or the other is drawn, never both.
-//   Atoms       every atom of every nucleotide, ball and stick        (≥ 10 px/bp)
+// The levels cross-fade into each other. Between Atoms and Base pairs the two pictures are of
+// the same molecule placed the same way (the ladder is drawn through the atoms' own
+// positions, turned and swung as they are), so they lie on each other through the fade.
+//   Atoms       every atom of every nucleotide, ball and stick        (fading in 8–12 px/bp)
 //   Base pairs  the two backbones and a coloured rung per base pair   (≈ 2.6–10 px/bp)
 //   Sequence    a band of colour blocks (composition of 1, 10, 100 … bp)
 //   Genes       the genes as labelled arrows under the band           (≲ 2 px/bp)
@@ -20,11 +20,13 @@ export interface Levels {
   readonly letters: number;
 }
 
-/** The width, px per base pair, at which the atom view takes over from the ladder (and back). */
+/** The width, px per base pair, at the middle of the fade between the ladder and the atoms
+ * (where the level's name changes), and where that fade starts and ends. */
 export const ATOMS_FROM = 10;
+const ATOMS_FADE: readonly [number, number] = [8, 12];
 
 export function levels(pxPerBp: number): Levels {
-  const atoms = pxPerBp >= ATOMS_FROM ? 1 : 0;
+  const atoms = smoothstep(ATOMS_FADE[0], ATOMS_FADE[1], pxPerBp);
   const ladderIn = smoothstep(1.2, 2.6, pxPerBp);
   return {
     atoms,

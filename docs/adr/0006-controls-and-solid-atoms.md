@@ -61,3 +61,9 @@ The owner: "1) The gene boxes should not be visible in atom view/home view, they
 
 - **Genes.** "Genes at every level" (above) is withdrawn. The genes are shown at `1 − ladder`: none at the Atoms or Base pairs levels, fading in between 2.6 and 1.2 px a base pair as the ladder of base pairs fades out.
 - **The ladder.** The same geometry (backbones through the phosphates, a pair between its two C1′ atoms; nothing is moved), drawn rounder: each backbone through three to eight points a base pair, so no bend shows; every stroke a rod with round ends and joins (a darker body, its colour, a thin light along it); a base pair as two bars with a small gap at the middle; nearer pieces up to a fifth thicker, farther ones thinner.
+
+## Amendment, 13 December 2026 (5): the fade between atoms and base pairs, turning together
+
+The owner: "Re-install the fade between atom and base pair view, instead of the abrupt switch, which was made so that the two views wouldn't rotate separately. Make them both rotate if rotated by the viewer at an intermediate step of fade in."
+
+The hard switch at 10 px a base pair (above) is withdrawn. `levels().atoms` eases from 0 at 8 px a base pair to 1 at 12; the level's name still changes at 10. Through the fade the atoms are drawn at that strength over the ladder at the rest, and the ladder's points are placed by the atoms' own rule (`placeAtom` given to `drawLadderRim`: the same turn about the axis, the same swing and the same eye), so the two pictures are one molecule, however it is turned. The atoms' swing is no longer eased with their strength. The letters fade with the atoms. Below 8 px a base pair the ladder is placed on the rim as before, whose eye is farther off: a swung molecule changes its foreshortening a little there.

@@ -49,13 +49,17 @@ describe('the shading outline', () => {
 });
 
 describe('levels of detail', () => {
-  it('never draws the atoms and the ladder together, and always draws something', () => {
+  it('fades the atoms and the ladder into each other between 8 and 12 px a base pair, and always draws something', () => {
     fc.assert(
       fc.property(fc.double({ min: 0.0001, max: 160, noNaN: true }), (px) => {
         const lv = levels(px);
-        expect(lv.atoms === 0 || lv.ladder === 0).toBe(true);
-        expect(lv.atoms === 0 || lv.atoms === 1).toBe(true);
-        expect(lv.atoms === 1).toBe(levelName(px) === 'Atoms');
+        // Outside the fade it is one or the other; inside it the two add up to the whole.
+        if (px <= 8) expect(lv.atoms).toBe(0);
+        if (px >= 12) expect(lv.atoms).toBe(1);
+        if (px >= 2.6) expect(lv.atoms + lv.ladder).toBeCloseTo(1, 9);
+        // The level's name changes at the middle of the fade.
+        expect(lv.atoms >= 0.5).toBe(levelName(px) === 'Atoms');
+        expect(lv.letters).toBe(lv.atoms);
         expect(lv.atoms + lv.ladder + lv.blocks).toBeGreaterThan(0.99);
       }),
     );

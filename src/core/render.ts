@@ -274,14 +274,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   let blockBp = 1;
   let partHits: PartHit[] = [];
 
-  if (lv.atoms < 1) {
+  if (lv.atoms <= 0) {
     const [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
     const Rb = Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax);
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
     drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
-    const geneAlpha = 1 - lv.ladder;
+    const geneAlpha = lv.blocks;
     const showGenes = geneAlpha > 0.001 && seq.genes.length > 0;
     const Rg = Math.max(Rb, lv.ladder * R);
     let besideGenes: (() => void) | null = null;
@@ -330,7 +330,29 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (!seq.circular || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
-    drawAtoms(ctx, input, from, to, cy, 1);
+    if (lv.atoms < 1) {
+      // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
+      // atoms' own positions (turned about the axis and swung as they are), under the atoms,
+      // so the two pictures are one molecule and turn together.
+      const sx = p / RISE;
+      const sn = Math.sin(yaw);
+      const cs = Math.cos(yaw);
+      const swung = Math.abs(sn);
+      const place = (t: TemplateAtom, bp: number): [number, number, number] => {
+        const whole = Math.floor(bp);
+        const ang = t.phi - (TWIST * (wrapIndex(whole, BP_PER_TURN) + (bp - whole)) - cam.roll);
+        const along = (bp - cam.centre) * RISE + t.s;
+        const out0 = t.r * Math.cos(ang);
+        const depth = out0 * cs - along * sn;
+        const q = 1 / Math.max(0.2, 1 - (depth / EYE_DISTANCE) * swung);
+        return [W / 2 + (along * cs + out0 * sn) * sx * q, cy - t.r * Math.sin(ang) * cam.pxPerAng * q, depth];
+      };
+      const reach = swung > 1e-4
+        ? Math.min((W / 2 + 60) / (sx * Math.max(Math.abs(cs), 1e-3)) / RISE, (END_ON_DEPTH + OUTER_RADIUS) / swung / RISE, 160)
+        : Infinity;
+      drawLadderRim(ctx, input, wh, Math.max(from, cam.centre - reach), Math.min(to, cam.centre + reach), 1 - lv.atoms, place);
+    }
+    drawAtoms(ctx, input, from, to, cy, lv.atoms);
     if (input.labels) {
       if (rowsOver) {
         // (Over the molecule, the letters stand on a band of the background's colour.)
@@ -338,7 +360,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
         ctx.fillRect(-Math.abs(pan.x) - 2, rowTop - 12, reachW + 4, 24);
         ctx.fillRect(-Math.abs(pan.x) - 2, rowBottom - 12, reachW + 4, 24);
       }
-      drawLetters(ctx, input, from, to, rowTop, rowBottom, 1, yaw);
+      drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.atoms, yaw);
     }
     if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
     drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
@@ -357,8 +379,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     ctx.stroke();
   }
   return {
-    level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(lv.atoms < 1 ? { ...cam, pxPerAng: Math.min(cam.pxPerAng, wh.rimMax / P_RADIUS) } : cam), blockBp, partHits,
-    wheel: lv.atoms < 1 && wh.k > 0 ? wh : null,
+    level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(lv.atoms <= 0 ? { ...cam, pxPerAng: Math.min(cam.pxPerAng, wh.rimMax / P_RADIUS) } : cam), blockBp, partHits,
+    wheel: lv.atoms <= 0 && wh.k > 0 ? wh : null,
   };
 }
 
@@ -366,7 +388,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 // Base pairs: the two backbones through the phosphorus atoms, and a two-coloured rung for
 // each pair (C1' to C1'), in space on the rim and drawn back to front.
 
-function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, alpha: number): void {
+function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, alpha: number, placeAtom?: (t: TemplateAtom, bp: number) => [number, number, number]): void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
   const sy = cam.pxPerAng;
@@ -375,10 +397,11 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   const hi = seq.circular ? Math.ceil(to) : Math.min(Math.ceil(to), n - 1);
   if (hi < lo) return;
   // The turn about the molecule's own axis is the camera's roll, which the rim's placing applies.
-  const at = (t: TemplateAtom, bp: number): [number, number, number] => {
+  // (Fading into the atoms, the caller places the points as the atoms are placed instead.)
+  const at = placeAtom ?? ((t: TemplateAtom, bp: number): [number, number, number] => {
     const ang = t.phi - TWIST * (wrapIndex(Math.floor(bp), BP_PER_TURN) + (bp - Math.floor(bp)));
     return rimPlace(wh, cam, bp + t.s / RISE, t.r * Math.sin(ang) * sy, -t.r * Math.cos(ang) * sy);
-  };
+  });
   // Every stroke with its depth and colour slot (0–4 a nucleotide's bar, 5 backbone).
   const segs: number[] = []; // x0, y0, x1, y1, z, slot
   let zMin = Infinity;
@@ -1107,8 +1130,8 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   const sx = p / RISE; // px per Å along the axis
   const sy = cam.pxPerAng; // px per Å across it
   const scale = ballScale(sx, sy); // px per Å for balls and lines (never stretched)
-  // The swing about the upright axis (at the Atoms level only: it eases out as the level fades).
-  const yaw = (cam.yaw ?? 0) * alpha;
+  // The swing about the upright axis.
+  const yaw = cam.yaw ?? 0;
   const sn = Math.sin(yaw);
   const cs = Math.cos(yaw);
   const turned = Math.abs(sn);
