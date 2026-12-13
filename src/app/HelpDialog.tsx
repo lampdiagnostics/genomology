@@ -56,7 +56,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
           <li><b>Genes</b>: see-through bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Genes that overlap float at different heights, each whole, each with its name.</li>
         </ul>
-        <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
+        <p className="credits">Review controls, at the bottom left when the page opens and in ☰ More, lists what the controls do in the view you are in.</p>
 
         <h3 id="about-files">Your files</h3>
         <ul>

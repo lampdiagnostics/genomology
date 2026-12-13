@@ -123,10 +123,11 @@ export function genesAt(seq: Sequence, i: number): Gene[] {
  * gene, 0 the nearest the molecule. Genes read along the sequence as given and genes on the
  * complement are levelled apart, each among their own, because they are shown on opposite
  * sides of the molecule. */
-export function geneLanes(seq: Sequence): number[] {
+export function geneLanes(seq: Sequence, apart = true): number[] {
   const lanes = new Array<number>(seq.genes.length).fill(0);
-  for (const strand of [1, -1] as const) {
-    const which = seq.genes.map((g, k) => (g.strand === strand ? k : -1)).filter((k) => k >= 0);
+  // (Not apart: all the genes are shown on one side, and are levelled together.)
+  for (const strand of apart ? [1, -1] as const : [0] as const) {
+    const which = seq.genes.map((g, k) => (strand === 0 || g.strand === strand ? k : -1)).filter((k) => k >= 0);
     const own = lanesAmong(which.map((k) => geneSpan(seq.genes[k]!, seq.bases.length)), seq.bases.length, seq.circular);
     which.forEach((k, j) => (lanes[k] = own[j]!));
   }

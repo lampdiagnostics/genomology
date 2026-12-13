@@ -25,6 +25,7 @@ interface Props {
   labels: boolean;
   atomSize: number;
   shading: boolean;
+  geneSides: 'strand' | 'outside';
   /** A click on one of a file's sequences, when zoomed out far enough to tell them apart. */
   onPick: (index: number) => void;
   onInfo: (info: FrameInfo) => void;
@@ -72,7 +73,7 @@ export function DnaCanvas(props: Props) {
       ctx.setTransform(dpr * view.mag, 0, 0, dpr * view.mag, dpr * view.magX, dpr * view.magY);
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
+        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, geneSides: p.geneSides,
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;

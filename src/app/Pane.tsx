@@ -7,7 +7,7 @@
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
 import { ATOM_SIZE_MIN, type FrameInfo } from '../core/render';
@@ -72,6 +72,8 @@ interface Props {
   setShading: (s: boolean) => void;
   hints: boolean;
   setHints: (h: boolean) => void;
+  geneSides: 'strand' | 'outside';
+  setGeneSides: (g: 'strand' | 'outside') => void;
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
@@ -110,6 +112,15 @@ export function Pane(p: Props) {
   const localLength = part ? part.length : n;
 
   // The scale: a round length of sequence, as wide on screen as it is drawn.
+  // "Review controls" is offered at the opening, and again whenever the list is put away, and
+  // fades after a few seconds. (☰ More brings the list back at any time.)
+  const [offer, setOffer] = useState(true);
+  useEffect(() => {
+    if (p.hints) return;
+    setOffer(true);
+    const t = window.setTimeout(() => setOffer(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [p.hints]);
   const scaleBp = niceStep(view.pxPerBp * view.mag, 64);
   // (Under the magnifier the same stretch is that many times longer on the screen.)
   const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag);
@@ -225,6 +236,11 @@ export function Pane(p: Props) {
             <span className="pace" aria-live="off">{m.playing ? paceText(Math.abs(m.speed)) : 'held'}</span>
           </div>
 
+          {!phone && (
+            <button className={`box review${offer || p.hints ? '' : ' gone'}`} onClick={() => p.setHints(!p.hints)} tabIndex={offer || p.hints ? 0 : -1} aria-expanded={p.hints}>
+              {p.hints ? 'Hide controls' : 'Review controls'}
+            </button>
+          )}
           {!phone && p.hints && (
             <dl className="hints" aria-label="What the controls do here">
               <div><dt>{wheel ? 'Scroll off the rim, pinch, W S' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
@@ -351,8 +367,18 @@ export function Pane(p: Props) {
                 <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
               </label>
 
-              <label className="check" title="A few lines at the bottom left saying what scrolling and dragging do in the present view">
-                <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Show what the controls do
+              {seq.genes.length > 0 && (
+                <label className="row slider" title="Where the genes float off the wheel">
+                  <span className="muted">Genes</span>
+                  <select aria-label="Where the genes float" value={p.geneSides} onChange={(e) => p.setGeneSides(e.target.value === 'outside' ? 'outside' : 'strand')}>
+                    <option value="strand">Forward off the top rim, reverse off the bottom</option>
+                    <option value="outside">All off the top rim</option>
+                  </select>
+                </label>
+              )}
+
+              <label className="check" title="A few lines at the bottom left saying what the controls do in the present view">
+                <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Review controls
               </label>
 
               <h2>Listed under the title</h2>

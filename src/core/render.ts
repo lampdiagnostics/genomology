@@ -41,6 +41,9 @@ export interface FrameInput {
    * with a dark edge, so the molecule's outline and the line between one base pair and the
    * next can be seen. */
   readonly shading: boolean;
+  /** Where the genes float: 'strand', off the outer side of the molecule for genes read along
+   * the sequence as given and off the inner side for genes on the reverse strand; 'outside', all off the outer side. */
+  readonly geneSides: 'strand' | 'outside';
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -582,7 +585,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const p = cam.pxPerBp;
   const n = seq.bases.length;
   const spans = spansOf(seq);
-  const lanes = lanesOf(seq);
+  const byStrand = input.geneSides === 'strand';
+  const lanes = lanesOf(seq, byStrand);
   const palette = theme.genes.map((c) => parseColour(c));
   const half = GENE_LANE / 2;
   // Turned, a bar stands off the edge of the rim that is nearer the viewer: level with the
@@ -613,7 +617,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   seq.genes.forEach((g, k) => {
     const sp = spans[k]!;
     if (!seq.circular && (sp.end < from - 1 || sp.start > to + 1)) return;
-    const side = g.strand === 1 ? 1 : -1;
+    const side = !byStrand || g.strand === 1 ? 1 : -1;
     const colour = palette[k % palette.length]!;
     const laps = seq.circular ? [Math.floor((from - sp.end) / n) + 1, Math.floor((to - sp.start) / n)] : [0, 0];
     for (let lap = laps[0]!; lap <= laps[1]!; lap++) {
@@ -1245,10 +1249,11 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
 // ---------------------------------------------------------------------------------------
 // Genes.
 
-const laneCache = new WeakMap<Sequence, number[]>();
-function lanesOf(seq: Sequence): number[] {
-  let l = laneCache.get(seq);
-  if (!l) laneCache.set(seq, (l = geneLanes(seq)));
+const laneCache = { apart: new WeakMap<Sequence, number[]>(), together: new WeakMap<Sequence, number[]>() };
+function lanesOf(seq: Sequence, apart: boolean): number[] {
+  const cache = apart ? laneCache.apart : laneCache.together;
+  let l = cache.get(seq);
+  if (!l) cache.set(seq, (l = geneLanes(seq, apart)));
   return l;
 }
 

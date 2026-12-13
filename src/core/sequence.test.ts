@@ -105,5 +105,7 @@ describe('PhiX174 (the default sequence)', () => {
       { name: 'x', strand: 1, segments: [[1, 20]] }, { name: 'y', strand: -1, segments: [[11, 30]] }, { name: 'z', strand: 1, segments: [[15, 25]] },
     ] });
     expect(geneLanes(two)).toEqual([0, 0, 1]);
+    // All on one side, they are levelled together.
+    expect(geneLanes(two, false)).toEqual([0, 1, 2]);
   });
 });
