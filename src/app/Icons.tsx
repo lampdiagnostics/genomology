@@ -25,7 +25,7 @@ export const PairsIcon = () => (
 export const BandIcon = () => (
   <Icon><rect x="3" y="8" width="18" height="8" rx="1.5" /><path d="M7.5 8v8M12 8v8M16.5 8v8M3 12h18" /></Icon>
 );
-/** Genes: arrows on lanes. */
+/** Genes: arrows in a row. */
 export const GenesIcon = () => (
   <Icon><path d="M3 6.5h9.5l3 2.5-3 2.5H3z" /><path d="M9 14h8.5l3 2.5-3 2.5H9z" /></Icon>
 );

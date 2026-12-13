@@ -6,12 +6,17 @@ import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
 import { rimTangent, turnFor, wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
-import { buildComposition, geneLanes, partIndexAt } from '../core/sequence';
+import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
+
+/** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the view turns (radians a second). */
+const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f'];
+const FLY_ZOOM = 1.1;
+const FLY_TURN = 1.0;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
 export type Hidden = 0 | 1 | 2;
@@ -24,7 +29,6 @@ export function App() {
   const [opened, setOpened] = useState<OpenedFile | null>(null);
   const seq = opened ? opened.seq : DEFAULT_SEQUENCE;
   const comp = useMemo(() => buildComposition(seq), [seq]);
-  const lanes = useMemo(() => geneLanes(seq), [seq]);
   const [themeId, setThemeId] = useState('dark');
   const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0]!;
   const phone = useIsPhone();
@@ -173,6 +177,54 @@ export function App() {
   }, [more]);
   const home = useCallback(() => view.home(openingPx()), [view]);
 
+  // Flying. While W, S, A, D, R or F is held the viewer moves: W nearer and S farther (the
+  // width zoom), A and D round to the left and the right (yaw), R up and F down (roll). The
+  // molecule is not moved along: the base pair in the title stays. Shift flies three times as fast.
+  useEffect(() => {
+    const held = new Set<string>();
+    let fast = false;
+    let frame = 0;
+    let last = 0;
+    const typing = (t: EventTarget | null): boolean =>
+      t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
+    const fly = (now: number): void => {
+      const dt = Math.min(0.05, (now - last) / 1000) * (fast ? 3 : 1);
+      last = now;
+      const toward = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0);
+      const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
+      const up = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0);
+      if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
+      if (round) view.yawBy(FLY_TURN * round * dt);
+      if (up) view.rollBy(-FLY_TURN * up * dt);
+      frame = held.size > 0 ? requestAnimationFrame(fly) : 0;
+    };
+    const down = (e: KeyboardEvent): void => {
+      const k = e.key.toLowerCase();
+      if (!FLY_KEYS.includes(k) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      e.preventDefault();
+      fast = e.shiftKey;
+      held.add(k);
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(fly);
+      }
+    };
+    const up = (e: KeyboardEvent): void => {
+      held.delete(e.key.toLowerCase());
+      if (e.key === 'Shift') fast = false;
+    };
+    const drop = (): void => held.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', drop);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', drop);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [view]);
+
   // Keys. Option (Alt) is the one key that turns; no letter is bound with Command or Ctrl.
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
@@ -262,7 +314,7 @@ export function App() {
   return (
     <div className={`page theme-${theme.id}${phone ? ' phone' : ''}`} style={style}>
       <DnaCanvas
-        view={view} seq={seq} comp={comp} lanes={lanes} theme={theme}
+        view={view} seq={seq} comp={comp} theme={theme}
         round={round} labels={hidden < 2} atomSize={atomSize} shading={shading}
         onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />

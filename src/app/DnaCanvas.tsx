@@ -19,7 +19,6 @@ interface Props {
   view: ViewController;
   seq: Sequence;
   comp: Composition;
-  lanes: readonly number[];
   theme: Theme;
   round: boolean;
   labels: boolean;
@@ -69,7 +68,7 @@ export function DnaCanvas(props: Props) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
+        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;

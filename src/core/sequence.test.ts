@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import phixJson from '../../content/sequences/phix-illumina.json';
 import {
-  baseAt, buildComposition, complement, countRange, geneLanes, geneSpan, genesAt, parseSequence, wrapIndex,
+  baseAt, buildComposition, complement, countRange, geneCover, geneSpan, genesAt, parseSequence, wrapIndex,
   type Sequence,
 } from './sequence';
 
@@ -93,9 +93,24 @@ describe('PhiX174 (the default sequence)', () => {
     expect(genesAt(phix, 0).map((g) => g.name)).toEqual(['A', 'A*', 'B']);
     expect(genesAt(phix, 600).map((g) => g.name)).toEqual(['D', 'E']);
     expect(genesAt(phix, 980)).toEqual([]);
-    const lanes = geneLanes(phix);
-    const byName = Object.fromEntries(phix.genes.map((g, k) => [g.name, lanes[k]]));
-    expect(byName.D).not.toBe(byName.E);
-    expect(new Set([byName.A, byName['A*'], byName.B]).size).toBe(3);
+  });
+
+  it('lays the genes in one row, the stretches two share listed once with both', () => {
+    const cover = geneCover(phix);
+    const names = (c: { genes: readonly number[] }): string => c.genes.map((k) => phix.genes[k]!.name).join('+');
+    // No piece overlaps the next, and each lists the genes genesAt finds in its middle.
+    cover.forEach((c, k) => {
+      expect(c.end).toBeGreaterThan(c.start);
+      if (k > 0) expect(c.start).toBeGreaterThanOrEqual(cover[k - 1]!.end);
+      expect(names(c)).toBe(genesAt(phix, Math.floor((c.start + c.end) / 2)).map((g) => g.name).join('+'));
+    });
+    expect(cover.some((c) => names(c) === 'D+E')).toBe(true);
+    // A, A* and B cross the origin: the first piece of the row is theirs.
+    expect(cover[0]!.start).toBe(0);
+    expect(cover[0]!.genes.length).toBeGreaterThan(1);
+    const two = parseSequence({ name: 't', bases: 'ACGT'.repeat(10), circular: false, genes: [
+      { name: 'x', strand: 1, segments: [[1, 20]] }, { name: 'y', strand: -1, segments: [[11, 30]] },
+    ] });
+    expect(geneCover(two)).toEqual([{ start: 0, end: 10, genes: [0] }, { start: 10, end: 20, genes: [0, 1] }, { start: 20, end: 30, genes: [1] }]);
   });
 });

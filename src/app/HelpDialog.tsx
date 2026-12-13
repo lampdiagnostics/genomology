@@ -39,6 +39,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Turn the view (any zoom)</h3>
         <ul>
+          <li><b>Fly, holding a key</b>: <b>W</b> nearer, <b>S</b> farther; <b>A</b> and <b>D</b> round to the left and right; <b>R</b> up, <b>F</b> down. Shift: faster.</li>
           <li><b>Option + scroll or drag, sideways</b>: about the upright axis. A quarter turn is end-on.</li>
           <li><b>Option + scroll or drag, up and down</b>: about the level axis (the molecule's own, when zoomed in).</li>
           <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way.</li>
@@ -52,7 +53,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
           <li><b>Pinch</b>, + and −, or a mouse's wheel: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when zoomed in under it. Turned, they are bars along its side, named on the side you can see.</li>
+          <li><b>Genes</b>: a row of bars beside the rim, a small gap off its face. Where genes overlap, the stretch they share is the mix of their colours, named for both.</li>
         </ul>
         <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 
@@ -73,7 +74,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           </li>
           <li><b>Base pairs</b>: two backbones and a rung for each pair.</li>
           <li><b>Sequence</b>: blocks of colour, each the mix of its bases.</li>
-          <li><b>Genes</b>: arrows, pointing the way they are read.</li>
+          <li><b>Genes</b>: one row; a gene on its own ends in an arrowhead, pointing the way it is read. Overlaps are a blend.</li>
         </ul>
 
         <h3>How true it is</h3>

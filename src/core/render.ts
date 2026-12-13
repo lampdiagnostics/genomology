@@ -10,12 +10,12 @@ import {
 } from './helix';
 import { levelName, levels, type LevelName } from './lod';
 import {
-  baseAt, complement, countRange, geneSpan, partIndexAt, wrapIndex,
-  type Base, type Composition, type Part as SequencePart, type Sequence, type Span,
+  baseAt, complement, countRange, geneCover, geneSpan, partIndexAt, wrapIndex,
+  type Base, type Composition, type Cover, type Part as SequencePart, type Sequence, type Span,
 } from './sequence';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { rimAngle, rimDepth, rimPlace, rimPoint, rimRange, wheelFor, type Wheel } from './wheel';
+import { rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, type Wheel } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -29,8 +29,6 @@ export interface FrameInput {
   readonly theme: Theme;
   readonly seq: Sequence;
   readonly comp: Composition;
-  /** Lane of each gene (geneLanes). */
-  readonly lanes: readonly number[];
   readonly round: boolean;
   /** Labels (letters, ruler numbers, gene names, 5′/3′ tags) shown. */
   readonly labels: boolean;
@@ -90,15 +88,69 @@ const NEIGHBOUR_SHADE = 0.07;
 const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
 const GENE_LANE = 18;
+/** The gap between the rim's face and the row of genes beside it, px. */
+const GENE_GAP = 7;
+
+/** A flat piece of a turned molecule (or a name written on one), to be painted in order of
+ * depth, the farthest first: a four-cornered patch between positions a and b along the rim,
+ * from (o0, k0) to (o1, k1) across it (px outward, px behind the face). */
+interface Piece {
+  readonly z: number;
+  readonly gene: boolean;
+  readonly alpha: number;
+  readonly colour: string;
+  readonly a: number;
+  readonly b: number;
+  readonly o0: number;
+  readonly k0: number;
+  readonly o1: number;
+  readonly k1: number;
+  readonly text?: string;
+}
+
+function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, pieces: readonly Piece[], pick: (q: Piece) => boolean): void {
+  ctx.save();
+  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  for (const q of pieces) {
+    if (!pick(q)) continue;
+    ctx.globalAlpha = q.alpha;
+    ctx.fillStyle = q.colour;
+    if (q.text !== undefined) {
+      // A name: along the piece from a to b, the right way up.
+      const e0 = rimPoint(wh, cam, q.a, q.o0, q.k0);
+      const e1 = rimPoint(wh, cam, q.b, q.o0, q.k0);
+      let ang = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
+      if (Math.cos(ang) < 0) ang += Math.PI;
+      const [x, y] = rimPoint(wh, cam, (q.a + q.b) / 2, q.o0, q.k0);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillText(q.text, 0, 0.5);
+      ctx.restore();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(...rimPoint(wh, cam, q.a, q.o0, q.k0));
+    ctx.lineTo(...rimPoint(wh, cam, q.b, q.o0, q.k0));
+    ctx.lineTo(...rimPoint(wh, cam, q.b, q.o1, q.k1));
+    ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k1));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
 export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): FrameInfo {
   const { width: W, height: H, camera: cam, theme, round, seq } = input;
   const p = cam.pxPerBp;
   const lv = levels(p);
   const n = seq.bases.length;
-  const laneCount = input.lanes.reduce((m, l) => Math.max(m, l + 1), 0);
+  // The genes are one row. While they are shown under the straight molecule, lift it so that
+  // it and the row sit in the middle.
+  const laneCount = seq.genes.length > 0 ? 1 : 0;
   const lanesDeep = lv.genes * (laneCount * (GENE_LANE + 4) + 8);
-  // While the genes are shown, lift the molecule so it and the gene lanes sit in the middle.
   const midY = H / 2 - (lv.genes * (laneCount * (GENE_LANE + 4) + 22)) / 2;
 
   // Window: the round window clips to a circle (a full window uses the whole canvas).
@@ -131,27 +183,36 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     const [from, to] = rimRange(wh, cam, n, seq.circular, W, H);
     const Rb = P_RADIUS * cam.pxPerAng;
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
-    // Seen from outside (the whole wheel standing in the window), the genes ride outside the rim
-    // and the ruler goes inside; seen from within (zoomed in, the rim arching overhead, or straight),
-    // the genes are inside, under the molecule. One fades into the other.
-    const out = seq.genes.length > 0 ? wh.standing : 0;
-    drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), out > 0.5);
+    // The genes are a row of bars: under the straight molecule and, as the rim curves into a
+    // wheel, beside it (see drawGenesRim). So nothing rides outside the rim but the ruler.
+    const under = lanesDeep * (1 - wh.bend);
+    drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
-    // Turned, what is on the far side is drawn before the molecule and what is on the near side after.
-    const genes = (which: 'all' | 'far' | 'near'): void => {
-      if (lv.genes <= 0.001) return;
-      if (out < 0.999) drawGenesRim(ctx, input, wh, from, to, Rb + 16, lv.genes * (1 - out), which, -1);
-      if (out > 0.001) drawGenesRim(ctx, input, wh, from, to, Rb + 16, lv.genes * out, which, 1);
-    };
-    if (turned) genes('far');
-    if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks);
-    if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-    genes(turned ? 'near' : 'all');
+    const showGenes = lv.genes > 0.001 && seq.genes.length > 0;
+    if (!turned) {
+      if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
+      if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
+      if (showGenes) drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, null);
+    } else {
+      // Turned, the rim and the genes are flat pieces painted from the farthest to the nearest.
+      // (The ladder, where there is one, goes over the rim; genes nearer than it go over both.)
+      const pieces: Piece[] = [];
+      if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
+      if (showGenes) drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, pieces);
+      pieces.sort((u, v) => u.z - v.z);
+      const ladder = lv.ladder > 0.001;
+      const late = (q: Piece): boolean => ladder && q.gene && q.z >= wh.z0;
+      paintPieces(ctx, wh, cam, pieces, (q) => !late(q));
+      if (ladder) {
+        drawLadderRim(ctx, input, wh, from, to, lv.ladder);
+        paintPieces(ctx, wh, cam, pieces, late);
+      }
+    }
     if (seq.parts) {
-      partHits = drawPartsRim(ctx, input, wh, from, to, Rb, lanesDeep * (1 - out), lanesDeep * out);
+      partHits = drawPartsRim(ctx, input, wh, from, to, Rb, under, 0);
       if (turned) partHits = []; // a turned molecule is not clicked on for its parts; the bar at the top is
     }
-    drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16 + lanesDeep * out);
+    drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
   } else {
     const from = xToBp(cam, 0, W) - 2;
@@ -359,7 +420,8 @@ function drawEndsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel
   ctx.restore();
 }
 
-function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, alpha: number): number {
+/** The band of colour blocks. Seen flat it is painted here; turned, its pieces go to `sink`. */
+function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, alpha: number, sink: Piece[] | null): number {
   const { camera: cam, theme, seq, comp } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
@@ -380,11 +442,9 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     ctx.closePath();
     ctx.fill();
   };
-  const tilted = wh.yaw !== 0 || wh.pitch !== 0;
-  // Tilted, the rim is a hoop as thick as it is wide: the face (the two strands, as face-on),
-  // the same behind, and a tread outside and inside. Pieces are painted from the farthest to the nearest.
+  // Turned, the rim is a hoop as thick as it is wide: the face (the two strands, as face-on),
+  // the same behind, and a tread outside and inside.
   const thick = 2 * Rb;
-  const pieces: { z: number; a: number; b: number; o0: number; k0: number; o1: number; k1: number; colour: string }[] = [];
   ctx.save();
   ctx.globalAlpha = alpha;
   for (let k = Math.floor(lo / N); k <= Math.ceil(hi / N); k++) {
@@ -394,14 +454,14 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     const [cA, cC, cG, cT, cN] = countRange(comp, a, b) as [number, number, number, number, number];
     const upper = weighted(nts, [cA, cC, cG, cT, cN]);
     const lower = weighted(nts, [cT, cG, cC, cA, cN]); // the complement, on the hub's side
-    if (!tilted) {
+    if (!sink) {
       slab(a, b, 0, 0, Rb, 0, css(upper));
       slab(a, b, -Rb, 0, 0, 0, css(lower));
       continue;
     }
     const mid = (a + b) / 2 - 0.5;
     const add = (o0: number, k0: number, o1: number, k1: number, c: RGBA): void => {
-      pieces.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), a, b, o0, k0, o1, k1, colour: css(c) });
+      sink.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), gene: false, alpha, colour: css(c), a: a - 0.5, b: b - 0.5 + lap, o0, k0, o1, k1 });
     };
     add(0, 0, Rb, 0, upper);
     add(-Rb, 0, 0, 0, lower);
@@ -410,8 +470,6 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     add(Rb, 0, Rb, thick, shade(upper, -0.16));
     add(-Rb, 0, -Rb, thick, shade(lower, -0.16));
   }
-  pieces.sort((u, v) => u.z - v.z);
-  for (const q of pieces) slab(q.a, q.b, q.o0, q.k0, q.o1, q.k1, q.colour);
   ctx.restore();
   return N;
 }
@@ -434,142 +492,175 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
   ctx.restore();
 }
 
-function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, inside: number, alpha: number, which: 'all' | 'far' | 'near', side: 1 | -1): void {
-  const { camera: cam, theme, seq, lanes } = input;
+/** The genes: one row of bars. Under the straight molecule they lie in its plane, below it.
+ * As the rim curves into a wheel the row moves beside it: on the wheel it is a hoop of square
+ * section at the rim's own radius, standing a small gap off its face, so that seen from the
+ * wheel's edge the two run side by side. There is such a row off each face of the wheel, so
+ * that the genes can be seen from in front, from behind and from the edge (the one behind is
+ * left out while the rim hides it). Where genes overlap, the stretch they share is one
+ * piece in the mix of their colours. Seen flat the row is painted here (arrows, pointing the
+ * way each gene is read); turned, its pieces go to `sink`. */
+function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null): void {
+  const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
   const spans = spansOf(seq);
-  const thick = GENE_LANE; // a gene's box is as deep as it is tall: a square bar along the side of the rim
+  const palette = theme.genes.map((c) => parseColour(c));
+  const half = GENE_LANE / 2;
+  const t = wh.bend;
+  const oc = -(Rb + 16 + half) * (1 - t); // the row's middle line: below the molecule, or at the rim's
+  // Each row's face nearer the wheel's front: level with the rim's face under the straight
+  // molecule; on the wheel, out in front of the rim, and (the second row) out behind it.
+  const axisZ = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2]; // how squarely the wheel's front faces the viewer
+  const rows: number[] = [];
+  if (!sink || axisZ > -0.95 || t === 0) rows.push(-(GENE_GAP + GENE_LANE) * t);
+  if (sink && t > 0 && axisZ < 0.95) rows.push((2 * Rb + GENE_GAP) * t);
+  const oLo = oc - half;
+  const oHi = oc + half;
+  const scale = 1 + (wh.k === 0 ? 0 : oc / wh.rho);
+  // Which of the row's two faces is turned toward the viewer is the same all the way round.
+  const frontNear = axisZ >= 0;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  seq.genes.forEach((g, k) => {
-    const span = spans[k]!;
-    if (!seq.circular && (span.end < from - 1 || span.start > to + 1)) return;
-    const laps = seq.circular ? [Math.floor((from - span.end) / n) + 1, Math.floor((to - span.start) / n)] : [0, 0];
+  const tall = (p0: [number, number], p1: [number, number]): number => Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  // What is to be drawn: each stretch of the row in view. Stretches under 2 px long are run
+  // together with their neighbours into pieces about that long, in the mix of their colours
+  // (a whole genome's genes are each a pixel or less, and thousands of them).
+  interface Item { a: number; b: number; colour: RGBA; cover: Cover | null }
+  const items: Item[] = [];
+  let run: { a: number; b: number; sum: [number, number, number]; bp: number } | null = null;
+  const flush = (): void => {
+    if (!run) return;
+    items.push({ a: run.a, b: run.b, colour: [run.sum[0] / run.bp, run.sum[1] / run.bp, run.sum[2] / run.bp, 1], cover: null });
+    run = null;
+  };
+  for (const c of coverOf(seq)) {
+    if (!seq.circular && (c.end < from - 1 || c.start > to + 1)) continue;
+    const colour = c.genes.length === 1
+      ? palette[c.genes[0]! % palette.length]!
+      : weighted(c.genes.map((k) => palette[k % palette.length]!), c.genes.map(() => 1));
+    const laps = seq.circular ? [Math.floor((from - c.end) / n) + 1, Math.floor((to - c.start) / n)] : [0, 0];
     for (let lap = laps[0]!; lap <= laps[1]!; lap++) {
-      const a = Math.max(span.start + lap * n, from);
-      const b = Math.min(span.end + lap * n, to);
+      const a = Math.max(c.start + lap * n, from);
+      const b = Math.min(c.end + lap * n, to);
       if (b <= a) continue;
-      // (rOut is the edge nearer the rim, rIn the farther, whichever side of the rim the genes are on.)
-      const rOut = side * (inside + (lanes[k] ?? 0) * (GENE_LANE + 4));
-      const rIn = rOut + side * GENE_LANE;
-      if (which !== 'all' && (rimDepth(wh, cam, (a + b) / 2 - 0.5, rOut) >= wh.z0) !== (which === 'near')) continue;
-      const arc = (b - a) * p * (1 + rOut / wh.rho);
-      if (which !== 'all') {
-        // Turned in space, a gene is a square bar along the side of the rim, at its face, so that
-        // it can be seen from every side. Of each pair of opposite sides only the nearer is drawn.
-        const colour = parseColour(theme.genes[k % theme.genes.length]!);
+      if ((b - a) * p * scale >= 2) {
+        flush();
+        items.push({ a, b, colour, cover: c });
+        continue;
+      }
+      if (run && (a < run.b || (a - run.b) * p > 1 || (run.b - run.a) * p * scale >= 2)) flush();
+      if (!run) run = { a, b, sum: [0, 0, 0], bp: 0 };
+      run.b = b;
+      run.sum[0] += colour[0] * (b - a);
+      run.sum[1] += colour[1] * (b - a);
+      run.sum[2] += colour[2] * (b - a);
+      run.bp += b - a;
+    }
+  }
+  flush();
+  for (const kFront of rows) for (const { a, b, colour, cover: c } of items) {
+    const kBack = kFront + GENE_LANE;
+    const kNear = frontNear ? kFront : kBack;
+    const solo = c && c.genes.length === 1 ? seq.genes[c.genes[0]!]! : null;
+    const lap = c ? Math.floor(a / n) : 0;
+    {
+      const arc = (b - a) * p * scale;
+      // The name: a gene's own (and what it makes, if there is room); where genes overlap, all of theirs.
+      const nameFor = (room: number): string => {
+        if (!input.labels || room < 12) return '';
+        if (!c) return '';
+        const names = solo
+          ? [solo.product && solo.product !== solo.name ? `${solo.name} · ${solo.product}` : solo.name, solo.name]
+          : [c.genes.map((k) => seq.genes[k]!.name).join(' + ')];
+        return names.find((s) => ctx.measureText(s).width <= room) ?? '';
+      };
+      if (sink) {
         const steps = arc < 3 ? 1 : Math.min(40, Math.ceil(arc / 8));
         const len = Math.max(b - a, 1 / p);
-        const order: number[] = [];
-        for (let s = 0; s < steps; s++) order.push(s);
-        const zOf = (s: number): number => rimDepth(wh, cam, a - 0.5 + (len * (s + 0.5)) / steps, (rOut + rIn) / 2, thick / 2);
-        if (steps > 1) order.sort((u, v) => zOf(u) - zOf(v));
-        for (const s of order) {
+        let nearest = -Infinity;
+        for (let s = 0; s < steps; s++) {
           const i0 = a - 0.5 + (len * s) / steps;
           const i1 = a - 0.5 + (len * (s + 1)) / steps + 0.35 / p;
           const mid = (i0 + i1) / 2;
-          const face = (o0: number, k0: number, o1: number, k1: number, c: RGBA): void => {
-            ctx.fillStyle = css(c, 0.92);
-            ctx.beginPath();
-            ctx.moveTo(...rimPoint(wh, cam, i0, o0, k0));
-            ctx.lineTo(...rimPoint(wh, cam, i1, o0, k0));
-            ctx.lineTo(...rimPoint(wh, cam, i1, o1, k1));
-            ctx.lineTo(...rimPoint(wh, cam, i0, o1, k1));
-            ctx.closePath();
-            ctx.fill();
-          };
-          const mr = (rOut + rIn) / 2;
-          // The tread (nearer of the two radii) first, then the face (nearer of front and back).
-          if (rimDepth(wh, cam, mid, rOut, thick / 2) > rimDepth(wh, cam, mid, rIn, thick / 2)) face(rOut, 0, rOut, thick, shade(colour, -0.2));
-          else face(rIn, 0, rIn, thick, shade(colour, -0.2));
-          if (rimDepth(wh, cam, mid, mr, 0) >= rimDepth(wh, cam, mid, mr, thick)) face(rOut, 0, rIn, 0, colour);
-          else face(rOut, thick, rIn, thick, shade(colour, -0.34));
+          // Of each pair of opposite sides, only the nearer can be seen.
+          const zHi = rimDepth(wh, cam, mid, oHi, (kFront + kBack) / 2);
+          const zLo = rimDepth(wh, cam, mid, oLo, (kFront + kBack) / 2);
+          const o = zHi > zLo ? oHi : oLo;
+          sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * 0.94, colour: css(shade(colour, -0.2)), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
+          const zFace = rimDepth(wh, cam, mid, oc, kNear);
+          nearest = Math.max(nearest, zFace, zHi, zLo);
+          sink.push({ z: zFace, gene: true, alpha: alpha * 0.94, colour: css(frontNear ? colour : shade(colour, -0.34)), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
         }
-        if (input.labels && arc >= 24) {
-          // Its name goes on whichever side of the bar is turned more toward the viewer (the
-          // face or the tread), along the bar and the right way up, if it fits there.
+        if (arc >= 24) {
+          // Its name goes on whichever side is turned more toward the viewer (a face or a
+          // tread), along the bar, if it fits there.
           const m = (a + b) / 2 - 0.5;
-          const mr = (rOut + rIn) / 2;
-          const front = rimDepth(wh, cam, m, mr, 0) >= rimDepth(wh, cam, m, mr, thick) ? 0 : thick;
-          const tread = rimDepth(wh, cam, m, rOut, thick / 2) > rimDepth(wh, cam, m, rIn, thick / 2) ? rOut : rIn;
-          const span = (p0: [number, number], p1: [number, number]): number => Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-          const faceTall = span(rimPoint(wh, cam, m, rOut, front), rimPoint(wh, cam, m, rIn, front));
-          const treadTall = span(rimPoint(wh, cam, m, tread, 0), rimPoint(wh, cam, m, tread, thick));
+          const tread = rimDepth(wh, cam, m, oHi, (kFront + kBack) / 2) > rimDepth(wh, cam, m, oLo, (kFront + kBack) / 2) ? oHi : oLo;
+          const faceTall = tall(rimPoint(wh, cam, m, oLo, kNear), rimPoint(wh, cam, m, oHi, kNear));
+          const treadTall = tall(rimPoint(wh, cam, m, tread, kFront), rimPoint(wh, cam, m, tread, kBack));
           const onFace = faceTall >= treadTall;
-          const tall = Math.max(faceTall, treadTall);
-          const o = onFace ? mr : tread;
-          const kk = onFace ? front : thick / 2;
-          const e0 = rimPoint(wh, cam, a - 0.5 + (b - a) * 0.08, o, kk);
-          const e1 = rimPoint(wh, cam, b - 0.5 - (b - a) * 0.08, o, kk);
-          const room = span(e0, e1) / 0.84 - 10;
-          const full = g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name;
-          const text = ctx.measureText(full).width <= room ? full : ctx.measureText(g.name).width <= room ? g.name : '';
-          if (text && tall >= 9.5) {
-            let ang = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
-            if (Math.cos(ang) < 0) ang += Math.PI;
-            const [x, y] = rimPoint(wh, cam, m, o, kk);
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(ang);
-            ctx.fillStyle = theme.background;
-            ctx.fillText(text, 0, 0.5);
-            ctx.restore();
+          const o = onFace ? oc : tread;
+          const kk = onFace ? kNear : (kFront + kBack) / 2;
+          const e0 = a - 0.5 + (b - a) * 0.08;
+          const e1 = b - 0.5 - (b - a) * 0.08;
+          const text = nameFor(tall(rimPoint(wh, cam, e0, o, kk), rimPoint(wh, cam, e1, o, kk)) / 0.84 - 10);
+          if (text && Math.max(faceTall, treadTall) >= 9.5) {
+            // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
+            sink.push({ z: nearest + 0.5, gene: true, alpha, colour: theme.background, a: e0, b: e1, o0: o, k0: kk, o1: o, k1: kk, text });
           }
         }
         continue;
       }
-      ctx.fillStyle = css(parseColour(theme.genes[k % theme.genes.length]!), 0.88);
+      ctx.fillStyle = css(colour, 0.92);
       ctx.beginPath();
       if (arc < 3) {
         const w = Math.max(b - a, 1 / p);
-        ctx.moveTo(...rimPoint(wh, cam, a - 0.5, rOut));
-        ctx.lineTo(...rimPoint(wh, cam, a - 0.5 + w, rOut));
-        ctx.lineTo(...rimPoint(wh, cam, a - 0.5 + w, rIn));
-        ctx.lineTo(...rimPoint(wh, cam, a - 0.5, rIn));
+        ctx.moveTo(...rimPoint(wh, cam, a - 0.5, oHi));
+        ctx.lineTo(...rimPoint(wh, cam, a - 0.5 + w, oHi));
+        ctx.lineTo(...rimPoint(wh, cam, a - 0.5 + w, oLo));
+        ctx.lineTo(...rimPoint(wh, cam, a - 0.5, oLo));
         ctx.closePath();
         ctx.fill();
         continue;
       }
-      // An arrow bent to the rim: the body along two arcs, the head at the end the gene is read toward.
+      // An arrow bent to the rim: the body along two arcs and, where a gene alone reaches
+      // the end it is read toward, a head there.
+      const span = solo && c ? spans[c.genes[0]!]! : null;
       const head = Math.min(9, arc * 0.4) / p;
-      const tipAtEnd = g.strand === 1;
-      const bodyA = !tipAtEnd && a === span.start + lap * n ? a + head : a;
-      const bodyB = tipAtEnd && b === span.end + lap * n ? b - head : b;
+      const headAtEnd = !!solo && !!span && !!c && solo.strand === 1 && b === c.end + lap * n && (span.end - c.end) % n === 0;
+      const headAtStart = !!solo && !!span && !!c && solo.strand !== 1 && a === c.start + lap * n && (span.start - c.start) % n === 0;
+      const bodyA = headAtStart ? a + head : a;
+      const bodyB = headAtEnd ? b - head : b;
       const steps = Math.max(1, Math.min(72, Math.ceil(arc / 6)));
       for (let s = 0; s <= steps; s++) {
-        const [x, y] = rimPoint(wh, cam, bodyA - 0.5 + ((bodyB - bodyA) * s) / steps, rOut);
+        const [x, y] = rimPoint(wh, cam, bodyA - 0.5 + ((bodyB - bodyA) * s) / steps, oHi);
         if (s === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      if (bodyB < b) ctx.lineTo(...rimPoint(wh, cam, b - 0.5, (rOut + rIn) / 2));
-      for (let s = steps; s >= 0; s--) ctx.lineTo(...rimPoint(wh, cam, bodyA - 0.5 + ((bodyB - bodyA) * s) / steps, rIn));
-      if (bodyA > a) ctx.lineTo(...rimPoint(wh, cam, a - 0.5, (rOut + rIn) / 2));
+      if (headAtEnd) ctx.lineTo(...rimPoint(wh, cam, b - 0.5, oc));
+      for (let s = steps; s >= 0; s--) ctx.lineTo(...rimPoint(wh, cam, bodyA - 0.5 + ((bodyB - bodyA) * s) / steps, oLo));
+      if (headAtStart) ctx.lineTo(...rimPoint(wh, cam, a - 0.5, oc));
       ctx.closePath();
       ctx.fill();
-      if (input.labels) {
-        const room = (bodyB - bodyA) * p * (1 + rOut / wh.rho) - 10;
-        const full = g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name;
-        const text = ctx.measureText(full).width <= room ? full : ctx.measureText(g.name).width <= room ? g.name : '';
-        // (Not on a tilted wheel, where the arrows are foreshortened and the names would not fit them.)
-        if (text && which === 'all') {
-          // The name lies along the rim, turned to read the right way up.
-          const mid = (bodyA + bodyB) / 2 - 0.5;
-          const ang = rimAngle(wh, cam, mid);
-          const [x, y] = rimPoint(wh, cam, mid, (rOut + rIn) / 2);
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(Math.cos(ang) < 0 ? ang + Math.PI : ang);
-          ctx.fillStyle = theme.background;
-          ctx.fillText(text, 0, 0.5);
-          ctx.restore();
-        }
+      const text = nameFor((bodyB - bodyA) * p * scale - 10);
+      if (text) {
+        // The name lies along the rim, turned to read the right way up.
+        const mid = (bodyA + bodyB) / 2 - 0.5;
+        const ang = rimAngle(wh, cam, mid);
+        const [x, y] = rimPoint(wh, cam, mid, oc);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.cos(ang) < 0 ? ang + Math.PI : ang);
+        ctx.fillStyle = theme.background;
+        ctx.fillText(text, 0, 0.5);
+        ctx.restore();
       }
     }
-  });
+  }
   ctx.restore();
 }
 
@@ -992,6 +1083,13 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
 
 // ---------------------------------------------------------------------------------------
 // Genes.
+
+const coverCache = new WeakMap<Sequence, Cover[]>();
+function coverOf(seq: Sequence): Cover[] {
+  let c = coverCache.get(seq);
+  if (!c) coverCache.set(seq, (c = geneCover(seq)));
+  return c;
+}
 
 const spanCache = new WeakMap<Sequence, Span[]>();
 function spansOf(seq: Sequence): Span[] {

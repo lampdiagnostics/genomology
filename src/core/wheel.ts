@@ -69,10 +69,13 @@ export interface Wheel {
  * across, down and toward the viewer. */
 export function turnPoint(u: number, v: number, w: number, yaw: number, pitch: number): [number, number, number] {
   if (yaw === 0 && pitch === 0) return [u, v, w];
-  const x1 = u * Math.cos(yaw) + w * Math.sin(yaw);
-  const z1 = -u * Math.sin(yaw) + w * Math.cos(yaw);
-  return [x1, v * Math.cos(pitch) - z1 * Math.sin(pitch), v * Math.sin(pitch) + z1 * Math.cos(pitch)];
+  // (Thousands of points a frame are turned by the same two angles: their sines and cosines are kept.)
+  if (yaw !== kept.yaw || pitch !== kept.pitch) kept = { yaw, pitch, cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch) };
+  const x1 = u * kept.cy + w * kept.sy;
+  const z1 = -u * kept.sy + w * kept.cy;
+  return [x1, v * kept.cp - z1 * kept.sp, v * kept.sp + z1 * kept.cp];
 }
+let kept = { yaw: 0, pitch: 0, cy: 1, sy: 0, cp: 1, sp: 0 };
 
 /** How much larger a thing `z` px nearer than the reference depth is drawn. */
 function nearer(z: number, w: Pick<Wheel, 'eye' | 'z0'>): number {
