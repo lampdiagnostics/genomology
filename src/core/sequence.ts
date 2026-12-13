@@ -34,14 +34,18 @@ export interface Part {
   /** Index of its first base in the joined sequence (0-based). */
   readonly start: number;
   readonly length: number;
-  /** What its file says of it; laid end to end, none of them goes round. */
+  /** Whether it is itself a circle (so its file says, or by default). Laid end to end, the
+   * parts go round together as one wheel. */
   readonly circular: boolean;
 }
 
-/** Which part holds index i (−1: none, or the sequence has no parts). */
-export function partIndexAt(seq: Sequence, i: number): number {
+/** Which part holds index i (−1: none, or the sequence has no parts). Round a circle, any index. */
+export function partIndexAt(seq: Sequence, at: number): number {
   const parts = seq.parts;
-  if (!parts || i < 0 || i >= seq.bases.length) return -1;
+  const n = seq.bases.length;
+  if (!parts || n === 0) return -1;
+  const i = seq.circular ? wrapIndex(Math.floor(at), n) : at;
+  if (i < 0 || i >= n) return -1;
   let lo = 0;
   let hi = parts.length - 1;
   while (lo < hi) {
@@ -135,6 +139,25 @@ export function geneLanes(seq: Sequence): number[] {
       while (lane < ends.length && ends[lane]! > sp.start) lane++;
       ends[lane] = sp.end;
       lanes[k] = lane;
+    }
+    return lanes;
+  }
+  if (spans.length > 300) {
+    // A genome's worth, round a circle: as if linear, then lift onto lanes of their own the few
+    // genes that run across the origin and so meet the genes at the start.
+    const ends: number[] = [];
+    for (const k of order) {
+      const sp = spans[k]!;
+      let lane = 0;
+      while (lane < ends.length && ends[lane]! > sp.start) lane++;
+      ends[lane] = sp.end;
+      lanes[k] = lane;
+    }
+    let top = ends.length;
+    for (const k of order) {
+      const sp = spans[k]!;
+      if (sp.end <= n) continue;
+      if (order.some((j) => j !== k && lanes[j] === lanes[k] && spans[j]!.start < sp.end - n)) lanes[k] = top++;
     }
     return lanes;
   }

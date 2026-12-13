@@ -18,6 +18,8 @@ export interface Camera {
    * 0 is side-on, a quarter turn either way is end-on, half a turn is side-on from behind
    * (the sequence then reads right to left). Used at the Atoms level only. */
   readonly yaw?: number;
+  /** How the standing wheel (the whole sequence, zoomed right out) is turned in space: see wheel.ts. */
+  readonly tilt?: { readonly yaw: number; readonly pitch: number };
 }
 
 export const MAX_PX_PER_BP = 160;

@@ -36,6 +36,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Scale</b>, bottom right: the next step out.</li>
           <li><b>Shift + scroll</b>, [ ]: height. <b>T</b>: true shape.</li>
           <li><b>Zoomed right out</b>: the whole sequence as a wheel. Drag to turn it, flick to spin it.</li>
+          <li><b>Option + scroll or drag</b> on the wheel: tilt it, sideways or up and down, as far as edge-on and round.</li>
         </ul>
 
         <h3>Turn (atom view)</h3>
@@ -69,10 +70,10 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Ideal B-DNA</b> (Arnott &amp; Hukins 1972): 3.38 Å a pair, 10 pairs a turn. Real DNA has about 10.5, and bends.</li>
           <li><b>Atoms</b>: no hydrogens; balls smaller than real atoms (☰ More › Atom size).</li>
-          <li><b>The wheel</b> is a way to see the whole, not the molecule's shape. A linear sequence leaves a gap in it.</li>
+          <li><b>The wheel</b> is a way to see the whole, not the molecule's shape.</li>
           <li><b>Stretched?</b> A line under the scale says so.</li>
           <li><b>PhiX174</b>: Illumina's reference; {PHIX_DIFFERENCES.length} bases differ from NC_001422.1 ({PHIX_DIFFERENCES.map((d) => `${d.pos} ${d.refseq}→${d.illumina}`).join(', ')}). Drawn double-stranded; the virus carries one strand.</li>
-          <li><b>Your files</b>: other letters become N; linear unless the file says circular; reads are not assembled (first 5,000 shown).</li>
+          <li><b>Your files</b>: other letters become N; taken as a circle unless the file says linear (☰ More › A circle); reads are not assembled (first 5,000 shown).</li>
         </ul>
 
         <h3 id="about-beta">About this beta</h3>

@@ -26,6 +26,10 @@ export class ViewController {
   /** Swing about the upright axis (Atoms level), any angle: 0 side-on, a quarter turn end-on, half a turn from behind. */
   yaw = 0;
   private yawTw: Tween | null = null;
+  /** How the standing wheel is turned in space (wheel.ts): about its upright and level axes, any angles. */
+  tilt = { yaw: 0, pitch: 0 };
+  private tiltYawTw: Tween | null = null;
+  private tiltPitchTw: Tween | null = null;
   /** The wheel let go with a flick: where it was, how fast, when; and whether it was moving on its own before. */
   private spin: { c0: number; v0: number; t0: number; resume: boolean } | null = null;
   private listeners = new Set<() => void>();
@@ -46,7 +50,7 @@ export class ViewController {
 
   /** The widest view: the whole sequence as a wheel standing in the window. */
   get minPx(): number {
-    return wheelPxPerBp(this.length, this.circular, this.visibleWidth, this.height);
+    return wheelPxPerBp(this.length, this.visibleWidth, this.height);
   }
 
   /** The camera now, advancing any flight or tween. */
@@ -85,7 +89,10 @@ export class ViewController {
     this.pxPerAng = this.step(this.heightTw, now, this.pxPerAng, () => (this.heightTw = null));
     this.roll = this.step(this.rollTw, now, this.roll, () => (this.rollTw = null));
     this.yaw = this.step(this.yawTw, now, this.yaw, () => (this.yawTw = null));
-    return { centre, pxPerBp: this.pxPerBp, pxPerAng: this.pxPerAng, roll: this.roll, yaw: this.yaw };
+    const ty = this.step(this.tiltYawTw, now, this.tilt.yaw, () => (this.tiltYawTw = null));
+    const tp = this.step(this.tiltPitchTw, now, this.tilt.pitch, () => (this.tiltPitchTw = null));
+    if (ty !== this.tilt.yaw || tp !== this.tilt.pitch) this.tilt = { yaw: ty, pitch: tp };
+    return { centre, pxPerBp: this.pxPerBp, pxPerAng: this.pxPerAng, roll: this.roll, yaw: this.yaw, tilt: this.tilt };
   }
 
   private step(tw: Tween | null, now: number, value: number, done: () => void): number {
@@ -180,8 +187,35 @@ export class ViewController {
     this.yawBy(angle + Math.round((y - angle) / turn) * turn - y, true);
   }
 
-  /** Level and side-on again (each the short way round). */
+  /** Turn the standing wheel about its upright axis (yaw) and its level one (pitch): round and round, no stops. */
+  tiltBy(dYaw: number, dPitch: number, animate = false): void {
+    this.camera();
+    const yaw = (this.tiltYawTw ? this.tiltYawTw.to : this.tilt.yaw) + dYaw;
+    const pitch = (this.tiltPitchTw ? this.tiltPitchTw.to : this.tilt.pitch) + dPitch;
+    if (animate && !reducedMotion()) {
+      const t0 = performance.now();
+      this.tiltYawTw = { from: this.tilt.yaw, to: yaw, t0, dur: 450 };
+      this.tiltPitchTw = { from: this.tilt.pitch, to: pitch, t0, dur: 450 };
+    } else {
+      this.tiltYawTw = this.tiltPitchTw = null;
+      this.tilt = { yaw: this.tilt.yaw + dYaw, pitch: this.tilt.pitch + dPitch };
+    }
+    this.changed();
+  }
+  get tilted(): boolean {
+    return this.tilt.yaw !== 0 || this.tilt.pitch !== 0;
+  }
+
+  /** Level, side-on and face-on again (each the short way round). */
   resetRoll(): void {
+    this.camera();
+    const turn = 2 * Math.PI;
+    const near = (v: number): number => v - Math.round(v / turn) * turn;
+    this.tilt = { yaw: near(this.tilt.yaw), pitch: near(this.tilt.pitch) };
+    const t0 = performance.now();
+    this.tiltYawTw = reducedMotion() || this.tilt.yaw === 0 ? null : { from: this.tilt.yaw, to: 0, t0, dur: 450 };
+    this.tiltPitchTw = reducedMotion() || this.tilt.pitch === 0 ? null : { from: this.tilt.pitch, to: 0, t0, dur: 450 };
+    if (reducedMotion()) this.tilt = { yaw: 0, pitch: 0 };
     const y0 = this.camera().yaw ?? 0;
     const y = y0 - Math.round(y0 / (2 * Math.PI)) * 2 * Math.PI;
     this.yaw = y;
@@ -228,6 +262,11 @@ export class ViewController {
     this.changed();
   }
 
+  /** Fly to an index of the sequence itself (0 … length − 1): on a circle, the nearest way round. */
+  flyToIndex(index: number, pxPerBp = this.pxPerBp): void {
+    const c = this.camera().centre;
+    this.flyTo(this.circular ? index + Math.round((c - index) / this.length) * this.length : index, pxPerBp);
+  }
   /** Position 1 (on a circle, the nearest way round). */
   flyToStart(pxPerBp = this.pxPerBp): void {
     const c = this.camera().centre;

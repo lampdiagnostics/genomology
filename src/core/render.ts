@@ -11,11 +11,11 @@ import {
 import { levelName, levels, type LevelName } from './lod';
 import {
   baseAt, complement, countRange, geneSpan, partIndexAt, wrapIndex,
-  type Base, type Composition, type Sequence, type Span,
+  type Base, type Composition, type Part as SequencePart, type Sequence, type Span,
 } from './sequence';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { rimAngle, rimPoint, rimRange, wheelFor, wheelRadius, type Wheel } from './wheel';
+import { rimAngle, rimDepth, rimPoint, rimRange, wheelFor, wheelRadius, type Wheel } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -72,7 +72,7 @@ export interface FrameInfo {
   readonly blockBp: number;
   readonly partHits: readonly PartHit[];
   /** The wheel as drawn (for dragging it round), or null when the molecule is drawn straight. */
-  readonly wheel: { readonly cx: number; readonly cy: number; readonly rho: number; readonly standing: number } | null;
+  readonly wheel: { readonly cx: number; readonly cy: number; readonly rho: number; readonly standing: number; readonly yaw: number; readonly pitch: number } | null;
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
@@ -116,7 +116,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 
   // Zoomed out, the molecule is the rim of a wheel (wheel.ts); zoomed in, it is straight.
   const visibleW = round ? Math.min(W, H) - 12 : W;
-  const wh = wheelFor(cam, n, seq.circular, W, H, visibleW, midY);
+  const wh = wheelFor(cam, n, W, H, visibleW, midY);
   const cy = wh.axisY;
   const R = OUTER_RADIUS * cam.pxPerAng;
   const rowTop = cy - R - 14;
@@ -129,17 +129,21 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     const Rb = P_RADIUS * cam.pxPerAng;
     drawRulerRim(ctx, input, wh, from, to, Rb);
     drawEndsRim(ctx, input, wh, from, to, Rb);
+    // Tilted, what is on the far side of the wheel is drawn before the rim and what is on the near side after.
+    const tilted = wh.yaw !== 0 || wh.pitch !== 0;
+    if (lv.genes > 0.001 && tilted) drawGenesRim(ctx, input, wh, from, to, Rb + 16, lv.genes, 'far');
     if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks);
-    if (lv.genes > 0.001) drawGenesRim(ctx, input, wh, from, to, Rb + 16, lv.genes);
+    if (lv.genes > 0.001) drawGenesRim(ctx, input, wh, from, to, Rb + 16, lv.genes, tilted ? 'near' : 'all');
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, genesDeep);
+      if (tilted) partHits = []; // a tilted rim is not clicked on; the bar in the hub still is
       // The bar of parts moves into the hub as the wheel comes to stand in the window.
       const hub = wh.standing;
       const room = hub > 0 ? 2 * (wheelRadius(visibleW, H) - Rb - genesDeep - 16) - 40 : Infinity;
       const y = rowTop - 78 + (wh.cy - 8 - (rowTop - 78)) * hub;
       if (lv.blocks > 0.5) partHits = [...drawPartBar(ctx, input, y, halfChord, room), ...partHits];
     }
-    drawCentreMarks(ctx, input, cy - Rb - 6, cy + Rb + 6);
+    drawPointerRim(ctx, input, wh, Rb);
   } else {
     const from = xToBp(cam, 0, W) - 2;
     const to = xToBp(cam, W, W) + 2;
@@ -159,7 +163,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 
     if (flat > 0.5) {
       drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - 20);
-      if (!seq.circular) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
+      if (!seq.circular || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
       if (seq.parts) {
         partHits = drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22 + genesDeep);
         // Zoomed out, a small sequence beside a large one is a sliver: the bar above gives every
@@ -186,7 +190,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   }
   return {
     level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, partHits,
-    wheel: wh.k > 0 ? { cx: wh.cx, cy: wh.cy, rho: wh.rho, standing: wh.standing } : null,
+    wheel: wh.k > 0 ? { cx: wh.cx, cy: wh.cy, rho: wh.rho, standing: wh.standing, yaw: wh.yaw, pitch: wh.pitch } : null,
   };
 }
 
@@ -194,16 +198,34 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 // The wheel's layers: the same things as when straight, laid round the rim. Outward from
 // the rim's middle line is the upper strand's side; the genes are inside, toward the hub.
 
+/** The parts in a stretch of sequence (unwrapped indices), each with where it starts there:
+ * round a circle, a part can come up once in each lap in view. */
+function partsIn(seq: Sequence, from: number, to: number): { k: number; part: SequencePart; start: number }[] {
+  const out: { k: number; part: SequencePart; start: number }[] = [];
+  const parts = seq.parts;
+  if (!parts) return out;
+  const n = seq.bases.length;
+  const lap0 = seq.circular ? Math.floor(from / n) : 0;
+  const lap1 = seq.circular ? Math.floor(to / n) : 0;
+  for (let lap = lap0; lap <= lap1; lap++) {
+    for (let k = lap === lap0 ? Math.max(0, partIndexAt(seq, Math.max(from, lap * n))) : 0; k < parts.length; k++) {
+      const part = parts[k]!;
+      const start = part.start + lap * n;
+      if (start > to) break;
+      if (start + part.length >= from) out.push({ k, part, start });
+    }
+  }
+  return out;
+}
+
 /** The ruler's marks for a stretch of sequence: each part numbered from its own 1. */
 function rulerTicks(input: FrameInput, from: number, to: number, step: number, room: number): { index: number; label: number; origin: boolean }[] {
   const { camera: cam, seq } = input;
   const all: { index: number; label: number; origin: boolean }[] = [];
   if (seq.parts) {
-    for (let k = Math.max(0, partIndexAt(seq, Math.floor(from))); k < seq.parts.length; k++) {
-      const part = seq.parts[k]!;
-      if (part.start > to) break;
+    for (const { part, start } of partsIn(seq, from, to)) {
       if (part.length * Math.abs(cam.pxPerBp) < room) continue;
-      for (const t of ticks(from - part.start, to - part.start, step, part.length, false)) all.push({ ...t, index: t.index + part.start });
+      for (const t of ticks(from - start, to - start, step, part.length, false)) all.push({ ...t, index: t.index + start });
     }
   } else all.push(...ticks(from, to, step, seq.bases.length, seq.circular));
   return all;
@@ -241,13 +263,10 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
 
 function drawEndsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number): void {
   const { camera: cam, theme, seq } = input;
-  const edges: number[] = seq.circular ? [] : [-0.5, seq.bases.length - 0.5];
-  if (seq.parts) {
-    for (let k = 1; k < seq.parts.length; k++) {
-      const part = seq.parts[k]!;
-      if (part.start < from - 1 || part.start > to + 1) continue;
-      if (Math.min(part.length, seq.parts[k - 1]!.length) * cam.pxPerBp >= 3) edges.push(part.start - 0.5);
-    }
+  // Where a linear sequence's ends meet on the closed rim, and where each part of a file begins.
+  const edges: number[] = seq.circular ? [] : [-0.5];
+  for (const { part, start } of partsIn(seq, from - 1, to + 1)) {
+    if (part.length * cam.pxPerBp >= 3 && (seq.circular || start > 0)) edges.push(start - 0.5);
   }
   ctx.save();
   ctx.strokeStyle = theme.muted;
@@ -272,21 +291,23 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   const nts = (['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x]));
   const lo = seq.circular ? from : Math.max(from, 0);
   const hi = seq.circular ? to : Math.min(to, n);
-  const slab = (a: number, b: number, r0: number, r1: number, colour: string): void => {
-    const lap = 0.35 / p; // a hair of overlap, so no seams show between blocks
-    const [ax, ay] = rimPoint(wh, cam, a - 0.5, r0);
-    const [bx, by] = rimPoint(wh, cam, b - 0.5 + lap, r0);
-    const [cx, cy] = rimPoint(wh, cam, b - 0.5 + lap, r1);
-    const [dx, dy] = rimPoint(wh, cam, a - 0.5, r1);
+  const lap = 0.35 / p; // a hair of overlap, so no seams show between blocks
+  // A piece of the rim between two positions, from (out0, back0) to (out1, back1) across it.
+  const slab = (a: number, b: number, o0: number, k0: number, o1: number, k1: number, colour: string): void => {
     ctx.fillStyle = colour;
     ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(dx, dy);
+    ctx.moveTo(...rimPoint(wh, cam, a - 0.5, o0, k0));
+    ctx.lineTo(...rimPoint(wh, cam, b - 0.5 + lap, o0, k0));
+    ctx.lineTo(...rimPoint(wh, cam, b - 0.5 + lap, o1, k1));
+    ctx.lineTo(...rimPoint(wh, cam, a - 0.5, o1, k1));
     ctx.closePath();
     ctx.fill();
   };
+  const tilted = wh.yaw !== 0 || wh.pitch !== 0;
+  // Tilted, the rim is a hoop as thick as it is wide: the face (the two strands, as face-on),
+  // the same behind, and a tread outside and inside. Pieces are painted from the farthest to the nearest.
+  const thick = 2 * Rb;
+  const pieces: { z: number; a: number; b: number; o0: number; k0: number; o1: number; k1: number; colour: string }[] = [];
   ctx.save();
   ctx.globalAlpha = alpha;
   for (let k = Math.floor(lo / N); k <= Math.ceil(hi / N); k++) {
@@ -294,14 +315,48 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     const b = Math.min(k * N + N, hi);
     if (b <= a) continue;
     const [cA, cC, cG, cT, cN] = countRange(comp, a, b) as [number, number, number, number, number];
-    slab(a, b, 0, Rb, css(weighted(nts, [cA, cC, cG, cT, cN])));
-    slab(a, b, -Rb, 0, css(weighted(nts, [cT, cG, cC, cA, cN]))); // the complement, on the hub's side
+    const upper = weighted(nts, [cA, cC, cG, cT, cN]);
+    const lower = weighted(nts, [cT, cG, cC, cA, cN]); // the complement, on the hub's side
+    if (!tilted) {
+      slab(a, b, 0, 0, Rb, 0, css(upper));
+      slab(a, b, -Rb, 0, 0, 0, css(lower));
+      continue;
+    }
+    const mid = (a + b) / 2 - 0.5;
+    const add = (o0: number, k0: number, o1: number, k1: number, c: RGBA): void => {
+      pieces.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), a, b, o0, k0, o1, k1, colour: css(c) });
+    };
+    add(0, 0, Rb, 0, upper);
+    add(-Rb, 0, 0, 0, lower);
+    add(0, thick, Rb, thick, shade(upper, -0.3));
+    add(-Rb, thick, 0, thick, shade(lower, -0.3));
+    add(Rb, 0, Rb, thick, shade(upper, -0.16));
+    add(-Rb, 0, -Rb, thick, shade(lower, -0.16));
   }
+  pieces.sort((u, v) => u.z - v.z);
+  for (const q of pieces) slab(q.a, q.b, q.o0, q.k0, q.o1, q.k1, q.colour);
   ctx.restore();
   return N;
 }
 
-function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, inside: number, alpha: number): void {
+/** The pointer at the top of the wheel: the base pair read out in the title. */
+function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, Rb: number): void {
+  const { camera: cam, theme } = input;
+  const half = 5 / (wh.rho * wh.k * cam.pxPerBp); // 5 px either way along the rim
+  ctx.save();
+  ctx.fillStyle = css(parseColour(theme.accent), 0.9);
+  for (const [tip, base] of [[Rb + 5, Rb + 13], [-Rb - 5, -Rb - 13]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(...rimPoint(wh, cam, cam.centre, tip));
+    ctx.lineTo(...rimPoint(wh, cam, cam.centre - half, base));
+    ctx.lineTo(...rimPoint(wh, cam, cam.centre + half, base));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, inside: number, alpha: number, which: 'all' | 'far' | 'near'): void {
   const { camera: cam, theme, seq, lanes } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
@@ -320,6 +375,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       if (b <= a) continue;
       const rOut = -(inside + (lanes[k] ?? 0) * (GENE_LANE + 4));
       const rIn = rOut - GENE_LANE;
+      if (which !== 'all' && (rimDepth(wh, cam, (a + b) / 2 - 0.5, rOut) >= 0) !== (which === 'near')) continue;
       const arc = (b - a) * p * (1 + rOut / wh.rho);
       ctx.fillStyle = css(parseColour(theme.genes[k % theme.genes.length]!), 0.88);
       ctx.beginPath();
@@ -353,7 +409,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const room = (bodyB - bodyA) * p * (1 + rOut / wh.rho) - 10;
         const full = g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name;
         const text = ctx.measureText(full).width <= room ? full : ctx.measureText(g.name).width <= room ? g.name : '';
-        if (text) {
+        // (Not on a tilted wheel, where the arrows are foreshortened and the names would not fit them.)
+        if (text && which === 'all') {
           // The name lies along the rim, turned to read the right way up.
           const mid = (bodyA + bodyB) / 2 - 0.5;
           const ang = rimAngle(wh, cam, mid);
@@ -373,32 +430,31 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
 
 function drawPartsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, genesDeep: number): PartHit[] {
   const { camera: cam, theme, seq } = input;
-  const parts = seq.parts ?? [];
   const hits: PartHit[] = [];
   const here = partIndexAt(seq, Math.round(cam.centre));
   ctx.save();
   ctx.textBaseline = 'middle';
-  parts.forEach((part, k) => {
-    const a = Math.max(part.start, from);
-    const b = Math.min(part.start + part.length, to);
-    if (b <= a) return;
+  for (const { k, part, start } of partsIn(seq, from, to)) {
+    const a = Math.max(start, from);
+    const b = Math.min(start + part.length, to);
+    if (b <= a) continue;
     const a0 = rimAngle(wh, cam, a - 0.5);
     const a1 = rimAngle(wh, cam, b - 0.5);
     const arc = (a1 - a0) * wh.rho;
-    if (arc < 2) return;
+    if (arc < 2) continue;
     hits.push({ index: k, x0: 0, y0: 0, x1: 0, y1: 0, rim: { a0, a1, rIn: wh.rho - Rb - genesDeep - 22, rOut: wh.rho + Rb + 56 } });
-    if (!input.labels) return;
+    if (!input.labels) continue;
     ctx.font = `${k === here ? '600 ' : ''}11.5px ui-sans-serif, system-ui, sans-serif`;
     const full = `${part.name} · ${formatBp(part.length)}`;
     const text = ctx.measureText(full).width <= arc - 12 ? full : ctx.measureText(part.name).width <= arc - 12 ? part.name : '';
-    if (!text) return;
+    if (!text) continue;
     const mid = (a + b) / 2 - 0.5;
     const side = Math.sin(rimAngle(wh, cam, mid));
     const [x, y] = rimPoint(wh, cam, mid, Rb + 42);
     ctx.textAlign = side > 0.3 ? 'left' : side < -0.3 ? 'right' : 'center';
     ctx.fillStyle = k === here ? theme.ink : theme.gridLabel;
     ctx.fillText(text, x, y);
-  });
+  }
   ctx.restore();
   return hits;
 }
@@ -435,14 +491,10 @@ function drawEnds(ctx: CanvasRenderingContext2D, input: FrameInput, from: number
   const { camera: cam, theme, seq, width: W } = input;
   ctx.strokeStyle = theme.muted;
   ctx.lineWidth = 1.5;
-  const edges: number[] = [-0.5, seq.bases.length - 0.5];
-  // Where one part ends and the next begins (where parts are wide enough to tell apart).
-  if (seq.parts) {
-    for (let k = Math.max(1, partIndexAt(seq, Math.floor(from))); k < seq.parts.length; k++) {
-      const part = seq.parts[k]!;
-      if (part.start > to) break;
-      if (Math.min(part.length, seq.parts[k - 1]!.length) * Math.abs(cam.pxPerBp) >= 3) edges.push(part.start - 0.5);
-    }
+  const edges: number[] = seq.circular ? [] : [-0.5, seq.bases.length - 0.5];
+  // Where each part begins (where parts are wide enough to tell apart).
+  for (const { part, start } of partsIn(seq, from - 1, to + 1)) {
+    if (part.length * Math.abs(cam.pxPerBp) >= 3 && (seq.circular || start > 0)) edges.push(start - 0.5);
   }
   for (const edge of edges) {
     const x = bpToX(cam, edge, W);
@@ -461,17 +513,14 @@ function drawEnds(ctx: CanvasRenderingContext2D, input: FrameInput, from: number
 
 function drawParts(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, labelY: number, bottom: number): PartHit[] {
   const { camera: cam, theme, seq, width: W } = input;
-  const parts = seq.parts ?? [];
   const hits: PartHit[] = [];
   const here = partIndexAt(seq, Math.round(cam.centre));
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  for (let k = Math.max(0, partIndexAt(seq, Math.floor(from))); k < parts.length; k++) {
-    const part = parts[k]!;
-    if (part.start > to) break;
-    const a = bpToX(cam, part.start - 0.5, W);
-    const b = bpToX(cam, part.start + part.length - 0.5, W);
+  for (const { k, part, start } of partsIn(seq, from, to)) {
+    const a = bpToX(cam, start - 0.5, W);
+    const b = bpToX(cam, start + part.length - 0.5, W);
     const x0 = Math.max(Math.min(a, b), 0);
     const x1 = Math.min(Math.max(a, b), W);
     if (x1 - x0 < 2) continue;

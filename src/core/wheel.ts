@@ -5,16 +5,18 @@
 // view the whole wheel stands in the window, the base pair in the middle of the title at
 // the top, like the pointer of a wheel of fortune. Travelling along the sequence turns it.
 //
-// A circular sequence closes the wheel. A linear one (or a file's sequences end to end)
-// leaves a gap in the rim between its last base and its first.
+// The rim is always closed: a linear sequence's last base meets its first, with a line
+// where they meet (it stops there when turned; a circular one goes round and round).
+//
+// The standing wheel can be tilted about its upright and level axes, to be seen at an
+// angle or edge-on. It then has a rim's thickness: a face toward the viewer, a face behind,
+// and a tread between them.
 
 import type { Camera } from './camera';
 import { smoothstep } from './colour';
 
 /** The standing wheel's radius, as a share of the window's shorter side. */
 export const WHEEL_FILL = 0.36;
-/** The share of the rim left open between the ends of a linear sequence. */
-export const WHEEL_GAP = 0.03;
 /** The rim starts to curve below the upper width (px per base pair) and is a true circle from the lower. */
 const BEND_FROM = 1.2;
 const BEND_FULL = 0.6;
@@ -24,13 +26,20 @@ export function wheelRadius(visibleWidth: number, height: number): number {
 }
 
 /** Base pairs round the whole rim. */
-export function rimLength(length: number, circular: boolean): number {
-  return Math.max(1, circular ? length : length * (1 + WHEEL_GAP));
+export function rimLength(length: number): number {
+  return Math.max(1, length);
 }
 
 /** The width zoom at which the whole wheel stands in the window: the widest view there is. */
-export function wheelPxPerBp(length: number, circular: boolean, visibleWidth: number, height: number): number {
-  return (2 * Math.PI * wheelRadius(visibleWidth, height)) / rimLength(length, circular);
+export function wheelPxPerBp(length: number, visibleWidth: number, height: number): number {
+  return (2 * Math.PI * wheelRadius(visibleWidth, height)) / rimLength(length);
+}
+
+/** How the standing wheel is turned in space, radians: about the upright axis through its
+ * hub (yaw) and about the level one (pitch). 0, 0 is face-on. */
+export interface Tilt {
+  readonly yaw: number;
+  readonly pitch: number;
 }
 
 export interface Wheel {
@@ -47,21 +56,43 @@ export interface Wheel {
   readonly axisY: number;
   /** 0 … 1: how nearly the whole wheel is in the window (1 at the widest view). */
   readonly standing: number;
+  /** The tilt as drawn: the camera's, eased in as the wheel comes to stand (a wheel too large to see whole is not tilted). */
+  readonly yaw: number;
+  readonly pitch: number;
 }
 
+/** A point of the wheel, given in its own plane (u right, v down, from the hub; w toward the
+ * viewer when face-on), turned by the tilt and seen from a little way off: screen x, y from
+ * the hub, and depth toward the viewer. */
+export function tiltPoint(u: number, v: number, w: number, yaw: number, pitch: number, rho: number): [number, number, number] {
+  if (yaw === 0 && pitch === 0 && w === 0) return [u, v, 0];
+  const x1 = u * Math.cos(yaw) + w * Math.sin(yaw);
+  const z1 = -u * Math.sin(yaw) + w * Math.cos(yaw);
+  const y2 = v * Math.cos(pitch) - z1 * Math.sin(pitch);
+  const z2 = v * Math.sin(pitch) + z1 * Math.cos(pitch);
+  const q = EYE / (EYE - z2 / rho); // nearer is larger
+  return [x1 * q, y2 * q, z2];
+}
+/** The eye's distance from the hub, in wheel radii. */
+const EYE = 5;
+
 /** The wheel for this camera. `midY` is where the axis lies when drawn straight. */
-export function wheelFor(cam: Camera, length: number, circular: boolean, width: number, height: number, visibleWidth: number, midY: number): Wheel {
+export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number): Wheel {
   const bend = 1 - smoothstep(BEND_FULL, BEND_FROM, cam.pxPerBp);
-  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: Infinity, axisY: midY, standing: 0 };
+  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: Infinity, axisY: midY, standing: 0, yaw: 0, pitch: 0 };
   const R = wheelRadius(visibleWidth, height);
-  const k = (bend * 2 * Math.PI) / (rimLength(length, circular) * cam.pxPerBp);
+  const k = (bend * 2 * Math.PI) / (rimLength(length) * cam.pxPerBp);
   const rho = 1 / k;
   // The top of the rim rises from the middle of the window as the wheel comes into view, so
   // that the standing wheel is centred.
   const lift = Math.min(1, R * k);
   const y0 = midY + (height / 2 - midY) * bend;
   const axisY = y0 - R * lift;
-  return { bend, k, rho, cx: width / 2, cy: axisY + rho, axisY, standing: smoothstep(0.5, 0.85, lift) };
+  const standing = smoothstep(0.5, 0.85, lift);
+  return {
+    bend, k, rho, cx: width / 2, cy: axisY + rho, axisY, standing,
+    yaw: (cam.tilt?.yaw ?? 0) * standing, pitch: (cam.tilt?.pitch ?? 0) * standing,
+  };
 }
 
 /** Angle round the wheel from its top, clockwise, of base-pair index i. */
@@ -69,11 +100,20 @@ export function rimAngle(w: Wheel, cam: Camera, i: number): number {
   return (i - cam.centre) * cam.pxPerBp * w.k;
 }
 
-/** Screen point of index i, `out` px outward from the rim's middle line (negative: toward the hub). */
-export function rimPoint(w: Wheel, cam: Camera, i: number, out: number): [number, number] {
+/** Screen point of index i, `out` px outward from the rim's middle line (negative: toward the
+ * hub) and `back` px behind the wheel's face (the rim has thickness). */
+export function rimPoint(w: Wheel, cam: Camera, i: number, out: number, back = 0): [number, number] {
   const a = rimAngle(w, cam, i);
   const r = w.rho + out;
-  return [w.cx + r * Math.sin(a), w.cy - r * Math.cos(a)];
+  const [x, y] = tiltPoint(r * Math.sin(a), -r * Math.cos(a), -back, w.yaw, w.pitch, w.rho);
+  return [w.cx + x, w.cy + y];
+}
+
+/** How near the viewer that point is (px; 0 in the plane of the hub when face-on). */
+export function rimDepth(w: Wheel, cam: Camera, i: number, out: number, back = 0): number {
+  const a = rimAngle(w, cam, i);
+  const r = w.rho + out;
+  return tiltPoint(r * Math.sin(a), -r * Math.cos(a), -back, w.yaw, w.pitch, w.rho)[2];
 }
 
 /** The stretch of the sequence (unwrapped indices) that can be in the window. */

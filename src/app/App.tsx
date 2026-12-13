@@ -52,7 +52,7 @@ export function App() {
     const prev = carry.current;
     carry.current = null;
     const visible = prev ? prev.view.visibleWidth : w;
-    const lowest = wheelPxPerBp(n, seq.circular, visible, h);
+    const lowest = wheelPxPerBp(n, visible, h);
     const whole = !!seq.parts && !prev?.keepPlace;
     const pxPerBp = whole ? lowest : prev ? clamp(prev.view.pxPerBp, lowest, MAX_PX_PER_BP) : openingPx();
     const v = new ViewController(n, seq.circular, {
@@ -81,16 +81,18 @@ export function App() {
     const part = seq.parts?.[index];
     if (!part) return;
     const px = clamp((view.visibleWidth * 0.9) / part.length, view.minPx, MAX_PX_PER_BP);
-    view.flyTo(part.start + (part.length - 1) / 2, px);
+    view.flyToIndex(part.start + (part.length - 1) / 2, px);
     view.heightTo(presetPxPerAng(px <= view.minPx * 1.05 ? 'Whole' : levelName(px), px, view.height));
   }, [seq, view]);
   const stepPart = useCallback((d: number) => {
     if (!seq.parts) return;
-    const here = partIndexAt(seq, clamp(Math.round(view.centreNow()), 0, seq.bases.length - 1));
-    pickPart(clamp(here + d, 0, seq.parts.length - 1));
+    const here = Math.max(0, partIndexAt(seq, Math.round(view.centreNow())));
+    // Round the wheel: after the last comes the first.
+    const count = seq.parts.length;
+    pickPart(seq.circular ? (((here + d) % count) + count) % count : clamp(here + d, 0, count - 1));
   }, [seq, view, pickPart]);
   const setCircular = useCallback((circular: boolean) => {
-    if (!opened || opened.seq.parts) return;
+    if (!opened) return;
     carry.current = { view: viewRef.current, keepPlace: true };
     setOpened({ ...opened, seq: { ...opened.seq, circular } });
   }, [opened]);
@@ -180,13 +182,14 @@ export function App() {
       if (e.metaKey || e.ctrlKey) return;
       const fast = e.shiftKey ? 10 : 1;
       const turn = Math.PI / 12;
+      const wheelStands = view.pxPerBp <= view.minPx * 1.25;
       if (e.altKey) {
         switch (e.key) {
-          case 'ArrowUp': view.rollBy(turn, true); break;
-          case 'ArrowDown': view.rollBy(-turn, true); break;
-          // Swing toward end-on, at the Atoms level only.
-          case 'ArrowRight': if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(turn, true); break;
-          case 'ArrowLeft': if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(-turn, true); break;
+          // The standing wheel tilts; the molecule turns (and, at the Atoms level, swings toward end-on).
+          case 'ArrowUp': if (wheelStands) view.tiltBy(0, turn, true); else view.rollBy(turn, true); break;
+          case 'ArrowDown': if (wheelStands) view.tiltBy(0, -turn, true); else view.rollBy(-turn, true); break;
+          case 'ArrowRight': if (wheelStands) view.tiltBy(turn, 0, true); else if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(turn, true); break;
+          case 'ArrowLeft': if (wheelStands) view.tiltBy(-turn, 0, true); else if (levels(view.pxPerBp).atoms > 0.5) view.yawBy(-turn, true); break;
           default: return;
         }
         e.preventDefault();

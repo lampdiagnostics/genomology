@@ -12,7 +12,10 @@ describe('sequence files', () => {
     expect(f.records.map((r) => [r.name, r.bases])).toEqual([['chr1', 'ACGTACGT'], ['p1', 'GGNN']]);
     expect(f.records[0]!.description).toBe('Escherichia coli [topology=circular]');
     expect(recordToSequence(f.records[0]!, 'x.fasta').circular).toBe(true);
-    expect(recordToSequence(f.records[1]!, 'x.fasta').circular).toBe(false);
+    // A circle unless the header says linear.
+    expect(recordToSequence(f.records[1]!, 'x.fasta').circular).toBe(true);
+    expect(recordToSequence({ name: 'c', description: 'length=9 circular=false', bases: 'ACGTACGTA' }, 'x.fasta').circular).toBe(false);
+    expect(recordToSequence({ name: 'c', description: 'linear plasmid', bases: 'ACGTACGTA' }, 'x.fasta').circular).toBe(false);
   });
 
   it('turns every other letter into N and counts them; skips gaps and digits', () => {

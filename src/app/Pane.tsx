@@ -249,7 +249,7 @@ export function Pane(p: Props) {
                   </select>
                 </div>
               )}
-              {opened && !parts && (
+              {opened && (
                 <label className="check">
                   <input type="checkbox" checked={seq.circular} onChange={(e) => p.setCircular(e.target.checked)} /> A circle
                   <span className="muted"> (goes round and round)</span>
@@ -293,7 +293,7 @@ export function Pane(p: Props) {
               <div className="row">
                 <button onClick={() => view.rollBy(Math.PI / 6, true)} aria-label="Turn up 30 degrees">⟲ 30°</button>
                 <button onClick={() => view.rollBy(-Math.PI / 6, true)} aria-label="Turn down 30 degrees">⟳ 30°</button>
-                <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0}>Level</button>
+                <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0 && !view.tilted}>Level</button>
                 <span className="muted readout">{rollDeg}°</span>
               </div>
               <div className="row">
@@ -343,7 +343,7 @@ export function Pane(p: Props) {
 
 function flyToGene(view: ViewController, seq: Sequence, g: Sequence['genes'][number]): void {
   const s = geneSpan(g, seq.bases.length);
-  view.flyTo((s.start + s.end - 1) / 2, Math.min(view.pxPerBp, (view.visibleWidth * 0.8) / (s.end - s.start)));
+  view.flyToIndex((s.start + s.end - 1) / 2, Math.min(view.pxPerBp, (view.visibleWidth * 0.8) / (s.end - s.start)));
 }
 
 /** For a genome's thousands of genes: type a name (or the start of one, or of its product). */
@@ -383,15 +383,9 @@ function GoTo({ view, seq, offset, length }: { view: ViewController; seq: Sequen
   const go = (): void => {
     const v = parseInt(text.replace(/[,\s_]/g, ''), 10);
     if (!Number.isFinite(v)) return;
-    const target = seq.circular ? wrapIndex(v - 1, n) : offset + Math.min(Math.max(v - 1, 0), length - 1);
-    // Go the short way round a circle.
-    const here = view.centreNow();
-    let c = target;
-    if (seq.circular) {
-      const lap = Math.round((here - target) / n);
-      c = target + lap * n;
-    }
-    view.flyTo(c);
+    // Within the sequence the window is in; on a single circle, any number wraps round.
+    const within = seq.circular && length === n ? wrapIndex(v - 1, n) : Math.min(Math.max(v - 1, 0), length - 1);
+    view.flyToIndex(offset + within);
   };
   return (
     <form

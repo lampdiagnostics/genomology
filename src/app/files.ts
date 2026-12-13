@@ -4,7 +4,7 @@
 // browser: files are read, parsed and shown here, and are sent nowhere.
 
 import { fileKind, parseGenBank, parseGff } from '../core/annotation';
-import { parseSequenceFile, saysCircular } from '../core/fasta';
+import { parseSequenceFile, saysLinear } from '../core/fasta';
 import type { Gene, Part, Sequence } from '../core/sequence';
 import { formatBp, formatInt } from '../core/ticks';
 
@@ -53,7 +53,8 @@ function assemble(fileName: string, recs: readonly Rec[]): Sequence {
     }
     start += r.bases.length;
   }
-  return { name: fileName, title: fileName, description: '', source: fileName, circular: false, bases: recs.map((r) => r.bases).join(''), genes, parts };
+  // End to end, they go round together as one wheel.
+  return { name: fileName, title: fileName, description: '', source: fileName, circular: true, bases: recs.map((r) => r.bases).join(''), genes, parts };
 }
 
 /** Lay a GFF's genes on the sequences that are open, by name. */
@@ -96,7 +97,7 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
   if (kind === 'GenBank') {
     recs = parseGenBank(latin1.decode(bytes))
       .filter((r) => r.bases.length > 0)
-      .map((r) => ({ name: r.name, description: r.description, bases: r.bases, circular: r.circular ?? false, genes: r.genes }));
+      .map((r) => ({ name: r.name, description: r.description, bases: r.bases, circular: r.circular ?? true, genes: r.genes }));
     if (recs.length === 0) throw new Error(`${file.name} has features but no sequence (no ORIGIN section).`);
   } else if (kind === 'GFF') {
     const text = latin1.decode(bytes);
@@ -112,7 +113,7 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
     }
     const parsed = parseSequenceFile(bytes.subarray(gff.fastaAt));
     recs = parsed.records.map((r) => ({
-      name: r.name, description: r.description, bases: r.bases, circular: saysCircular(r.description),
+      name: r.name, description: r.description, bases: r.bases, circular: !saysLinear(r.description),
       genes: (gff.genes.get(r.name) ?? []).filter((g) => g.segments.every(([, b]) => b <= r.bases.length)),
     }));
   } else {
@@ -122,7 +123,7 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
       const letters = parsed.records.reduce((sum, r) => sum + r.bases.length, 0);
       if (parsed.otherLetters > letters * 0.2) throw new Error(`${file.name} does not look like a FASTA, FASTQ, GenBank or GFF file.`);
     }
-    recs = parsed.records.map((r) => ({ name: r.name, description: r.description, bases: r.bases, circular: saysCircular(r.description), genes: [] }));
+    recs = parsed.records.map((r) => ({ name: r.name, description: r.description, bases: r.bases, circular: !saysLinear(r.description), genes: [] }));
     if (parsed.skipped > 0) notes.push(`the first ${formatInt(recs.length)} of ${formatInt(recs.length + parsed.skipped)} shown`);
     if (parsed.otherLetters > 0) notes.push(`${formatInt(parsed.otherLetters)} other letters shown as N`);
   }

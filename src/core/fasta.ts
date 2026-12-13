@@ -125,14 +125,21 @@ export function saysCircular(header: string): boolean {
   return /circular\s*=\s*(true|yes|1)\b|topology\s*=\s*circular|\bcircular\b(?!\s*=\s*(false|no|0))/i.test(header);
 }
 
-/** A record as a sequence the viewer can show. A file does not say where the genes are. */
+/** Whether a header line says the molecule is linear. */
+export function saysLinear(header: string): boolean {
+  return /circular\s*=\s*(false|no|0)\b|topology\s*=\s*linear|\blinear\b/i.test(header);
+}
+
+/** A record as a sequence the viewer can show: a circle, unless its header says it is linear
+ * (the molecules this is for, bacterial chromosomes and plasmids, almost all are). A file does
+ * not say where the genes are. */
 export function recordToSequence(r: SequenceRecord, fileName: string): Sequence {
   return {
     name: r.name,
     title: r.name,
     description: r.description,
     source: fileName,
-    circular: saysCircular(r.description),
+    circular: !saysLinear(r.description),
     bases: r.bases,
     genes: [],
   };
