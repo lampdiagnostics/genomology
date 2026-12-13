@@ -79,6 +79,10 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 /* ☰ More: everything that is not needed all the time. */
 .panel { top: calc(68px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); width: 300px; max-height: calc(100% - 150px); overflow: auto; border-radius: 16px; padding: 12px 14px 14px; }
 .panel h2 { margin-top: 12px; }
+.help-row { display: flex; align-items: center; gap: 6px; width: 100%; margin-bottom: 10px; padding: 5px 10px; border-radius: 10px; }
+.help-row svg { width: 20px; height: 20px; }
+.modal h3 { margin: 12px 0 2px; }
+.modal li { margin: 2px 0; }
 .panel-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 4px; }
 .hint { margin: 4px 0; font-size: 11.5px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 6px; margin: 3px 0; cursor: pointer; }
@@ -100,7 +104,7 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 
 /* Phones and short windows: smaller faces; the level buttons live in ☰ More. */
 .phone .box { font-size: 12px; }
-.phone .title-pill { max-width: calc(100vw - 168px); padding: 7px 10px 9px; }
+.phone .title-pill { max-width: calc(100vw - 140px); padding: 7px 10px 9px; }
 .phone .readout { font-size: 14px; }
 .phone .wb { width: 38px; height: 38px; }
 .phone .watch-row { gap: 6px; }

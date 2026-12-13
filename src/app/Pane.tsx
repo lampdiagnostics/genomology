@@ -1,6 +1,6 @@
 // The window's controls, condensed as in sp4cetime:
 //   top left      the title pill: name, position, and the lines chosen in ☰ More
-//   top right     a row of round buttons: Home · ? · Open · ☰
+//   top right     a row of round buttons: Home · Open · ☰ (? How to is the first thing in ☰ More)
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
 //   bottom right  the scale (a button: the next scale out), with a line under it when the picture is stretched
 //   ☰ More        everything else: the sequence and its file, go to, width, height, turn, look,
@@ -208,7 +208,6 @@ export function Pane(p: Props) {
 
           <nav className="watch-row" aria-label="Views and controls">
             <button className="wb" onClick={p.home} aria-label="Home: back to the opening screen" title="Home (0)"><HomeIcon /></button>
-            <button className="wb" onClick={() => p.setHelp('top')} aria-label="How to" title="How to (?)"><HelpIcon /></button>
             <button className="wb" onClick={p.chooseFile} aria-label="Open a FASTA or FASTQ file" title="Open a file (O), or drop one on the window"><OpenIcon /></button>
             <button className="wb" onClick={() => p.setMore(!p.more)} aria-label="More" aria-expanded={p.more} aria-pressed={p.more} title="More (M)"><MoreIcon /></button>
           </nav>
@@ -232,6 +231,7 @@ export function Pane(p: Props) {
 
           {p.more && (
             <aside className="box panel" aria-label="More">
+              <button className="help-row" onClick={() => p.setHelp('top')}><HelpIcon /> How to <span className="muted">(?)</span></button>
               <h2>Sequence</h2>
               <div className="panel-name">{part ? `${part.name} · ${seq.title}` : seq.title}</div>
               <div className="row wrap">
@@ -281,7 +281,7 @@ export function Pane(p: Props) {
                 {WIDTH_PRESETS.map((z) => (
                   <button key={z.name} className={info?.level === z.name ? 'on' : ''} onClick={() => view.zoomTo(z.pxPerBp, presetPxPerAng(z.name, z.pxPerBp, view.height))}>{z.name}</button>
                 ))}
-                <button onClick={() => view.zoomTo(view.wholePx, presetPxPerAng('Whole', view.wholePx, view.height))}>Whole</button>
+                <button onClick={() => view.zoomTo(view.wholePx, presetPxPerAng('Whole', view.wholePx, view.height))} title="The whole sequence, as a wheel">Whole</button>
               </div>
               <h2>Height</h2>
               <div className="row">

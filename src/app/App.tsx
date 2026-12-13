@@ -2,7 +2,8 @@
 // opening files, and the window with its controls.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clamp, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
+import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
+import { wheelPxPerBp } from '../core/wheel';
 import { levelName, levels, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, geneLanes, partIndexAt } from '../core/sequence';
@@ -51,7 +52,7 @@ export function App() {
     const prev = carry.current;
     carry.current = null;
     const visible = prev ? prev.view.visibleWidth : w;
-    const lowest = minPxPerBp(n, seq.circular, visible);
+    const lowest = wheelPxPerBp(n, seq.circular, visible, h);
     const whole = !!seq.parts && !prev?.keepPlace;
     const pxPerBp = whole ? lowest : prev ? clamp(prev.view.pxPerBp, lowest, MAX_PX_PER_BP) : openingPx();
     const v = new ViewController(n, seq.circular, {

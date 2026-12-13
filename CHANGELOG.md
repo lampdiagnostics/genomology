@@ -5,6 +5,8 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 ## Unreleased (0.2.0, on `dev`)
 
 - **Open your own sequence:** drop a FASTA or FASTQ file anywhere on the window, or press the open button (O). A bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read in your browser and sent nowhere.
+- **The whole sequence as a wheel:** zoom right out and the molecule curls into a wheel standing in the window, the position in the title at its top. Drag it round, or flick it and it spins on and slows to a stop. A circular sequence closes the wheel; a linear one, or a file's sequences end to end, leaves a gap. Genes ride inside the rim.
+- **? How to is shorter** (one line a point) and has moved into ☰ More.
 - **Genes from your own files:** drop a GenBank file (.gbk), or a GFF with its sequence inside, and the genes are drawn; drop a GFF alone and its genes are laid on the sequence that is open (a FASTA and its GFF can be dropped together). ☰ More › Go to finds a gene by name or product.
 - **Several sequences in one file lie end to end:** contigs, or a chromosome and its plasmids, follow one another along the molecule in the file's order, each numbered from its own 1, with a line between them. The file opens on the whole of it; zoomed out, a bar above shows every one side by side. Click one, or press Page Up and Page Down, to fly to it.
 - **Atoms as shaded balls with space between them:** small balls on a skeleton of bonds, so the molecule can be seen through. ☰ More › Look › Atom size grows them, up to their full size (the van der Waals radius), where they merge into each nucleotide's solid shape.
@@ -13,7 +15,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 - **Atoms and base pairs no longer overlap when zooming:** one view gives way to the other at once (at 10 px a base pair), so a turned atom view is never seen lying across an unturned ladder. The other levels still fade into each other.
 - **Opens in the full window.** The round window is in ☰ More › Look.
 - **Shading round the atoms:** behind the balls, the space each nucleotide takes up is marked out in flat-sided shapes with a dark edge (its base as a plate, its sugar and phosphate beside it), lighter for one base pair and darker for the next, so the molecule's shape and the line between base pairs show. ☰ More › Look turns it off.
-- **Condensed controls, as in sp4cetime:** a small title pill (name, position), a row of round buttons (Home, ?, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out; a line under it says when the picture is stretched. Everything else is in ☰ More.
+- **Condensed controls, as in sp4cetime:** a small title pill (name, position), a row of round buttons (Home, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out; a line under it says when the picture is stretched. Everything else is in ☰ More.
 - **You choose what is listed under the title:** ☰ More › Listed under the title (sequence, file, base pair, gene, showing, whole, pace, turn).
 - **About this beta** in ? How to (privacy, where to write, where the code is); the Beta mark opens it. The version is at the foot.
 - A link preview image for genomology.org.

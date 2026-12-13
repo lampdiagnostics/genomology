@@ -26,6 +26,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene lanes, prefix-sum composition. |
 | `src/core/fasta.ts` | `parseSequenceFile(bytes)`: FASTA, FASTQ and plain text in one pass over the bytes; `recordToSequence`. |
 | `src/core/annotation.ts` | `parseGenBank`, `parseGff`, `fileKind`: genes (and sequence) from GenBank and GFF3. |
+| `src/core/wheel.ts` | The wheel: curvature from the camera, `rimPoint`, `rimRange`, `onRim`, `spinAt` (a flick's spin as a function of time). |
 | `src/core/camera.ts` | `Camera = { centre, pxPerBp, pxPerAng, roll }`, bp ↔ x, zoom about a point, true shape, limits. |
 | `src/core/lod.ts` | Level weights from the width zoom, level names, the Width presets and the heights they set. |
 | `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights. |

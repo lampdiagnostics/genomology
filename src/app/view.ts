@@ -2,8 +2,9 @@
 // and the flights and tweens between views. The canvas asks it for a camera every frame;
 // the boxes call its methods.
 
-import { clamp, clampCentre, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
+import { clamp, clampCentre, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
 import { centreAt, ease, flight, flightSeconds, reanchor, type Flight, type Motion } from '../core/motion';
+import { spinAt, wheelPxPerBp } from '../core/wheel';
 
 interface Tween { from: number; to: number; t0: number; dur: number }
 
@@ -25,6 +26,8 @@ export class ViewController {
   /** Swing about the upright axis (Atoms level), any angle: 0 side-on, a quarter turn end-on, half a turn from behind. */
   yaw = 0;
   private yawTw: Tween | null = null;
+  /** The wheel let go with a flick: where it was, how fast, when; and whether it was moving on its own before. */
+  private spin: { c0: number; v0: number; t0: number; resume: boolean } | null = null;
   private listeners = new Set<() => void>();
 
   constructor(readonly length: number, readonly circular: boolean, opts: { centre: number; pxPerBp: number; pxPerAng: number; speed: number }) {
@@ -41,8 +44,9 @@ export class ViewController {
     for (const fn of this.listeners) fn();
   }
 
+  /** The widest view: the whole sequence as a wheel standing in the window. */
   get minPx(): number {
-    return minPxPerBp(this.length, this.circular, this.visibleWidth);
+    return wheelPxPerBp(this.length, this.circular, this.visibleWidth, this.height);
   }
 
   /** The camera now, advancing any flight or tween. */
@@ -60,6 +64,15 @@ export class ViewController {
         const v = this.fl.f.at(ease(t));
         centre = v.centre;
         this.pxPerBp = this.width / v.span;
+      }
+    } else if (this.spin) {
+      // Spinning down: a function of the time since it was let go.
+      const s = spinAt(this.spin.c0, this.spin.v0, (now - this.spin.t0) / 1000);
+      centre = clampCentre(s.centre, this.length, this.circular);
+      if (Math.abs(s.speed) * this.pxPerBp < 6 || centre !== s.centre) {
+        this.motion = reanchor(this.motion, now, centre, { playing: this.spin.resume });
+        this.spin = null;
+        this.changed();
       }
     } else {
       const st = centreAt(this.motion, now, this.length, this.circular);
@@ -95,6 +108,10 @@ export class ViewController {
     if (this.fl) {
       this.fl = null;
       this.motion = reanchor(this.motion, performance.now(), c.centre);
+    }
+    if (this.spin) {
+      this.motion = reanchor(this.motion, performance.now(), c.centre, { playing: this.spin.resume });
+      this.spin = null;
     }
     return c.centre;
   }
@@ -180,7 +197,22 @@ export class ViewController {
   }
 
   /** Fly to a base pair (and optionally a width zoom), zooming out on the way if it is far. */
+  /** Let the wheel go at `v` base pairs a second: it turns on, slowing, and stops (wheel.ts). */
+  fling(v: number): void {
+    const c = this.land();
+    const now = performance.now();
+    const resume = this.motion.playing;
+    this.motion = reanchor(this.motion, now, c, { playing: false });
+    this.spin = reducedMotion() ? null : { c0: c, v0: v, t0: now, resume };
+    if (!this.spin) this.motion = reanchor(this.motion, now, c, { playing: resume });
+    this.changed();
+  }
+  get spinning(): boolean {
+    return this.spin !== null;
+  }
+
   flyTo(centre: number, pxPerBp = this.pxPerBp): void {
+    this.land();
     const cam = this.camera();
     const toPx = clamp(pxPerBp, this.minPx, MAX_PX_PER_BP);
     const toCentre = clampCentre(centre, this.length, this.circular);
@@ -216,7 +248,7 @@ export class ViewController {
 
   /** The width zoom that shows the whole sequence once across the visible window. */
   get wholePx(): number {
-    return (this.visibleWidth * 0.92) / this.length;
+    return this.minPx;
   }
 
   setSpeed(speed: number): void {

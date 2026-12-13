@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
 import { drawFrame, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
+import { onRim } from '../core/wheel';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
 import type { ViewController } from './view';
@@ -38,6 +39,7 @@ export function DnaCanvas(props: Props) {
   const live = useRef(props);
   live.current = props;
   const hits = useRef<readonly PartHit[]>([]);
+  const wheelRef = useRef<FrameInfo['wheel']>(null);
 
   // Frame loop.
   useEffect(() => {
@@ -70,6 +72,7 @@ export function DnaCanvas(props: Props) {
         lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
       });
       hits.current = info.partHits;
+      wheelRef.current = info.wheel;
       if (t0 - lastInfo > 120) {
         lastInfo = t0;
         p.onInfo(info);
@@ -104,7 +107,24 @@ export function DnaCanvas(props: Props) {
     };
     // A file's sequences can be chosen once they are small enough to see whole: from the Sequence level out.
     const hitAt = (x: number, y: number): PartHit | undefined =>
-      levels(view.pxPerBp).blocks > 0.5 ? hits.current.find((h) => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) : undefined;
+      levels(view.pxPerBp).blocks > 0.5
+        ? hits.current.find((h) =>
+            h.rim && wheelRef.current
+              ? onRim(wheelRef.current, x, y, h.rim.a0, h.rim.a1, h.rim.rIn, h.rim.rOut)
+              : x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1)
+        : undefined;
+    // The wheel can be taken hold of once enough of it is in the window to be a wheel.
+    const grip = (x: number, y: number): { cx: number; cy: number; bpPerRadian: number } | null => {
+      const w = wheelRef.current;
+      if (!w || w.rho > 1.5 * Math.max(view.width, view.height)) return null;
+      if (Math.hypot(x - w.cx, y - w.cy) < 24) return null; // too near the hub to tell which way it is turned
+      return { cx: w.cx, cy: w.cy, bpPerRadian: w.rho / view.pxPerBp };
+    };
+    let held: ReturnType<typeof grip> = null;
+    let heldAngle = 0;
+    let turnedBy = 0;
+    // Where the middle of the window was over the last moments of a drag, to tell a flick from a stop.
+    let trail: { t: number; c: number }[] = [];
     const down = (e: PointerEvent): void => {
       canvas.setPointerCapture(e.pointerId);
       const r = canvas.getBoundingClientRect();
@@ -116,6 +136,11 @@ export function DnaCanvas(props: Props) {
       lock = 'none';
       turning = e.altKey || e.button === 2;
       moved = pointers.size > 1;
+      held = pointers.size === 1 && !turning ? grip(first.x, first.y) : null;
+      heldAngle = held ? Math.atan2(first.x - held.cx, held.cy - first.y) : 0;
+      turnedBy = 0;
+      trail = [];
+      if (view.spinning) view.setCentre(cam.centre); // a hand on a spinning wheel stops it
     };
     const move = (e: PointerEvent): void => {
       const r = canvas.getBoundingClientRect();
@@ -138,10 +163,24 @@ export function DnaCanvas(props: Props) {
           moved = true;
           // Option + drag: up and down turns it about its own axis; at the Atoms level, sideways swings it end-on.
           if (turning) lock = Math.abs(dx) > Math.abs(dy) && atomsNow() ? 'yaw' : 'roll';
-          else if (e.pointerType === 'touch') lock = Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'width';
+          else if (e.pointerType === 'touch') lock = held || Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'width';
           else lock = 'pan';
         }
-        if (lock === 'pan') view.setCentre(start.centre - dx / start.px);
+        if (lock === 'pan') {
+          if (held) {
+            // Round the wheel: the point taken hold of stays under the pointer.
+            const a = Math.atan2(x - held.cx, held.cy - y);
+            let d = a - heldAngle;
+            if (d > Math.PI) d -= 2 * Math.PI;
+            if (d < -Math.PI) d += 2 * Math.PI;
+            heldAngle = a;
+            turnedBy += d;
+            view.setCentre(start.centre - turnedBy * held.bpPerRadian);
+          } else view.setCentre(start.centre - dx / start.px);
+          const t = performance.now();
+          trail.push({ t, c: view.centreNow() });
+          while (trail.length > 2 && t - trail[0]!.t > 160) trail.shift();
+        }
         if (lock === 'roll') turnBy(dy);
         if (lock === 'yaw') view.yawBy(start.yaw + (dx / (view.width / 2)) * Math.PI - view.yaw);
         // One finger up or down zooms about the middle (up: closer), as in sp4cetime.
@@ -170,6 +209,16 @@ export function DnaCanvas(props: Props) {
           if (hit) live.current.onPick(hit.index);
           else if (e.pointerType === 'touch') live.current.onTap();
         }
+        // Let go while moving, the wheel spins on.
+        if (held && lock === 'pan' && e.type === 'pointerup' && trail.length >= 2) {
+          const now = performance.now();
+          const last = trail[trail.length - 1]!;
+          const past = trail.find((s) => last.t - s.t <= 110) ?? trail[0]!;
+          const dt = (last.t - past.t) / 1000;
+          const v = dt > 0.012 && now - last.t < 60 ? (last.c - past.c) / dt : 0;
+          if (Math.abs(v) * view.pxPerBp > 140) view.fling(v);
+        }
+        held = null;
         lock = 'none';
       } else {
         // One finger left after a pinch: start a new gesture from here.
@@ -205,7 +254,8 @@ export function DnaCanvas(props: Props) {
       if (wheelLock === 'roll') view.rollBy(dy * 0.006);
       if (wheelLock === 'yaw') view.yawBy(dx * 0.006);
       if (wheelLock === 'pan') view.panBy(dx / view.pxPerBp);
-      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0018)), x);
+      // On the wheel the zoom is about its top, where the title's position is read.
+      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0018)), wheelRef.current ? view.width / 2 : x);
       if (wheelLock === 'height') view.zoomHeight(Math.exp(-d * 0.0018));
     };
     const menu = (e: Event): void => e.preventDefault(); // the right button turns
