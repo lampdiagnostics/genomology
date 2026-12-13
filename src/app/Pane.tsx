@@ -2,7 +2,7 @@
 //   top left      the title pill: name, position, and the lines chosen in ☰ More
 //   top right     a row of round buttons: Home · ? · Open · ☰
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
-//   bottom right  the scale (a button: the next scale out) and the True shape pill
+//   bottom right  the scale (a button: the next scale out), with a line under it when the picture is stretched
 //   ☰ More        everything else: the sequence and its file, go to, width, height, turn, look,
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
@@ -219,9 +219,7 @@ export function Pane(p: Props) {
               <span className="scale-bar" style={{ width: scalePx }} />
               <span className="scale-text">{formatBp(scaleBp)} · {formatLength(scaleBp * RISE)}</span>
             </button>
-            <button className="pill" aria-pressed={trueNow} onClick={() => view.trueShape()} title="True shape (T)">
-              {trueNow ? 'True shape' : info ? stretchText(info.stretch) : 'True shape'}
-            </button>
+            {!trueNow && info && <span className="stretch-note">{stretchText(info.stretch)}</span>}
           </div>
 
           {p.more && (

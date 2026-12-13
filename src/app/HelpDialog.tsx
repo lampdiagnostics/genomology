@@ -30,7 +30,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Turn it about its own axis:</b> hold Option (Alt) and scroll or drag up and down, or drag with the right button, or Option + ↑ ↓. On a touch screen, two fingers moved up or down together.</li>
           <li><b>Swing it round to see it end-on</b> (in the atom view): hold Option (Alt) and scroll or drag from side to side, or Option + ← →, or ☰ More › Turn. It goes round and round with no stop: a quarter turn is end-on, half a turn shows the molecule from behind (the sequence then reads right to left), and so on. One way you look along the molecule from its 3′ end: as it moves toward 3′, base pairs appear in front, one at a time. The other way you look from its 5′ end, and they disappear one at a time. The pair in the middle of the window is always the nearest one drawn; about thirty pairs beyond it fade into the distance. The letters stay with their base pairs as it swings, closing up; near end-on only the letters of the pair in the middle are left: the one arriving or leaving.</li>
           <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, ↑ ↓, the Width buttons in ☰ More, or the scale at the bottom right, which steps to the next scale out. On a touch screen, one finger up or down.</li>
-          <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ]. The <b>True shape</b> pill (T) puts back its real proportions and says when the picture is stretched.</li>
+          <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ]. <b>True shape</b> (T, or ☰ More › Height) puts back its real proportions. A line under the scale says when the picture is stretched.</li>
           <li><b>Home</b> (0) goes back to the opening screen: position 1, the atoms, side-on and level. ☰ More › Go to takes you to any position.</li>
           <li><b>☰ More</b> (M) has the rest: opening a file, going to a position or a gene, the three looks, and what is listed under the title.</li>
           <li>The picture fills the window; ☰ More › Look › Round window puts it in a round one, as sp4cetime's.</li>
@@ -63,7 +63,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           between base pairs, 36° of twist, 10 base pairs a turn, 20 Å across. DNA in water is close to
           it, with about 10.5 base pairs a turn; real DNA also bends and breathes, and the twist varies a
           little with the sequence. Here every pair is ideal. The height and width zooms can stretch the
-          picture; the pill at the bottom right says when it is not in its true shape.
+          picture; a line under the scale at the bottom right says when it is not in its true shape.
         </p>
         <p>
           <b>PhiX174</b> is the small virus whose genome Illumina adds to every sequencing run as a
