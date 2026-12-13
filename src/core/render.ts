@@ -308,6 +308,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
+    if (seq.karyotype && seq.parts && input.labels) drawSpool(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), 1 - wh.standing);
     // A genome of chromosomes: as the wheel comes to stand whole in the window it gives way to
     // the chromosomes in their condensed shape, side by side.
     if (seq.karyotype && seq.parts && wh.standing > 0.001) {
@@ -338,7 +339,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (!seq.circular || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
-    if (lv.atoms < 1) {
+    const model = (seq.scale ?? 1) > 1;
+    if (model) drawBeads(ctx, input, from, to, cy);
+    if (!model && lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
       // atoms' own positions (turned about the axis and swung as they are), under the atoms,
       // so the two pictures are one molecule and turn together.
@@ -360,8 +363,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
         : Infinity;
       drawLadderRim(ctx, input, wh, Math.max(from, cam.centre - reach), Math.min(to, cam.centre + reach), 1 - lv.atoms, place);
     }
-    drawAtoms(ctx, input, from, to, cy, lv.atoms);
-    if (input.labels) {
+    if (!model) drawAtoms(ctx, input, from, to, cy, lv.atoms);
+    if (input.labels && !model) {
       if (rowsOver) {
         // (Over the molecule, the letters stand on a band of the background's colour.)
         ctx.fillStyle = css(parseColour(theme.background), 0.72);
@@ -645,6 +648,149 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
   ctx.restore();
 }
 
+/** One chromosome in its condensed shape, its foot at (x, base), h px tall and each chromatid
+ * w px wide, in the fill and stroke already set; a circular one is a small ring. Returns its top. */
+function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart): number {
+let top = base;
+  if (q.circular) {
+    // A ring, not to scale.
+    const r = 11;
+    top = base - 2 * r;
+    ctx.beginPath();
+    ctx.arc(x, base - r, r, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.stroke();
+  } else {
+    const cen = base - h + (Math.min(Math.max(q.centromere ?? q.length / 2, 0), q.length) / q.length) * h;
+    top = base - h;
+    // Two sister chromatids, each a short arm and a long arm, pinched together at the centromere.
+    for (const side of [-1, 1]) {
+      const cx = x + side * (w / 2 + 1);
+      const lean = side * w * 0.35; // the arms' ends stand a little apart
+      for (const [y0, y1] of [[top, cen - 1.5], [cen + 1.5, base]] as const) {
+        if (y1 - y0 < 1) continue;
+        const far = y0 === top ? y0 : y1; // the arm's free end
+        const near = y0 === top ? y1 : y0; // its end at the centromere
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2 + lean * 0, near);
+        ctx.lineTo(cx + lean - w / 2, far + (far < near ? w / 2 : -w / 2));
+        ctx.arc(cx + lean, far + (far < near ? w / 2 : -w / 2), w / 2, Math.PI, 0, far > near);
+        ctx.lineTo(cx + w / 2, near);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.beginPath();
+    ctx.arc(x, cen, w * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return top;
+}
+
+/** For a genome of chromosomes, zoomed in on the wheel: the chromosome you are in, in its
+ * condensed shape, beside the molecule, with the place you are at marked on it and two strands
+ * leading from that place out to the stretch in view, a few turns of coil where they leave
+ * it. The stretch in view is thus shown as a loop of the chromosome's DNA drawn out of it;
+ * travelling along moves the mark, as the loop is wound back in on one side and out on the
+ * other. A diagram of the idea: the path of the strands is not from data. */
+function drawSpool(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number): void {
+  const { theme, seq, camera: cam, height: H } = input;
+  const parts = seq.parts ?? [];
+  const n = seq.bases.length;
+  const k = partIndexAt(seq, wrapIndex(Math.round(cam.centre), n));
+  const q = parts[k];
+  if (!q || alpha <= 0.001) return;
+  const longest = parts.reduce((m, r) => Math.max(m, r.length), 1);
+  const x = 64;
+  const base = H / 2 + 130;
+  const h = Math.max(24, (q.length / longest) * 240);
+  const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
+  const accent = parseColour(theme.accent);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(body, 0.9);
+  ctx.strokeStyle = css(shade(body, 0.3));
+  ctx.lineWidth = 1;
+  const top = drawChromosome(ctx, x, base, h, 11, q);
+  // Where you are on it, and the strands out to the ends of the stretch in view.
+  const at = q.circular ? base - 11 : top + (Math.min(Math.max(wrapIndex(cam.centre, n) - q.start, 0), q.length) / q.length) * (base - top);
+  ctx.strokeStyle = css(accent, 0.85);
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const end = rimPoint(wh, cam, side < 0 ? Math.max(from, cam.centre - (to - from) * 0.42) : Math.min(to, cam.centre + (to - from) * 0.42), -Rb - 6);
+    const x0 = x + 16;
+    const y0 = at + side * 5;
+    ctx.beginPath();
+    ctx.moveTo(x0 - 8, y0);
+    // A few turns of coil as the strand leaves the chromosome.
+    for (let t = 0; t <= 1; t += 1 / 24) ctx.lineTo(x0 + t * 34, y0 + Math.sin(t * Math.PI * 6) * 4 * (1 - t));
+    ctx.bezierCurveTo(x0 + 110, y0, end[0] - side * 30, end[1] + 90, end[0], end[1]);
+    ctx.stroke();
+  }
+  ctx.fillStyle = css(accent);
+  ctx.fillRect(x - 15, at - 1.5, 30, 3);
+  ctx.fillStyle = css(parseColour(theme.ink), 0.7);
+  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(q.name.replace(/ .*/, ''), x, base + 8);
+  ctx.restore();
+}
+
+/** Where a sequence is a model in which one position stands for many base pairs, the deepest
+ * zoom has no letters to show. It shows how the DNA there is packed instead: wound about
+ * histones, "beads on a string", one nucleosome for about every 200 base pairs (147 wound
+ * one and two-thirds times round the histone core, the rest the linker to the next). A
+ * diagram: the nucleosomes are evenly spaced, not placed from data, and it says so. */
+function drawBeads(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, cy: number): void {
+  const { theme, seq, camera: cam, width: W, height: H } = input;
+  const perPosition = (seq.scale ?? 1) / 200; // nucleosomes in one position
+  const L = cam.pxPerBp / perPosition; // px from one nucleosome to the next
+  const r = Math.max(1.2, Math.min(L * 0.34, 30));
+  const dna = parseColour(theme.backbone);
+  const core = mix(parseColour(theme.background), parseColour(theme.accent), 0.55);
+  const first = Math.floor(from * perPosition);
+  const last = Math.ceil(to * perPosition);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const xOf = (j: number): number => bpToX(cam, j / perPosition, W);
+  const yOf = (j: number): number => cy + (j % 2 === 0 ? -1 : 1) * r * 0.9; // a gentle zigzag, as in the fibre
+  // The string: the linker DNA from bead to bead.
+  ctx.strokeStyle = css(dna, 0.9);
+  ctx.lineWidth = Math.max(1, r * 0.16);
+  ctx.beginPath();
+  for (let j = first; j <= last; j++) ctx.lineTo(xOf(j), yOf(j));
+  ctx.stroke();
+  for (let j = first; j <= last; j++) {
+    const x = xOf(j);
+    const y = yOf(j);
+    // The histone core, and the DNA wound round it (one and two-thirds turns: two bands across).
+    ctx.fillStyle = css(core);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (r < 3) continue;
+    ctx.strokeStyle = css(dna);
+    ctx.lineWidth = Math.max(1, r * 0.2);
+    for (const band of [-0.34, 0.3]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y + band * r, r * 1.04, r * 0.3, -0.18, band < 0 ? Math.PI * 0.05 : 0, band < 0 ? Math.PI * 0.95 : Math.PI);
+      ctx.stroke();
+    }
+  }
+  if (input.labels) {
+    ctx.fillStyle = css(parseColour(theme.ink), 0.6);
+    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('A diagram: DNA wound round histones, about one nucleosome for every 200 base pairs, evenly spaced. Their true places, and the sequence, are not in this model.', W / 2, H - 92);
+  }
+  ctx.restore();
+}
+
 /** The chromosomes of a genome in the shape they are known by: condensed, as seen when a
  * cell divides, each two sister chromatids joined at the centromere, the short arm up. Their
  * lengths are to scale with each other; their widths are not to scale, and no banding is
@@ -677,42 +823,7 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
     ctx.fillStyle = css(c, 0.9);
     ctx.strokeStyle = css(shade(c, 0.3));
     ctx.lineWidth = 1;
-    let top = base;
-    if (q.circular) {
-      // A ring, not to scale.
-      const r = 11;
-      top = base - 2 * r;
-      ctx.beginPath();
-      ctx.arc(x, base - r, r, 0, Math.PI * 2);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = css(c, 0.9);
-      ctx.stroke();
-    } else {
-      const h = Math.max(8, (q.length / longest) * tall);
-      const cen = base - h + (Math.min(Math.max(q.centromere ?? q.length / 2, 0), q.length) / q.length) * h;
-      top = base - h;
-      // Two sister chromatids, each a short arm and a long arm, pinched together at the centromere.
-      for (const side of [-1, 1]) {
-        const cx = x + side * (w / 2 + 1);
-        const lean = side * w * 0.35; // the arms' ends stand a little apart
-        for (const [y0, y1] of [[top, cen - 1.5], [cen + 1.5, base]] as const) {
-          if (y1 - y0 < 1) continue;
-          const far = y0 === top ? y0 : y1; // the arm's free end
-          const near = y0 === top ? y1 : y0; // its end at the centromere
-          ctx.beginPath();
-          ctx.moveTo(cx - w / 2 + lean * 0, near);
-          ctx.lineTo(cx + lean - w / 2, far + (far < near ? w / 2 : -w / 2));
-          ctx.arc(cx + lean, far + (far < near ? w / 2 : -w / 2), w / 2, Math.PI, 0, far > near);
-          ctx.lineTo(cx + w / 2, near);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-      ctx.beginPath();
-      ctx.arc(x, cen, w * 0.55, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q);
     ctx.fillStyle = k === here ? theme.ink : css(parseColour(theme.ink), 0.78);
     ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
     ctx.fillText(q.name.replace(/^chr/, '').replace(/ .*/, ''), x, base + 7);

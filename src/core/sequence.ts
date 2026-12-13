@@ -28,6 +28,8 @@ export interface Sequence {
   readonly parts?: readonly Part[];
   /** The parts are chromosomes: at the widest view they are shown in their condensed shape, side by side. */
   readonly karyotype?: boolean;
+  /** A model without sequence: how many base pairs one position stands for (absent: one). */
+  readonly scale?: number;
 }
 
 export interface Part {

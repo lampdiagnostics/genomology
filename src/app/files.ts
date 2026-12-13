@@ -169,6 +169,6 @@ export function humanModel(): OpenedFile {
     start += length;
   }
   const title = `Human genome, haploid · draft model · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
-  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true };
+  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true, scale: HUMAN_SCALE };
   return { fileName: 'Human genome (model)', seq, note: 'A draft model of the human genome: chromosome sizes to scale (GRCh38), 1 position for 1,000 base pairs. The sequence itself is not here: every base is N.' };
 }
