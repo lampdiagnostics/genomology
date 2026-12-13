@@ -152,22 +152,23 @@ export async function openFiles(files: readonly File[], current: OpenedFile | nu
  * of sequence: one position stands for HUMAN_SCALE base pairs and every base is N (unknown),
  * because the sequence itself (3.1 billion letters) is not in the app. */
 export const HUMAN_SCALE = 1000;
-const HUMAN_CHROMOSOMES: readonly (readonly [string, number])[] = [
-  ['chr1', 248_956_422], ['chr2', 242_193_529], ['chr3', 198_295_559], ['chr4', 190_214_555], ['chr5', 181_538_259],
-  ['chr6', 170_805_979], ['chr7', 159_345_973], ['chr8', 145_138_636], ['chr9', 138_394_717], ['chr10', 133_797_422],
-  ['chr11', 135_086_622], ['chr12', 133_275_309], ['chr13', 114_364_328], ['chr14', 107_043_718], ['chr15', 101_991_189],
-  ['chr16', 90_338_345], ['chr17', 83_257_441], ['chr18', 80_373_285], ['chr19', 58_617_616], ['chr20', 64_444_167],
-  ['chr21', 46_709_983], ['chr22', 50_818_468], ['chrX', 156_040_895], ['chrY', 57_227_415], ['chrM (mitochondrion)', 16_569],
+/** Name, length in base pairs, and about where the centromere is (millions of base pairs from the short arm's end). */
+const HUMAN_CHROMOSOMES: readonly (readonly [string, number, number])[] = [
+  ['chr1', 248_956_422, 123.4], ['chr2', 242_193_529, 93.9], ['chr3', 198_295_559, 90.9], ['chr4', 190_214_555, 50.0], ['chr5', 181_538_259, 48.8],
+  ['chr6', 170_805_979, 59.8], ['chr7', 159_345_973, 60.1], ['chr8', 145_138_636, 45.2], ['chr9', 138_394_717, 43.0], ['chr10', 133_797_422, 39.8],
+  ['chr11', 135_086_622, 53.4], ['chr12', 133_275_309, 35.5], ['chr13', 114_364_328, 17.7], ['chr14', 107_043_718, 17.2], ['chr15', 101_991_189, 19.0],
+  ['chr16', 90_338_345, 36.8], ['chr17', 83_257_441, 25.1], ['chr18', 80_373_285, 18.5], ['chr19', 58_617_616, 26.2], ['chr20', 64_444_167, 28.1],
+  ['chr21', 46_709_983, 12.0], ['chr22', 50_818_468, 15.0], ['chrX', 156_040_895, 60.6], ['chrY', 57_227_415, 10.4], ['chrM (mitochondrion)', 16_569, 0],
 ];
 export function humanModel(): OpenedFile {
   const parts: Part[] = [];
   let start = 0;
-  for (const [name, bp] of HUMAN_CHROMOSOMES) {
+  for (const [name, bp, cen] of HUMAN_CHROMOSOMES) {
     const length = Math.max(1, Math.round(bp / HUMAN_SCALE));
-    parts.push({ name, description: `${bp.toLocaleString('en-CA')} bp`, start, length, circular: name.startsWith('chrM') });
+    parts.push({ name, description: `${bp.toLocaleString('en-CA')} bp`, start, length, circular: name.startsWith('chrM'), ...(cen > 0 ? { centromere: Math.round((cen * 1e6) / HUMAN_SCALE) } : {}) });
     start += length;
   }
   const title = `Human genome, haploid · draft model · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
-  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts };
+  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true };
   return { fileName: 'Human genome (model)', seq, note: 'A draft model of the human genome: chromosome sizes to scale (GRCh38), 1 position for 1,000 base pairs. The sequence itself is not here: every base is N.' };
 }

@@ -308,6 +308,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
+    // A genome of chromosomes: as the wheel comes to stand whole in the window it gives way to
+    // the chromosomes in their condensed shape, side by side.
+    if (seq.karyotype && seq.parts && wh.standing > 0.001) {
+      ctx.fillStyle = css(parseColour(theme.background), wh.standing);
+      ctx.fillRect(-Math.abs(pan.x) - 2, winTop - 2, reachW + 4, reachH + 4);
+      const hits = drawKaryotype(ctx, input, wh.standing);
+      partHits = wh.standing > 0.5 ? hits : partHits;
+    }
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
   } else {
     const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
@@ -635,6 +643,89 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
     ctx.fill();
   }
   ctx.restore();
+}
+
+/** The chromosomes of a genome in the shape they are known by: condensed, as seen when a
+ * cell divides, each two sister chromatids joined at the centromere, the short arm up. Their
+ * lengths are to scale with each other; their widths are not to scale, and no banding is
+ * drawn. A circular one (the mitochondrial chromosome) is a ring, drawn far larger than its
+ * true size beside the others, and says so. Two rows, in the parts' order. */
+function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: number): PartHit[] {
+  const { theme, seq, width: W, height: H, camera: cam } = input;
+  const parts = seq.parts ?? [];
+  const hits: PartHit[] = [];
+  const here = partIndexAt(seq, wrapIndex(Math.round(cam.centre), seq.bases.length));
+  const longest = parts.reduce((m, q) => Math.max(m, q.length), 1);
+  const perRow = Math.ceil(parts.length / 2);
+  const slot = Math.min(92, (W - 60) / perRow);
+  const rowH = (H - 250) / 2;
+  const tall = Math.max(40, rowH - 46);
+  const w = Math.max(5, Math.min(12, slot * 0.15));
+  const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
+  const accent = parseColour(theme.accent);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  parts.forEach((q, k) => {
+    const row = k < perRow ? 0 : 1;
+    const inRow = row === 0 ? perRow : parts.length - perRow;
+    const j = row === 0 ? k : k - perRow;
+    const x = W / 2 + (j - (inRow - 1) / 2) * slot;
+    const base = 120 + (row + 1) * rowH + row * 10 - 40; // the foot of the long arm
+    const c = k === here ? accent : body;
+    ctx.fillStyle = css(c, 0.9);
+    ctx.strokeStyle = css(shade(c, 0.3));
+    ctx.lineWidth = 1;
+    let top = base;
+    if (q.circular) {
+      // A ring, not to scale.
+      const r = 11;
+      top = base - 2 * r;
+      ctx.beginPath();
+      ctx.arc(x, base - r, r, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = css(c, 0.9);
+      ctx.stroke();
+    } else {
+      const h = Math.max(8, (q.length / longest) * tall);
+      const cen = base - h + (Math.min(Math.max(q.centromere ?? q.length / 2, 0), q.length) / q.length) * h;
+      top = base - h;
+      // Two sister chromatids, each a short arm and a long arm, pinched together at the centromere.
+      for (const side of [-1, 1]) {
+        const cx = x + side * (w / 2 + 1);
+        const lean = side * w * 0.35; // the arms' ends stand a little apart
+        for (const [y0, y1] of [[top, cen - 1.5], [cen + 1.5, base]] as const) {
+          if (y1 - y0 < 1) continue;
+          const far = y0 === top ? y0 : y1; // the arm's free end
+          const near = y0 === top ? y1 : y0; // its end at the centromere
+          ctx.beginPath();
+          ctx.moveTo(cx - w / 2 + lean * 0, near);
+          ctx.lineTo(cx + lean - w / 2, far + (far < near ? w / 2 : -w / 2));
+          ctx.arc(cx + lean, far + (far < near ? w / 2 : -w / 2), w / 2, Math.PI, 0, far > near);
+          ctx.lineTo(cx + w / 2, near);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.beginPath();
+      ctx.arc(x, cen, w * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = k === here ? theme.ink : css(parseColour(theme.ink), 0.78);
+    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(q.name.replace(/^chr/, '').replace(/ .*/, ''), x, base + 7);
+    ctx.fillStyle = css(parseColour(theme.ink), 0.5);
+    ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(q.circular ? 'ring · not to scale' : q.description.replace(/,\d{3},\d{3} bp$/, ' Mb'), x, base + 22);
+    hits.push({ index: k, x0: x - slot / 2, y0: top - 6, x1: x + slot / 2, y1: base + 36, bar: true });
+  });
+  ctx.fillStyle = css(parseColour(theme.ink), 0.55);
+  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+  ctx.fillText('Condensed chromosomes, as at cell division. Lengths to scale with each other; widths and the ring are not. Choose one in the map at the top; zoom in to go to it.', W / 2, H - 92);
+  ctx.restore();
+  return hits;
 }
 
 /** The genes, as if thrown up from the molecule in light. Each floats a little way off the

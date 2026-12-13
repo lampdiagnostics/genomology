@@ -26,6 +26,8 @@ export interface Sequence {
    * as one: where each begins and how long it is. Absent for a single sequence. Bases and
    * genes are in the joined positions. */
   readonly parts?: readonly Part[];
+  /** The parts are chromosomes: at the widest view they are shown in their condensed shape, side by side. */
+  readonly karyotype?: boolean;
 }
 
 export interface Part {
@@ -37,6 +39,8 @@ export interface Part {
   /** Whether it is itself a circle (so its file says, or by default). Laid end to end, the
    * parts go round together as one wheel. */
   readonly circular: boolean;
+  /** Where its centromere is, counted from its start (for a chromosome drawn in its condensed shape). */
+  readonly centromere?: number;
 }
 
 /** Which part holds index i (−1: none, or the sequence has no parts). Round a circle, any index. */
