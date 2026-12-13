@@ -110,3 +110,11 @@ The owner: "I am not crazy about the way overlapping genes are being blended tog
 - **Names** as in the amendment above, in the theme's ink, since the bars are see-through.
 - **Room.** `WHEEL_FILL` 0.27 (from 0.30), so that four levels (PhiX174's A, A*, B and K) fit in the window.
 - The one row at the edge of the wheel's face, which changed faces with the viewer, is replaced by this.
+
+## Amendment, 12 December 2026 (later again): from the nearer edge, and never hidden
+
+The owner: "the gene should always be projected from the nearest edge of the circle, not off the middle of the circle, and should be projected from the side of the genome it is encoded on (reverse strand), but both genes and their labels should be visible from whatever angle the viewer is looking."
+
+- **The nearer edge.** Turned, a gene's bar is level with whichever face of the wheel is toward the viewer (its front face, or its back one), not midway through the rim's thickness; it changes over at once as the viewer passes the wheel's edge.
+- **By strand**, as built: off the outer side for genes read along the sequence as given, off the inner side for genes on the reverse strand.
+- **Never hidden.** The genes' pieces are painted after all the rim's (among themselves still from the farthest to the nearest). A gene inside the wheel, or on its far side, shows through the rim as light would; so does its name.

@@ -266,19 +266,17 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, null);
     } else {
-      // Turned, the rim and the genes are flat pieces painted from the farthest to the nearest.
-      // (The ladder, where there is one, goes over the rim; genes nearer than it go over both.)
+      // Turned, the rim's pieces are painted from the farthest to the nearest, and then the
+      // genes' in the same order over them: the genes are light, and the rim does not hide them,
+      // so that every gene and its name can be seen from every side.
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, pieces);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
-      const late = (q: Piece): boolean => ladder && q.gene && q.z >= wh.z0;
-      paintPieces(ctx, wh, cam, pieces, (q) => !late(q));
-      if (ladder) {
-        drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-        paintPieces(ctx, wh, cam, pieces, late);
-      }
+      paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
+      if (ladder) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
+      paintPieces(ctx, wh, cam, pieces, (q) => q.gene);
     }
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
@@ -587,11 +585,12 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const lanes = lanesOf(seq);
   const palette = theme.genes.map((c) => parseColour(c));
   const half = GENE_LANE / 2;
-  // Turned, a bar lies midway through the rim's thickness; which of its two faces is seen is
-  // the same all the way round.
+  // Turned, a bar stands off the edge of the rim that is nearer the viewer: level with the
+  // wheel's front face or with its back one, whichever is turned toward them (it changes over
+  // as the viewer passes the wheel's edge). Which of the bar's own two faces is seen goes with that.
   const frontNear = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2] >= 0;
-  const kFront = sink ? Rb - half : 0;
-  const kBack = sink ? Rb + half : 0;
+  const kFront = !sink ? 0 : frontNear ? 0 : 2 * Rb - GENE_LANE;
+  const kBack = !sink ? 0 : kFront + GENE_LANE;
   const kMid = (kFront + kBack) / 2;
   const kNear = frontNear ? kFront : kBack;
   const outOf = (side: 1 | -1, lane: number): number => side * (Rb + GENE_LIFT + lane * (GENE_LANE + GENE_LEVEL_GAP) + half);
