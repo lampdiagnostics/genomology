@@ -35,7 +35,8 @@ To-do lists by version. Everything not done is here. Changes collect on the `dev
 ## 0.3.0 — your own sequences
 
 - [x] Open a FASTA or FASTQ file by dropping it (done in 0.2.0).
-- [ ] Paste a sequence; GenBank (genes from CDS/gene features); linear or circular. A Sequence menu in the bottom-left box (sp4cetime's SPACE corner). Validated like themes; kept in the browser (IndexedDB) and as files.
+- [x] GenBank and GFF annotation by dropping the file (done in 0.2.0).
+- [ ] Paste a sequence. A Sequence menu in the bottom-left box (sp4cetime's SPACE corner). Validated like themes; kept in the browser (IndexedDB) and as files.
 - [ ] A few bundled examples: pUC19 (circular plasmid), lambda (linear, 48.5 kb), a human gene (e.g. HBB with its exons and introns), the E. coli genome (4.6 Mb: needs tiled composition and lazy loading).
 - [ ] Search for a short sequence (and its reverse complement); jump between hits.
 

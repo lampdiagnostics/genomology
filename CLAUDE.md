@@ -8,7 +8,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
 - Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
 - It moves along the sequence at a chosen pace toward 5′ or 3′; circular sequences wrap for ever, linear ones stop at their ends.
-- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 in progress on `dev`. Default sequence PhiX174 (Illumina's control); any FASTA or FASTQ file can be dropped on the window. No Fly mode yet (owner: "maybe later").
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 in progress on `dev`. Default sequence PhiX174 (Illumina's control); FASTA, FASTQ, GenBank and GFF files can be dropped on the window (several sequences lie end to end as `Sequence.parts`). No Fly mode yet (owner: "maybe later").
 
 ## Commands
 
@@ -25,6 +25,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | `src/core/helix.ts` | Templates for each base on each strand (atoms, covalent bonds by distance), placing an atom of base pair i with a roll, H-bond lists, the strand directions, constants (RISE, TWIST, radii). |
 | `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene lanes, prefix-sum composition. |
 | `src/core/fasta.ts` | `parseSequenceFile(bytes)`: FASTA, FASTQ and plain text in one pass over the bytes; `recordToSequence`. |
+| `src/core/annotation.ts` | `parseGenBank`, `parseGff`, `fileKind`: genes (and sequence) from GenBank and GFF3. |
 | `src/core/camera.ts` | `Camera = { centre, pxPerBp, pxPerAng, roll }`, bp ↔ x, zoom about a point, true shape, limits. |
 | `src/core/lod.ts` | Level weights from the width zoom, level names, the Width presets and the heights they set. |
 | `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights. |
