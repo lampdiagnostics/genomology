@@ -139,8 +139,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const rowTop = cy - R - 14;
   const rowBottom = cy + R + 18;
 
-  // Swung round (Atoms only), the ruler, letters and marks follow the axis as it foreshortens,
-  // and fade out as the molecule nears end-on, where positions along it can no longer be told apart.
+  // Swung round (Atoms only), the ruler and the end tags follow the axis as it foreshortens, and are
+  // dropped as the molecule nears end-on, where positions along it can no longer be told apart.
+  // (The letters follow it too, and thin to the middle pair's: see drawLetters.)
   const yaw = (cam.yaw ?? 0) * lv.atoms;
   const across = Math.abs(Math.cos(yaw));
   const flat = across >= 0.85 ? 1 : across <= 0.55 ? 0 : (across - 0.55) / 0.3;
@@ -164,9 +165,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   if (lv.ladder > 0.001) drawLadder(ctx, input, from, to, cy, lv.ladder);
   if (lv.atoms > 0.001) drawAtoms(ctx, input, from, to, cy, lv.atoms);
   if (lv.genes > 0.001) drawGenes(ctx, input, from, to, rowBottom + 22, lv.genes, halfChord);
-  if (input.labels && lv.letters * flat > 0.001) drawLetters(ctx, flatInput, flatFrom, flatTo, rowTop, rowBottom, lv.letters * flat);
+  if (input.labels && lv.letters > 0.001) drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.letters, yaw);
   if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
-  if (flat > 0.5) drawCentreMarks(ctx, flatInput, rowTop - 10, rowBottom + 10);
+  drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
   if (slide !== 0) ctx.translate(0, -slide * 40);
   const stackHits = input.stack
     ? drawStack(ctx, input, input.stack, rowTop - 62, rowBottom + 44 + lv.genes * (laneCount * (GENE_LANE + 4) + 8), halfChord)
@@ -258,6 +259,46 @@ interface AtomItem { x: number; y: number; depth: number; r: number; a: number; 
 const SHADE_FILL = 0.3;
 const SHADE_EDGE = 0.5;
 const SHADE_PAIR_STEP = 0.16;
+
+/** Room left round each atom's centre by the shading's outline, Å (about an atom's real radius). */
+const SHADE_ROOM = 1.5;
+
+/** A flat-sided outline round a set of points (x0, y0, x1, y1 …), leaving `room` round each:
+ * the convex hull of a six-sided ring of that radius about every point, counter-clockwise.
+ * Flat sides and corners, where circles round each atom gave a lumpy edge. */
+export function outline(points: readonly number[], room: number): number[] {
+  const p: [number, number][] = [];
+  for (let k = 0; k + 1 < points.length; k += 2) {
+    for (let c = 0; c < 6; c++) {
+      const a = (c * Math.PI) / 3;
+      p.push([points[k]! + room * Math.cos(a), points[k + 1]! + room * Math.sin(a)]);
+    }
+  }
+  if (p.length < 3) return [];
+  p.sort((u, v) => u[0] - v[0] || u[1] - v[1]);
+  const cross = (o: [number, number], u: [number, number], v: [number, number]): number =>
+    (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
+  const hull: [number, number][] = [];
+  for (const pt of p) {
+    while (hull.length >= 2 && cross(hull[hull.length - 2]!, hull[hull.length - 1]!, pt) <= 0) hull.pop();
+    hull.push(pt);
+  }
+  const lower = hull.length + 1;
+  for (let k = p.length - 2; k >= 0; k--) {
+    const pt = p[k]!;
+    while (hull.length >= lower && cross(hull[hull.length - 2]!, hull[hull.length - 1]!, pt) <= 0) hull.pop();
+    hull.push(pt);
+  }
+  hull.pop();
+  return hull.flat();
+}
+
+function addPolygon(path: Path2D, xy: readonly number[]): void {
+  if (xy.length < 6) return;
+  path.moveTo(xy[0]!, xy[1]!);
+  for (let k = 2; k < xy.length; k += 2) path.lineTo(xy[k]!, xy[k + 1]!);
+  path.closePath();
+}
 
 /** Seen end-on, how far into the molecule is drawn (Å; about 32 base pairs) before it is lost in the distance. */
 export const END_ON_DEPTH = 110;
@@ -374,20 +415,24 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     const shown2: Base = b === 'N' ? 'N' : n2;
     for (const [t, s, shown] of [[t1, s1, shown1], [t2, s2, shown2]] as const) {
       if (input.shading && size < 0.95) {
-        // This nucleotide's full shape: its atoms at their van der Waals size, as one outline.
+        // This nucleotide's shape as two flat-sided pieces: its base (a plate) and its sugar and
+        // phosphate, each the outline drawn tight round its atoms with room for their real size.
         const body = new Path2D();
         const edge = new Path2D();
         const rim = Math.max(1, scale * 0.14);
         let sum = 0;
+        let q = 0;
+        const base: number[] = [];
+        const back: number[] = [];
         for (let k = 0; k < t.atoms.length; k++) {
-          const x = s[k * 4]!;
-          const y = s[k * 4 + 1]!;
-          const r = VDW_RADIUS[ELEMENT_INDEX[t.atoms[k]!.element]]! * scale * s[k * 4 + 3]!;
-          body.moveTo(x + r, y);
-          body.arc(x, y, r, 0, Math.PI * 2);
-          edge.moveTo(x + r + rim, y);
-          edge.arc(x, y, r + rim, 0, Math.PI * 2);
+          (t.atoms[k]!.part === 'base' ? base : back).push(s[k * 4]!, s[k * 4 + 1]!);
           sum += s[k * 4 + 2]!;
+          q += s[k * 4 + 3]!;
+        }
+        const room = SHADE_ROOM * scale * (q / t.atoms.length);
+        for (const pts of [base, back]) {
+          addPolygon(body, outline(pts, room));
+          addPolygon(edge, outline(pts, room + rim));
         }
         const depth = sum / t.atoms.length;
         const tone = shade(mix(parseColour(theme.background), parseColour(theme.nucleotides[shown]), 0.6), wrapIndex(i, 2) ? SHADE_PAIR_STEP : -SHADE_PAIR_STEP);
@@ -753,23 +798,55 @@ function clip(ctx: CanvasRenderingContext2D, text: string, room: number): string
 // ---------------------------------------------------------------------------------------
 // Letters: strand I written 5'→3' above the molecule, strand II 3'→5' below it.
 
-function drawLetters(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, yTop: number, yBottom: number, alpha: number): void {
+function drawLetters(
+  ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, yTop: number, yBottom: number, alpha: number, yaw = 0,
+): void {
   const { camera: cam, theme, seq, width: W } = input;
-  const size = Math.max(9, Math.min(16, Math.abs(cam.pxPerBp) * 0.75));
+  const sn = Math.sin(yaw);
+  const cs = Math.cos(yaw);
+  const turned = Math.abs(sn);
+  // Swung round, the letters stay with their base pairs and close up as the molecule
+  // foreshortens. When they would run into each other (near end-on) they fade, leaving the
+  // letters of the pair in the middle: the one arriving or leaving.
+  const spacing = cam.pxPerBp * Math.abs(cs);
+  const size = Math.max(9, Math.min(16, spacing * 0.75));
+  const others = yaw === 0 ? 1 : spacing <= 5.5 ? 0 : spacing >= 8 ? 1 : (spacing - 5.5) / 2.5;
+  const mid = Math.round(cam.centre);
+  let lo = Math.floor(from);
+  let hi = Math.ceil(to);
+  if (yaw !== 0) {
+    const reach = Math.min((W / 2 + 20) / Math.max(spacing, 0.5), 200);
+    lo = Math.floor(cam.centre - reach);
+    hi = Math.ceil(cam.centre + reach);
+  }
+  const font = (px: number): string => `600 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (let i = Math.floor(from); i <= Math.ceil(to); i++) {
+  const pair = (i: number, a: number): void => {
     const b = baseAt(seq, i);
-    if (b === null) continue;
-    const x = bpToX(cam, i, W);
+    if (b === null || a < 0.02) return;
+    const along = (i - cam.centre) * RISE;
+    const depth = -along * sn;
+    const x = W / 2 + (along * cs * cam.pxPerBp) / RISE / (1 - (depth / EYE_DISTANCE) * turned);
+    ctx.globalAlpha = alpha * a;
     ctx.fillStyle = theme.nucleotides[b];
     ctx.fillText(b, x, yTop);
     const c = complement(b);
     ctx.fillStyle = theme.nucleotides[c];
     ctx.fillText(c, x, yBottom);
+  };
+  ctx.font = font(size);
+  if (others > 0) {
+    for (let i = lo; i <= hi; i++) {
+      if (i === mid && others < 1) continue;
+      pair(i, yaw === 0 ? 1 : others * pairVisibility(-(i - cam.centre) * RISE * sn, yaw));
+    }
+  }
+  if (others < 1) {
+    // The pair in the middle, a little larger as the others go.
+    ctx.font = font(size + (14 - size) * (1 - others));
+    pair(mid, 1);
   }
   ctx.restore();
 }

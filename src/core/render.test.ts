@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RISE } from './helix';
 import { levelName, levels } from './lod';
-import { END_ON_DEPTH, ballScale, pairVisibility, stackShare } from './render';
+import { END_ON_DEPTH, ballScale, outline, pairVisibility, stackShare } from './render';
 
 describe('the stack of sequences', () => {
   it('draws the longest at full width, shorter ones shorter, and none longer', () => {
@@ -12,6 +12,31 @@ describe('the stack of sequences', () => {
         expect(stackShare(longest, longest)).toBe(1);
         expect(stackShare(Math.min(a, b), longest)).toBeLessThanOrEqual(1);
         expect(stackShare(a, longest) >= stackShare(b, longest)).toBe(a >= b);
+      }),
+    );
+  });
+});
+
+describe('the shading outline', () => {
+  it('is convex, turns one way, and leaves room round every point', () => {
+    const pts = fc.array(fc.tuple(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -500, max: 500, noNaN: true })), { minLength: 1, maxLength: 12 });
+    fc.assert(
+      fc.property(pts, fc.double({ min: 1, max: 30, noNaN: true }), (list, room) => {
+        const o = outline(list.flat(), room);
+        const n = o.length / 2;
+        expect(n).toBeGreaterThanOrEqual(3);
+        const at = (k: number): [number, number] => [o[(k % n) * 2]!, o[(k % n) * 2 + 1]!];
+        for (let k = 0; k < n; k++) {
+          const [a, b, c] = [at(k), at(k + 1), at(k + 2)];
+          expect((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])).toBeGreaterThan(-1e-6);
+          // Every point is inside, at least most of `room` from this side (a hexagon's flat is 0.866 of its corner).
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < 1e-9) continue;
+          for (const [x, y] of list) {
+            const d = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / len;
+            expect(d).toBeGreaterThan(room * 0.86 - 1e-6);
+          }
+        }
       }),
     );
   });

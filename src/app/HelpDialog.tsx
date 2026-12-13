@@ -28,7 +28,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Move along it:</b> drag, slide sideways, or ← → (Shift: ten times as far). ◀◀ and ▶▶ (J and L) set it moving toward 5′ or 3′, and pressed again step up the pace; Space or K holds it still. A circular sequence goes round and round; a linear one stops at its end.</li>
           <li><b>Turn it about its own axis:</b> hold Option (Alt) and scroll or drag up and down, or drag with the right button, or Option + ↑ ↓. On a touch screen, two fingers moved up or down together.</li>
-          <li><b>Swing it round to see it end-on</b> (in the atom view): hold Option (Alt) and scroll or drag from side to side, or Option + ← →, or ☰ More › Turn. It goes round and round with no stop: a quarter turn is end-on, half a turn shows the molecule from behind (the sequence then reads right to left), and so on. One way you look along the molecule from its 3′ end: as it moves toward 3′, base pairs appear in front, one at a time. The other way you look from its 5′ end, and they disappear one at a time. The pair in the middle of the window is always the nearest one drawn; about thirty pairs beyond it fade into the distance.</li>
+          <li><b>Swing it round to see it end-on</b> (in the atom view): hold Option (Alt) and scroll or drag from side to side, or Option + ← →, or ☰ More › Turn. It goes round and round with no stop: a quarter turn is end-on, half a turn shows the molecule from behind (the sequence then reads right to left), and so on. One way you look along the molecule from its 3′ end: as it moves toward 3′, base pairs appear in front, one at a time. The other way you look from its 5′ end, and they disappear one at a time. The pair in the middle of the window is always the nearest one drawn; about thirty pairs beyond it fade into the distance. The letters stay with their base pairs as it swings, closing up; near end-on only the letters of the pair in the middle are left: the one arriving or leaving.</li>
           <li><b>Width</b> (how far apart the base pairs are): scroll or pinch, ↑ ↓, the Width buttons in ☰ More, or the scale at the bottom right, which steps to the next scale out. On a touch screen, one finger up or down.</li>
           <li><b>Height</b> (how tall the molecule is): Shift + scroll, a two-finger vertical pinch, [ and ]. The <b>True shape</b> pill (T) puts back its real proportions and says when the picture is stretched.</li>
           <li><b>Home</b> (0) goes back to the opening screen: position 1, the atoms, side-on and level. ☰ More › Go to takes you to any position.</li>
@@ -44,8 +44,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
             <span style={{ color: nt.G }}>G</span>, <span style={{ color: nt.T }}>T</span>. Each base is in its
             nucleotide's full colour, its sugar and phosphate paler; nitrogen, oxygen and phosphorus are
             lighter than carbon. The balls are drawn smaller than the atoms really are, so there is space
-            between them and the bonds show. Behind them, a soft shading with a dark edge fills the space
-            each nucleotide really takes up, a little lighter for one base pair and darker for the next,
+            between them and the bonds show. Behind them, a flat-sided shading with a dark edge marks out the space
+            each nucleotide takes up (its base as a plate, its sugar and phosphate beside it), a little lighter for one base pair and darker for the next,
             so the shape of the molecule and the line between neighbouring pairs can be seen (☰ More ›
             Look turns it off); dashed lines are the hydrogen bonds that hold each pair
             together (two for A·T, three for G·C). ☰ More › Look › <b>Atom size</b> grows them, up to their
