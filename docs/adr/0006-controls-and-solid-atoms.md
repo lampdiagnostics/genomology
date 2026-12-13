@@ -50,3 +50,7 @@ The owner: "A and D are currently rotate vertical, R and F are rotate horizontal
 The owner, on one colour a base pair: "The colours of A C T G should be consistent, not by pair."
 
 "One colour a base pair" above is withdrawn. At the Atoms level each nucleotide, whole (its base, its sugar and its phosphate), is in its own letter's colour, and each letter is in its base's colour as at every other level; so each half of a base pair matches the letter beside it. The backbone is no longer mixed toward the backbone colour, and the elements differ in lightness by two fifths of what they did.
+
+## Amendment, 13 December 2026 (3): no beam over the letters
+
+The owner: "Don't project the gene name with a shaded bar that covers the base pair letters in atom view." At the Atoms level the genes are drawn without their beams (the faint band from the molecule up to each gene, and its two end lines), which lay over the rows of letters and the ruler. The genes and their names are as before; the beams remain at every other level.

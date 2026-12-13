@@ -333,7 +333,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     if (seq.genes.length > 0) {
       const level: Wheel = { ...wh, pitch: 0 };
       const pieces: Piece[] | null = yaw !== 0 ? [] : null;
-      const beside = drawGenesRim(ctx, input, level, from, to, R, 1, pieces);
+      // (No beam here: it would lie over the rows of letters.)
+      const beside = drawGenesRim(ctx, input, level, from, to, R, 1, pieces, false);
       if (pieces) {
         pieces.sort((u, v) => u.z - v.z);
         paintPieces(ctx, level, cam, pieces, () => true);
@@ -619,7 +620,7 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
  * or its name alone. Where it cannot be read there (the bar too short, too thin as seen, or
  * too slanted) it is written level beside the bar instead, with a line to it. What is returned
  * writes those; it is to be called once everything else is painted. */
-function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null): () => void {
+function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null, beam = true): () => void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
@@ -728,7 +729,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const i1 = a - 0.5 + (len * (s + 1)) / steps + (steps > 1 && s < steps - 1 ? 0.2 / p : 0);
         const mid = (i0 + i1) / 2;
         // The beam, from the molecule's surface up to the bar.
-        sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, kMid), gene: true, alpha: alpha * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: kMid, o1: inner, k1: kMid });
+        if (beam) sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, kMid), gene: true, alpha: alpha * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: kMid, o1: inner, k1: kMid });
         // Of each pair of the bar's opposite sides, the nearer.
         const zHi = rimDepth(wh, cam, mid, oHi, kMid);
         const zLo = rimDepth(wh, cam, mid, oLo, kMid);
@@ -763,12 +764,14 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       }
     };
     // The beam.
-    ctx.fillStyle = css(colour, 0.1);
-    ctx.beginPath();
-    along(a, b, foot, true);
-    along(b, a, inner, false);
-    ctx.closePath();
-    ctx.fill();
+    if (beam) {
+      ctx.fillStyle = css(colour, 0.1);
+      ctx.beginPath();
+      along(a, b, foot, true);
+      along(b, a, inner, false);
+      ctx.closePath();
+      ctx.fill();
+    }
     if (arc < 3 || !g) {
       ctx.fillStyle = css(colour, 0.55);
       ctx.beginPath();
@@ -778,14 +781,16 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.fill();
       continue;
     }
-    ctx.strokeStyle = css(colour, 0.32);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(...rimPoint(wh, cam, a - 0.5, foot));
-    ctx.lineTo(...rimPoint(wh, cam, a - 0.5, inner));
-    ctx.moveTo(...rimPoint(wh, cam, b - 0.5, foot));
-    ctx.lineTo(...rimPoint(wh, cam, b - 0.5, inner));
-    ctx.stroke();
+    if (beam) {
+      ctx.strokeStyle = css(colour, 0.32);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(...rimPoint(wh, cam, a - 0.5, foot));
+      ctx.lineTo(...rimPoint(wh, cam, a - 0.5, inner));
+      ctx.moveTo(...rimPoint(wh, cam, b - 0.5, foot));
+      ctx.lineTo(...rimPoint(wh, cam, b - 0.5, inner));
+      ctx.stroke();
+    }
     // The gene: an arrow bent to the rim, its head at the end it is read toward (where that end is in view).
     const sp = spans[it.gene]!;
     const lap = Math.floor((a - sp.start) / n);
