@@ -234,7 +234,10 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
 export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): FrameInfo {
   const { width: W, height: H, camera: cam, theme, round, seq } = input;
   const p = cam.pxPerBp;
-  const lv = levels(p);
+  // A model without sequence has no double helix to show at its scale (one position is many
+  // base pairs): its band runs on, as the unwound chromosome's fibre, until the histones.
+  const lv0 = levels(p);
+  const lv = (seq.scale ?? 1) > 1 ? { ...lv0, ladder: 0, blocks: lv0.atoms > 0 ? lv0.blocks : 1 } : lv0;
   const n = seq.bases.length;
   const midY = H / 2;
   const pan = input.pan ?? { x: 0, y: 0 };
@@ -373,7 +376,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       }
       drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.atoms, yaw);
     }
-    if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
+    if (input.labels && flat > 0.5 && !model) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
     drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
@@ -690,11 +693,9 @@ let top = base;
 }
 
 /** For a genome of chromosomes, zoomed in on the wheel: the chromosome you are in, in its
- * condensed shape, beside the molecule, with the place you are at marked on it and two strands
- * leading from that place out to the stretch in view, a few turns of coil where they leave
- * it. The stretch in view is thus shown as a loop of the chromosome's DNA drawn out of it;
- * travelling along moves the mark, as the loop is wound back in on one side and out on the
- * other. A diagram of the idea: the path of the strands is not from data. */
+ * condensed shape, beside the molecule, with the place you are at marked on it and a dashed
+ * wedge opening from that mark to the two ends of the stretch in view, as a magnifying
+ * call-out: the stretch shown large is that small place on the chromosome, unwound. */
 function drawSpool(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number): void {
   const { theme, seq, camera: cam, height: H } = input;
   const parts = seq.parts ?? [];
@@ -719,19 +720,34 @@ function drawSpool(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, 
   ctx.strokeStyle = css(accent, 0.85);
   ctx.lineWidth = 1.4;
   ctx.lineCap = 'round';
-  for (const side of [-1, 1]) {
-    const end = rimPoint(wh, cam, side < 0 ? Math.max(from, cam.centre - (to - from) * 0.42) : Math.min(to, cam.centre + (to - from) * 0.42), -Rb - 6);
-    const x0 = x + 16;
-    const y0 = at + side * 5;
-    ctx.beginPath();
-    ctx.moveTo(x0 - 8, y0);
-    // A few turns of coil as the strand leaves the chromosome.
-    for (let t = 0; t <= 1; t += 1 / 24) ctx.lineTo(x0 + t * 34, y0 + Math.sin(t * Math.PI * 6) * 4 * (1 - t));
-    ctx.bezierCurveTo(x0 + 110, y0, end[0] - side * 30, end[1] + 90, end[0], end[1]);
-    ctx.stroke();
-  }
+  // From the mark, a wedge opening out to the two ends of the stretch in view (kept within the
+  // window): "this small place on the chromosome is what is drawn large here".
+  const W = input.width;
+  const ends = ([-1, 1] as const).map((side) => {
+    const e = rimPoint(wh, cam, side < 0 ? Math.max(from, cam.centre - (to - from) * 0.45) : Math.min(to, cam.centre + (to - from) * 0.45), -Rb - 4);
+    return [Math.min(W - 12, Math.max(x + 60, e[0])), Math.min(H - 110, Math.max(70, e[1]))] as const;
+  });
+  ctx.fillStyle = css(accent, 0.07);
+  ctx.beginPath();
+  ctx.moveTo(x + 15, at);
+  ctx.lineTo(ends[0]![0], ends[0]![1]);
+  ctx.lineTo(ends[1]![0], ends[1]![1]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(ends[0]![0], ends[0]![1]);
+  ctx.lineTo(x + 15, at);
+  ctx.lineTo(ends[1]![0], ends[1]![1]);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.fillStyle = css(accent);
   ctx.fillRect(x - 15, at - 1.5, 30, 3);
+  ctx.fillStyle = css(parseColour(theme.ink), 0.7);
+  ctx.font = '10.5px ui-sans-serif, system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('you are here', x + 20, at - 12);
   ctx.fillStyle = css(parseColour(theme.ink), 0.7);
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
