@@ -1,5 +1,5 @@
 // The window's controls, condensed as in sp4cetime:
-//   top left      the title pill: name, position, START, and the lines chosen in ☰ More
+//   top left      the title pill: name, position, and the lines chosen in ☰ More
 //   top right     a row of round buttons: Home · ? · Open · ☰
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
 //   bottom right  the scale (a button: the next scale out) and the True shape pill
@@ -68,6 +68,8 @@ interface Props {
   phone: boolean;
   atomSize: number;
   setAtomSize: (a: number) => void;
+  shading: boolean;
+  setShading: (s: boolean) => void;
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
@@ -194,7 +196,6 @@ export function Pane(p: Props) {
                 ))}
               </dl>
             )}
-            <button className="start" onClick={() => view.flyToStart()} title="Fly to position 1 (N)">Start</button>
           </section>
 
           <nav className="watch-row" aria-label="Views and controls">
@@ -312,6 +313,9 @@ export function Pane(p: Props) {
                   aria-valuetext={`${Math.round(p.atomSize * 100)}% of full size`}
                 />
                 <span className="muted readout">{p.atomSize >= 0.999 ? 'full' : `${Math.round(p.atomSize * 100)}%`}</span>
+              </label>
+              <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
+                <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
               </label>
 
               <h2>Listed under the title</h2>

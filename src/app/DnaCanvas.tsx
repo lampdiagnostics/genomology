@@ -24,6 +24,7 @@ interface Props {
   round: boolean;
   labels: boolean;
   atomSize: number;
+  shading: boolean;
   /** Every sequence of the opened file (one or none: no stack). */
   contigs: readonly Sequence[];
   contigIndex: number;
@@ -111,7 +112,7 @@ export function DnaCanvas(props: Props) {
       }
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize,
+        lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
         ...(stack ? { stack } : {}),
       });
       hits.current = info.stackHits;

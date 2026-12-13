@@ -11,11 +11,12 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 - **See it end-on:** in the atom view, Option + scroll or drag from side to side (or Option + ← →, or ☰ More › Turn) swings the molecule round and round, with no stop: a quarter turn and you look along it, half a turn and you see it from behind. From its 3′ end, base pairs appear one at a time as it moves; from its 5′ end, they disappear one at a time.
 - **Atoms and base pairs no longer overlap when zooming:** one view gives way to the other at once (at 10 px a base pair), so a turned atom view is never seen lying across an unturned ladder. The other levels still fade into each other.
 - **Opens in the full window.** The round window is in ☰ More › Look.
-- **Condensed controls, as in sp4cetime:** a small title pill (name, position, Start), a row of round buttons (Home, ?, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out, with a True shape pill under it. Everything else is in ☰ More.
+- **Shading round the atoms:** behind the balls, the space each nucleotide really fills is shaded with a dark edge, lighter for one base pair and darker for the next, so the molecule's shape and the line between base pairs show. ☰ More › Look turns it off.
+- **Condensed controls, as in sp4cetime:** a small title pill (name, position), a row of round buttons (Home, ?, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out, with a True shape pill under it. Everything else is in ☰ More.
 - **You choose what is listed under the title:** ☰ More › Listed under the title (sequence, file, base pair, gene, showing, whole, pace, turn).
 - **About this beta** in ? How to (privacy, where to write, where the code is); the Beta mark opens it. The version is at the foot.
 - A link preview image for genomology.org.
-- New keys: 0 Home, N Start, T true shape, J K L pace, M More, O open, ? How to.
+- New keys: 0 Home, T true shape, J K L pace, M More, O open, ? How to.
 - Fixed: in the atom view the balls' sizes followed their place in a list instead of the zoom.
 - The site's address is now genomology.org (genomology.com and genomology.ai will redirect to it).
 - The road to the public beta is in docs/ROADMAP.md: 0.2.0 ends with genomology.org live.

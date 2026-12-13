@@ -32,6 +32,7 @@ export function App() {
   const [roundPref, setRound] = useState(false); // the full window first; the round one is in ☰ More › Look
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
+  const [shading, setShading] = useState(true);
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
   const [hidden, setHidden] = useState<Hidden>(0);
   const [more, setMore] = useState(false);
@@ -193,7 +194,6 @@ export function App() {
         case '[': view.zoomHeight(1 / 1.2); break;
         case 't': view.trueShape(); break;
         case '0': case 'Home': home(); break;
-        case 'n': view.flyToStart(); break;
         case 'j': stepPace(view, -1); break;
         case 'l': stepPace(view, 1); break;
         case 'k': view.setPlaying(!view.motion.playing); break;
@@ -235,14 +235,14 @@ export function App() {
     <div className={`page theme-${theme.id}${phone ? ' phone' : ''}`} style={style}>
       <DnaCanvas
         view={view} seq={seq} comp={comp} lanes={lanes} theme={theme}
-        round={round} labels={hidden < 2} atomSize={atomSize}
+        round={round} labels={hidden < 2} atomSize={atomSize} shading={shading}
         contigs={opened ? opened.contigs : NO_CONTIGS} contigIndex={contigIndex} longest={opened?.longest ?? seq.bases.length}
         onPick={pickContig} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} contigIndex={contigIndex} pickContig={pickContig} setCircular={setCircular}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

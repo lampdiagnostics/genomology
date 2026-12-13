@@ -38,6 +38,10 @@ export interface FrameInput {
    * ATOM_SIZE_MIN … 1. Small, there is clear space between the balls and the bonds show;
    * at 1 every atom is its full size and the balls merge into each molecule's solid shape. */
   readonly atomSize: number;
+  /** Shade the space each nucleotide really fills (its atoms at full size) behind the balls,
+   * with a dark edge, so the molecule's outline and the line between one base pair and the
+   * next can be seen. */
+  readonly shading: boolean;
   /** The other sequences of an opened file, drawn small above and below this one. */
   readonly stack?: Stack;
 }
@@ -249,6 +253,12 @@ function depthBin(depth: number): number {
 
 interface AtomItem { x: number; y: number; depth: number; r: number; a: number; sprite: CanvasImageSource }
 
+/** The shading behind the balls: how strong the fill and its edge are, and how much lighter
+ * and darker neighbouring base pairs are, so the line between them shows. */
+const SHADE_FILL = 0.3;
+const SHADE_EDGE = 0.5;
+const SHADE_PAIR_STEP = 0.16;
+
 /** Seen end-on, how far into the molecule is drawn (Å; about 32 base pairs) before it is lost in the distance. */
 export const END_ON_DEPTH = 110;
 /** Seen end-on, the eye's distance from the base pair in the middle (Å): far things are drawn smaller. */
@@ -320,6 +330,7 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   };
 
   const atomsByBin: AtomItem[][] = Array.from({ length: BINS }, () => []);
+  const shapes: { body: Path2D; edge: Path2D; depth: number; a: number; fill: string; rim: string }[] = [];
   // Bond paths per bin and per colour (4 nucleotide colours, N, backbone) and H-bonds per bin.
   const bondPaths: Path2D[][] = Array.from({ length: BINS }, () => Array.from({ length: 6 }, () => new Path2D()));
   const hbondPaths: Path2D[] = Array.from({ length: BINS }, () => new Path2D());
@@ -362,6 +373,27 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     const shown1: Base = b;
     const shown2: Base = b === 'N' ? 'N' : n2;
     for (const [t, s, shown] of [[t1, s1, shown1], [t2, s2, shown2]] as const) {
+      if (input.shading && size < 0.95) {
+        // This nucleotide's full shape: its atoms at their van der Waals size, as one outline.
+        const body = new Path2D();
+        const edge = new Path2D();
+        const rim = Math.max(1, scale * 0.14);
+        let sum = 0;
+        for (let k = 0; k < t.atoms.length; k++) {
+          const x = s[k * 4]!;
+          const y = s[k * 4 + 1]!;
+          const r = VDW_RADIUS[ELEMENT_INDEX[t.atoms[k]!.element]]! * scale * s[k * 4 + 3]!;
+          body.moveTo(x + r, y);
+          body.arc(x, y, r, 0, Math.PI * 2);
+          edge.moveTo(x + r + rim, y);
+          edge.arc(x, y, r + rim, 0, Math.PI * 2);
+          sum += s[k * 4 + 2]!;
+        }
+        const depth = sum / t.atoms.length;
+        const tone = shade(mix(parseColour(theme.background), parseColour(theme.nucleotides[shown]), 0.6), wrapIndex(i, 2) ? SHADE_PAIR_STEP : -SHADE_PAIR_STEP);
+        const bin = depthBin(depth);
+        shapes.push({ body, edge, depth, a: seen, fill: css(fogged(theme, tone, bin, BINS)), rim: css(fogged(theme, shade(tone, -0.65), bin, BINS)) });
+      }
       for (let k = 0; k < t.atoms.length; k++) {
         const a = t.atoms[k]!;
         const depth = s[k * 4 + 2]!;
@@ -415,6 +447,16 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ];
   const hb = parseColour(theme.hbond);
   ctx.save();
+  // The shading: each nucleotide's full shape, back to front, under the skeleton and the balls.
+  shapes.sort((a, b) => a.depth - b.depth);
+  for (const sh of shapes) {
+    ctx.globalAlpha = alpha * sh.a * SHADE_EDGE;
+    ctx.fillStyle = sh.rim;
+    ctx.fill(sh.edge);
+    ctx.globalAlpha = alpha * sh.a * SHADE_FILL;
+    ctx.fillStyle = sh.fill;
+    ctx.fill(sh.body);
+  }
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
   // The wireframe: thin lines of constant width, whatever the stretch.
