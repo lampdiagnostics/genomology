@@ -16,7 +16,7 @@ import type { Camera } from './camera';
 import { smoothstep } from './colour';
 
 /** The standing wheel's radius, as a share of the window's shorter side. */
-export const WHEEL_FILL = 0.36;
+export const WHEEL_FILL = 0.3;
 /** The rim starts to curve below the upper width (px per base pair) and is a true circle from the lower. */
 const BEND_FROM = 1.2;
 const BEND_FULL = 0.6;
@@ -56,7 +56,9 @@ export interface Wheel {
   readonly axisY: number;
   /** 0 … 1: how nearly the whole wheel is in the window (1 at the widest view). */
   readonly standing: number;
-  /** The tilt as drawn: the camera's, eased in as the wheel comes to stand (a wheel too large to see whole is not tilted). */
+  /** The tilt as drawn: the camera's wherever the rim is a true circle, easing out only as the
+   * rim straightens on the way in to the Base pairs level. Zooming the wheel never turns it:
+   * a wheel too large to see whole keeps its tilt and is moved so that its top stays in the window. */
   readonly yaw: number;
   readonly pitch: number;
 }
@@ -89,10 +91,15 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const y0 = midY + (height / 2 - midY) * bend;
   const axisY = y0 - R * lift;
   const standing = smoothstep(0.5, 0.85, lift);
-  return {
-    bend, k, rho, cx: width / 2, cy: axisY + rho, axisY, standing,
-    yaw: (cam.tilt?.yaw ?? 0) * standing, pitch: (cam.tilt?.pitch ?? 0) * standing,
-  };
+  const turn = 2 * Math.PI;
+  const near = (v: number): number => v - Math.round(v / turn) * turn; // the same view, the short way from face-on
+  const yaw = near(cam.tilt?.yaw ?? 0) * bend;
+  const pitch = near(cam.tilt?.pitch ?? 0) * bend;
+  // Standing, the wheel turns about its hub, in the middle of the window. Larger than the
+  // window, it is held by its top instead: where the title's position is read stays put.
+  const [tx, ty] = tiltPoint(0, -rho, 0, yaw, pitch, rho);
+  const hold = 1 - standing;
+  return { bend, k, rho, cx: width / 2 - tx * hold, cy: axisY + rho - (ty + rho) * hold, axisY, standing, yaw, pitch };
 }
 
 /** Angle round the wheel from its top, clockwise, of base-pair index i. */

@@ -32,6 +32,7 @@ export function App() {
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [shading, setShading] = useState(true);
+  const [hints, setHints] = useState(true);
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
   const [hidden, setHidden] = useState<Hidden>(0);
   const [more, setMore] = useState(false);
@@ -252,7 +253,7 @@ export function App() {
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart} setCircular={setCircular}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

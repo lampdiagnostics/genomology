@@ -70,6 +70,8 @@ interface Props {
   setAtomSize: (a: number) => void;
   shading: boolean;
   setShading: (s: boolean) => void;
+  hints: boolean;
+  setHints: (h: boolean) => void;
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
@@ -98,6 +100,9 @@ export function Pane(p: Props) {
   const rollDeg = Math.round(((((view.roll * 180) / Math.PI) % 360) + 540) % 360 - 180);
   const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
   const atoms = (info?.level ?? 'Atoms') === 'Atoms';
+  // The whole sequence standing as a wheel: the controls then mean other things, and say so.
+  const wheel = (info?.wheel?.standing ?? 0) > 0.5;
+  const deg = (r: number): number => Math.round((((r * 180) / Math.PI) % 360 + 540) % 360 - 180);
   const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
   // Laid end to end, positions are read out within the sequence the middle of the window is in.
   const parts = seq.parts;
@@ -221,6 +226,16 @@ export function Pane(p: Props) {
             <span className="pace" aria-live="off">{m.playing ? paceText(Math.abs(m.speed)) : 'held'}</span>
           </div>
 
+          {!phone && p.hints && (
+            <dl className="hints" aria-label="What the controls do here">
+              <div><dt>Scroll or pinch</dt><dd>zoom in and out</dd></div>
+              <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
+              {wheel && <div><dt>Option + scroll or drag</dt><dd>tilt the wheel: sideways, and up and down</dd></div>}
+              {!wheel && atoms && <div><dt>Option + scroll or drag</dt><dd>turn it: up and down about its axis, sideways to end-on</dd></div>}
+              <div><dt>{wheel ? 'Drag or flick' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel; your view stays put' : 'travel along the sequence'}</dd></div>
+            </dl>
+          )}
+
           <div className="scale-corner">
             <button className="scale-btn" onClick={nextScale} aria-label="The scale: step to the next scale out" title="The next scale out">
               <span className="scale-bar" style={{ width: scalePx }} />
@@ -283,25 +298,44 @@ export function Pane(p: Props) {
                 ))}
                 <button onClick={() => view.zoomTo(view.wholePx, presetPxPerAng('Whole', view.wholePx, view.height))} title="The whole sequence, as a wheel">Whole</button>
               </div>
-              <h2>Height</h2>
+              <h2>{wheel ? 'Thickness of the wheel' : 'Height'}</h2>
               <div className="row">
-                <button onClick={() => view.zoomHeight(1 / 1.25)} aria-label="Lower">−</button>
-                <button onClick={() => view.zoomHeight(1.25)} aria-label="Taller">+</button>
-                <button onClick={() => view.trueShape()} disabled={trueNow}>True shape</button>
+                <button onClick={() => view.zoomHeight(1 / 1.25)} aria-label={wheel ? 'Thinner' : 'Lower'}>−</button>
+                <button onClick={() => view.zoomHeight(1.25)} aria-label={wheel ? 'Thicker' : 'Taller'}>+</button>
+                {!wheel && <button onClick={() => view.trueShape()} disabled={trueNow}>True shape</button>}
+                <span className="muted">Shift + scroll</span>
               </div>
-              <h2>Turn</h2>
-              <div className="row">
-                <button onClick={() => view.rollBy(Math.PI / 6, true)} aria-label="Turn up 30 degrees">⟲ 30°</button>
-                <button onClick={() => view.rollBy(-Math.PI / 6, true)} aria-label="Turn down 30 degrees">⟳ 30°</button>
-                <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0 && !view.tilted}>Level</button>
-                <span className="muted readout">{rollDeg}°</span>
-              </div>
-              <div className="row">
-                <button onClick={() => view.yawTo(-Math.PI / 2)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
-                <button onClick={() => view.yawTo(0)} disabled={yawDeg === 0}>Side-on</button>
-                <button onClick={() => view.yawTo(Math.PI / 2)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
-                <span className="muted readout">{yawDeg}°</span>
-              </div>
+              {wheel ? (
+                <>
+                  <h2>Tilt the wheel</h2>
+                  <div className="row wrap">
+                    <button onClick={() => view.tiltBy(-Math.PI / 12, 0, true)} aria-label="Turn the wheel to the left about its upright axis">◀</button>
+                    <button onClick={() => view.tiltBy(Math.PI / 12, 0, true)} aria-label="Turn the wheel to the right about its upright axis">▶</button>
+                    <button onClick={() => view.tiltBy(0, Math.PI / 12, true)} aria-label="Tip the wheel back about its level axis">▲</button>
+                    <button onClick={() => view.tiltBy(0, -Math.PI / 12, true)} aria-label="Tip the wheel forward about its level axis">▼</button>
+                    <button onClick={() => view.resetRoll()} disabled={!view.tilted}>Face-on</button>
+                  </div>
+                  <div className="row"><span className="muted readout">{deg(view.tilt.yaw)}° round · {deg(view.tilt.pitch)}° over · Option + scroll</span></div>
+                  <h2>Spin the wheel</h2>
+                  <div className="row"><span className="muted">Drag it, flick it, or ◀◀ ▶▶ below. Your view stays as it is.</span></div>
+                </>
+              ) : (
+                <>
+                  <h2>Turn</h2>
+                  <div className="row">
+                    <button onClick={() => view.rollBy(Math.PI / 6, true)} aria-label="Turn up 30 degrees">⟲ 30°</button>
+                    <button onClick={() => view.rollBy(-Math.PI / 6, true)} aria-label="Turn down 30 degrees">⟳ 30°</button>
+                    <button onClick={() => view.resetRoll()} disabled={rollDeg === 0 && yawDeg === 0 && !view.tilted}>Level</button>
+                    <span className="muted readout">{rollDeg}°</span>
+                  </div>
+                  <div className="row">
+                    <button onClick={() => view.yawTo(-Math.PI / 2)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
+                    <button onClick={() => view.yawTo(0)} disabled={yawDeg === 0}>Side-on</button>
+                    <button onClick={() => view.yawTo(Math.PI / 2)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
+                    <span className="muted readout">{yawDeg}°</span>
+                  </div>
+                </>
+              )}
 
               <h2>Look</h2>
               <div className="row wrap">
@@ -321,6 +355,10 @@ export function Pane(p: Props) {
               </label>
               <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
                 <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
+              </label>
+
+              <label className="check" title="A few lines at the bottom left saying what scrolling and dragging do in the present view">
+                <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Show what the controls do
               </label>
 
               <h2>Listed under the title</h2>

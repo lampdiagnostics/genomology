@@ -54,13 +54,34 @@ describe('the wheel', () => {
     expect(tiltPoint(120, -50, 0, 0, 0, 300)).toEqual([120, -50, 0]);
     expect(Math.abs(tiltPoint(300, 0, 0, Math.PI / 2, 0, 300)[0])).toBeLessThan(1e-9);
   });
-  it('is not tilted until it stands in the window', () => {
+  it('keeps its tilt at every zoom where it is a circle, so that zooming never turns it', () => {
     const n = 5_000_000;
-    const far = wheelFor({ ...cam(0, 0.2), tilt: { yaw: 1, pitch: 1 } }, n, 1400, 800, 1400, 400);
-    expect(far.yaw).toBe(0);
-    const whole = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), tilt: { yaw: 1, pitch: 0.5 } }, n, 1400, 800, 1400, 400);
-    expect(whole.yaw).toBe(1);
-    expect(whole.pitch).toBe(0.5);
+    const tilt = { yaw: 1, pitch: 0.5 };
+    for (const px of [wheelPxPerBp(n, 1400, 800), 0.001, 0.05, 0.6]) {
+      const w = wheelFor({ ...cam(0, px), tilt }, n, 1400, 800, 1400, 400);
+      expect(w.yaw).toBe(1);
+      expect(w.pitch).toBe(0.5);
+    }
+    // Many turns are the same view as none.
+    expect(wheelFor({ ...cam(0, 0.05), tilt: { yaw: 1 + 6 * Math.PI, pitch: 0 } }, n, 1400, 800, 1400, 400).yaw).toBeCloseTo(1, 9);
+  });
+  it('too large for the window, is held by its top: the base pair in the title stays where it was', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -3, max: 3, noNaN: true }), fc.double({ min: -3, max: 3, noNaN: true }), (yaw, pitch) => {
+        const n = 5_000_000;
+        const c = { ...cam(1234, 0.05), tilt: { yaw, pitch } };
+        const w = wheelFor(c, n, 1400, 800, 1400, 400);
+        const [x, y] = rimPoint(w, c, c.centre, 0);
+        expect(x).toBeCloseTo(700, 4);
+        expect(y).toBeCloseTo(w.axisY, 4);
+      }),
+    );
+  });
+  it('standing, turns about its hub in the middle of the window', () => {
+    const n = 5_000_000;
+    const w = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), tilt: { yaw: 1, pitch: 0.5 } }, n, 1400, 800, 1400, 400);
+    expect(w.cx).toBeCloseTo(700, 9);
+    expect(w.cy).toBeCloseTo(400, 6);
   });
   it('zoomed in a little, offers only the stretch near the top', () => {
     const n = 5_000_000;

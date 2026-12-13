@@ -74,6 +74,10 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .scale-btn:hover:not(:disabled) { border-color: var(--panel-border); background: var(--panel); }
 .scale-bar { display: block; height: 7px; border: 1.5px solid var(--ink); border-top: none; min-width: 20px; }
 .scale-text { font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--bg); }
+.hints { position: absolute; z-index: 2; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0; display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11.5px; max-width: 420px; pointer-events: none; text-shadow: 0 1px 3px var(--bg); }
+.hints div { display: flex; gap: 8px; }
+.hints dt { flex: 0 0 142px; color: var(--ink); }
+.hints dd { margin: 0; color: var(--muted); }
 .stretch-note { padding-right: 10px; font-size: 11.5px; color: var(--muted); text-shadow: 0 1px 3px var(--bg); }
 
 /* ☰ More: everything that is not needed all the time. */

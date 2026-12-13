@@ -35,8 +35,16 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Scroll or pinch</b>: closer or further (↑ ↓).</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
           <li><b>Shift + scroll</b>, [ ]: height. <b>T</b>: true shape.</li>
-          <li><b>Zoomed right out</b>: the whole sequence as a wheel. Drag to turn it, flick to spin it.</li>
-          <li><b>Option + scroll or drag</b> on the wheel: tilt it, sideways or up and down, as far as edge-on and round.</li>
+        </ul>
+
+        <h3>The wheel (zoomed right out)</h3>
+        <ul>
+          <li><b>Scroll or pinch</b>: zoom in and out. Zooming never turns the wheel.</li>
+          <li><b>Shift + scroll</b>, [ ]: its thickness.</li>
+          <li><b>Option + scroll or drag</b>: tilt it. Sideways about its upright axis, up and down about its level one. Option + arrows in steps.</li>
+          <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it. Your view stays where you set it.</li>
+          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when you are zoomed in under it.</li>
+          <li><b>Home</b> (0), or Face-on in ☰ More: stand it upright again.</li>
         </ul>
 
         <h3>Turn (atom view)</h3>
@@ -45,6 +53,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Option + scroll or drag, sideways</b>: swing it round. A quarter turn is end-on.</li>
           <li>End-on, base pairs appear or disappear one at a time as it moves.</li>
         </ul>
+        <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 
         <h3 id="about-files">Your files</h3>
         <ul>
