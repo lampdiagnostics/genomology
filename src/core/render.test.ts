@@ -40,6 +40,10 @@ describe('the molecule swung round', () => {
       }),
     );
   });
+  it('side-on from behind (half a turn) everything is drawn again', () => {
+    for (const ahead of [-30, -3, 0, 3, 30]) expect(pairVisibility(ahead * Math.sin(Math.PI), Math.PI)).toBe(1);
+    expect(pairVisibility(0, 3 * Math.PI)).toBe(1);
+  });
   it('end-on, the pair in the middle is the nearest one drawn, and pairs come and go one at a time', () => {
     for (const yaw of [END, -END]) {
       expect(pairVisibility(0, yaw)).toBe(1);

@@ -140,9 +140,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const yaw = (cam.yaw ?? 0) * lv.atoms;
   const across = Math.abs(Math.cos(yaw));
   const flat = across >= 0.85 ? 1 : across <= 0.55 ? 0 : (across - 0.55) / 0.3;
-  const flatInput: FrameInput = yaw === 0 ? input : { ...input, camera: { ...cam, pxPerBp: p * Math.max(across, 0.05) } };
-  const flatFrom = yaw === 0 ? from : xToBp(flatInput.camera, 0, W) - 2;
-  const flatTo = yaw === 0 ? to : xToBp(flatInput.camera, W, W) + 2;
+  // Past a quarter turn the molecule is seen from behind: positions then run right to left.
+  const behind = Math.cos(yaw) < 0;
+  const flatInput: FrameInput = yaw === 0 ? input : { ...input, camera: { ...cam, pxPerBp: p * Math.max(across, 0.05) * (behind ? -1 : 1) } };
+  const edgeA = xToBp(flatInput.camera, 0, W);
+  const edgeB = xToBp(flatInput.camera, W, W);
+  const flatFrom = yaw === 0 ? from : Math.min(edgeA, edgeB) - 2;
+  const flatTo = yaw === 0 ? to : Math.max(edgeA, edgeB) + 2;
 
   const slide = input.stack?.slide ?? 0;
   if (slide !== 0) ctx.translate(0, slide * 40);
@@ -157,7 +161,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   if (lv.atoms > 0.001) drawAtoms(ctx, input, from, to, cy, lv.atoms);
   if (lv.genes > 0.001) drawGenes(ctx, input, from, to, rowBottom + 22, lv.genes, halfChord);
   if (input.labels && lv.letters * flat > 0.001) drawLetters(ctx, flatInput, flatFrom, flatTo, rowTop, rowBottom, lv.letters * flat);
-  if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord);
+  if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
   if (flat > 0.5) drawCentreMarks(ctx, flatInput, rowTop - 10, rowBottom + 10);
   if (slide !== 0) ctx.translate(0, -slide * 40);
   const stackHits = input.stack
@@ -181,7 +185,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
 function drawRuler(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, labelY: number): void {
   const { camera: cam, theme, seq, width: W, height: H } = input;
   const n = seq.bases.length;
-  const step = niceStep(cam.pxPerBp, 90);
+  const step = niceStep(Math.abs(cam.pxPerBp), 90);
   ctx.lineWidth = 1;
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -709,7 +713,7 @@ function clip(ctx: CanvasRenderingContext2D, text: string, room: number): string
 
 function drawLetters(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, yTop: number, yBottom: number, alpha: number): void {
   const { camera: cam, theme, seq, width: W } = input;
-  const size = Math.max(9, Math.min(16, cam.pxPerBp * 0.75));
+  const size = Math.max(9, Math.min(16, Math.abs(cam.pxPerBp) * 0.75));
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -729,7 +733,7 @@ function drawLetters(ctx: CanvasRenderingContext2D, input: FrameInput, from: num
 }
 
 /** 5′ and 3′ at each end of each strand's row, inside the window. */
-function drawEndTags(ctx: CanvasRenderingContext2D, input: FrameInput, yTop: number, yBottom: number, halfChord: (y: number) => number): void {
+function drawEndTags(ctx: CanvasRenderingContext2D, input: FrameInput, yTop: number, yBottom: number, halfChord: (y: number) => number, behind = false): void {
   const { theme, width: W } = input;
   ctx.save();
   ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
@@ -747,7 +751,9 @@ function drawEndTags(ctx: CanvasRenderingContext2D, input: FrameInput, yTop: num
     ctx.textAlign = 'center';
     ctx.fillText(text, x, y + 0.5);
   };
-  for (const [y, left, right] of [[yTop, '5′', '3′'], [yBottom, '3′', '5′']] as const) {
+  // Seen from behind, the ends change sides.
+  const rows = behind ? [[yTop, '3′', '5′'], [yBottom, '5′', '3′']] as const : [[yTop, '5′', '3′'], [yBottom, '3′', '5′']] as const;
+  for (const [y, left, right] of rows) {
     const h = Math.min(halfChord(y), W / 2) - 22;
     if (h < 40) continue;
     tag(left, W / 2 - h, y);

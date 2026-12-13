@@ -29,7 +29,7 @@ export function App() {
   const [themeId, setThemeId] = useState('dark');
   const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0]!;
   const phone = useIsPhone();
-  const [roundPref, setRound] = useState(true);
+  const [roundPref, setRound] = useState(false); // the full window first; the round one is in ☰ More › Look
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);

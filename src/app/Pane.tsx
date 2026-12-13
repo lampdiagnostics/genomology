@@ -93,7 +93,7 @@ export function Pane(p: Props) {
   const pos = seq.circular ? wrapIndex(centre, n) : Math.min(Math.max(centre, 0), n - 1);
   const m = view.motion;
   const rollDeg = Math.round(((((view.roll * 180) / Math.PI) % 360) + 540) % 360 - 180);
-  const yawDeg = Math.round((view.yaw * 180) / Math.PI);
+  const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
   const atoms = (info?.level ?? 'Atoms') === 'Atoms';
   const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
   const many = !!opened && opened.contigs.length > 1;
@@ -291,9 +291,9 @@ export function Pane(p: Props) {
                 <span className="muted readout">{rollDeg}°</span>
               </div>
               <div className="row">
-                <button onClick={() => view.yawBy(-Math.PI / 2 - view.yaw, true)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
-                <button onClick={() => view.yawBy(-view.yaw, true)} disabled={yawDeg === 0}>Side-on</button>
-                <button onClick={() => view.yawBy(Math.PI / 2 - view.yaw, true)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
+                <button onClick={() => view.yawTo(-Math.PI / 2)} disabled={!atoms} title="Swing the 5′ end away: look along the molecule from its 3′ end">⤺ End-on</button>
+                <button onClick={() => view.yawTo(0)} disabled={yawDeg === 0}>Side-on</button>
+                <button onClick={() => view.yawTo(Math.PI / 2)} disabled={!atoms} title="Swing the 3′ end away: look along the molecule from its 5′ end">End-on ⤻</button>
                 <span className="muted readout">{yawDeg}°</span>
               </div>
 

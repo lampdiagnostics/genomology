@@ -43,14 +43,14 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 
 ## 4. Interaction (owner's preferences carried over from sp4cetime)
 
-- Round window; ☰ More › Look › Full window; phones always full screen.
+- **Full window by default** (owner, 12 Dec 2026; 0.1.0 opened round); ☰ More › Look › Round window; phones always full screen.
 - Controls condensed as in sp4cetime (owner, 12 Dec 2026): the title pill top left (name, Beta, position, Start); a row of round buttons top right (Home, ?, open, ☰ More; the four level buttons were tried and removed the same day: "the size can be zoomed with the trackpad and in the menu, that's enough"); the dock bottom centre (toward 5′, hold or move, toward 3′; a second press steps the pace); the scale bottom right (a button: the next scale out) with the True shape pill under it. Everything else is in ☰ More. H hides controls → labels → nothing. The four corner boxes of 0.1.0 and the eye are gone.
 - What is listed under the title is the user's choice (☰ More › Listed under the title). By default only the sequence's name. Not kept between visits.
 - **Option (Alt) is the one key that turns** (owner, 12 Dec 2026): Option + scroll or drag up and down turns the molecule about its own (horizontal) axis; the right button and Option + ↑ ↓ too.
-- **End-on** (owner, 12 Dec 2026): in the atom view only, Option + scroll or drag side to side (Option + ← →; ☰ More › Turn) swings it about the upright axis, up to 90° either way, "so that it can be seen head-on, with the base pairs appearing as time moves, or tail-on with the base pairs disappearing as time moves". The pair in the middle is the nearest one drawn; nearer ones are cut away; about 32 beyond it fade with distance and are drawn smaller (the only place the app uses perspective). The ruler and letters follow the axis and fade out past about 45°. Zooming out of the atom view eases it back side-on.
+- **End-on** (owner, 12 Dec 2026): in the atom view only, Option + scroll or drag side to side (Option + ← →; ☰ More › Turn) swings it about the upright axis, round and round with no stop (owner, same day: "can just spin around and around"; the first build stopped at 90°). Past a quarter turn it is seen from behind, and the ruler, letters and 5′/3′ tags run right to left. It was asked for "so that it can be seen head-on, with the base pairs appearing as time moves, or tail-on with the base pairs disappearing as time moves". The pair in the middle is the nearest one drawn; nearer ones are cut away; about 32 beyond it fade with distance and are drawn smaller (the only place the app uses perspective). The ruler and letters follow the axis and fade out past about 45°. Zooming out of the atom view eases it back side-on.
 - Also: A plain drag travels; ↑ ↓ zoom the width. Touch: one finger sideways travels, up or down zooms; two fingers moved together turn.
 - One gesture, one action; Space plays and pauses; every transition flies or tweens, never cuts (instant with reduced motion). **One exception** (owner, 12 Dec 2026): between Atoms and Base pairs the picture switches at once, at 10 px a base pair, "so that only one view is present on screen at a time": the atom view turns and swings end-on and the ladder does not. A change of sequence slides in from its side of the stack.
-- Every reload opens the same way: PhiX174, Dark, round, position 1, Atoms (size 30%) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
+- Every reload opens the same way: PhiX174, Dark, full window, position 1, Atoms (size 30%) in true shape, moving 5′→3′ at 2 bp/s. Home (0) returns to that view of whatever sequence is open.
 - Three looks: Dark, Bright (ink on paper), Colour.
 - The Width buttons set a matching height (true shape for atoms, a slim band for genes); scroll and pinch change width and height separately. (Choice made in 0.1.0 after trying width-only presets: zooming out left a band hundreds of times too tall. Easy to reverse.)
 
@@ -66,6 +66,6 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 - The genome is shown double-stranded; the virion carries the single (+) strand.
 - An opened file has no genes (FASTA does not carry them); GenBank files are not read yet. Nothing opened is kept between visits.
 - A FASTQ file of reads opens as its first 5,000 records; reads are not assembled or aligned.
-- End-on is for the atom view only, and the swing stops at 90°: the molecule cannot be turned right round to read it from behind.
+- The swing about the upright axis is for the atom view only.
 - At the Sequence level and in the stack's strips a real genome is close to one colour (its composition varies little); GC content as a line is on the roadmap.
 - No capture or paths yet (sp4cetime has both).

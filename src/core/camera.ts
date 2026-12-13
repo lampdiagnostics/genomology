@@ -14,12 +14,11 @@ export interface Camera {
   readonly pxPerAng: number;
   /** Turn about the helix axis, radians. */
   readonly roll: number;
-  /** Swing about the upright line through the middle of the window, radians, −π/2 … π/2:
-   * 0 is side-on; at ±π/2 the molecule is seen end-on. Used at the Atoms level only. */
+  /** Swing about the upright line through the middle of the window, radians, any angle:
+   * 0 is side-on, a quarter turn either way is end-on, half a turn is side-on from behind
+   * (the sequence then reads right to left). Used at the Atoms level only. */
   readonly yaw?: number;
 }
-
-export const MAX_YAW = Math.PI / 2;
 
 export const MAX_PX_PER_BP = 160;
 export const MIN_PX_PER_ANG = 0.6;
