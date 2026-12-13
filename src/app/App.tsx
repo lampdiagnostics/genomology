@@ -3,12 +3,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, minPxPerBp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
-import { levels } from '../core/lod';
+import { levelName, levels, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
-import { buildComposition, geneLanes, type Sequence } from '../core/sequence';
+import { buildComposition, geneLanes, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
-import { openSequenceFile, type OpenedFile } from './files';
+import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
 
@@ -18,12 +18,10 @@ export type Hidden = 0 | 1 | 2;
 export type HelpAt = 'top' | 'beta' | 'files';
 
 const openingPx = (): number => (window.innerWidth < 700 ? 26 : 34);
-const NO_CONTIGS: readonly Sequence[] = [];
 
 export function App() {
   const [opened, setOpened] = useState<OpenedFile | null>(null);
-  const [contigIndex, setContigIndex] = useState(0);
-  const seq = opened ? opened.contigs[contigIndex] ?? opened.contigs[0]! : DEFAULT_SEQUENCE;
+  const seq = opened ? opened.seq : DEFAULT_SEQUENCE;
   const comp = useMemo(() => buildComposition(seq), [seq]);
   const lanes = useMemo(() => geneLanes(seq), [seq]);
   const [themeId, setThemeId] = useState('dark');
@@ -43,7 +41,8 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Every visit opens the same way: the start of the sequence, atoms, true shape, moving 5′→3′.
-  // A sequence chosen later keeps the zoom, pace and (for the same molecule) the place.
+  // A single sequence opened later keeps the zoom and pace (and, if it is the same molecule, the place).
+  // A file of several opens on the whole of it, so that every one can be seen and chosen.
   const carry = useRef<{ view: ViewController; keepPlace: boolean } | null>(null);
   const view = useMemo(() => {
     const w = window.innerWidth;
@@ -52,16 +51,18 @@ export function App() {
     const prev = carry.current;
     carry.current = null;
     const visible = prev ? prev.view.visibleWidth : w;
-    const pxPerBp = prev ? clamp(prev.view.pxPerBp, minPxPerBp(n, seq.circular, visible), MAX_PX_PER_BP) : openingPx();
+    const lowest = minPxPerBp(n, seq.circular, visible);
+    const whole = !!seq.parts && !prev?.keepPlace;
+    const pxPerBp = whole ? lowest : prev ? clamp(prev.view.pxPerBp, lowest, MAX_PX_PER_BP) : openingPx();
     const v = new ViewController(n, seq.circular, {
-      centre: prev?.keepPlace ? clamp(prev.view.camera().centre, 0, n - 1) : 0,
+      centre: whole ? (n - 1) / 2 : prev?.keepPlace ? clamp(prev.view.camera().centre, 0, n - 1) : 0,
       pxPerBp,
-      pxPerAng: prev ? prev.view.pxPerAng : trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, h),
+      pxPerAng: whole ? presetPxPerAng('Whole', pxPerBp, h) : prev ? prev.view.pxPerAng : trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, h),
       speed: prev ? prev.view.motion.speed : 2,
     });
     if (prev) {
       v.roll = prev.view.roll;
-      v.motion = { ...v.motion, playing: prev.view.motion.playing };
+      v.motion = { ...v.motion, playing: whole ? false : prev.view.motion.playing };
       v.visibleWidth = visible;
     }
     v.width = w;
@@ -74,32 +75,39 @@ export function App() {
   const [, setVersion] = useState(0);
   useEffect(() => view.subscribe(() => setVersion((n) => n + 1)), [view]);
 
-  const pickContig = useCallback((index: number) => {
-    carry.current = { view: viewRef.current, keepPlace: false };
-    setContigIndex(index);
-  }, []);
-  const stepContig = useCallback((d: number) => {
-    if (!opened) return;
-    const next = clamp(contigIndex + d, 0, opened.contigs.length - 1);
-    if (next !== contigIndex) pickContig(next);
-  }, [opened, contigIndex, pickContig]);
+  // Choosing one of a file's sequences flies to it, whole, in the middle of the window.
+  const pickPart = useCallback((index: number) => {
+    const part = seq.parts?.[index];
+    if (!part) return;
+    const px = clamp((view.visibleWidth * 0.9) / part.length, view.minPx, MAX_PX_PER_BP);
+    view.flyTo(part.start + (part.length - 1) / 2, px);
+    view.heightTo(presetPxPerAng(px <= view.minPx * 1.05 ? 'Whole' : levelName(px), px, view.height));
+  }, [seq, view]);
+  const stepPart = useCallback((d: number) => {
+    if (!seq.parts) return;
+    const here = partIndexAt(seq, clamp(Math.round(view.centreNow()), 0, seq.bases.length - 1));
+    pickPart(clamp(here + d, 0, seq.parts.length - 1));
+  }, [seq, view, pickPart]);
   const setCircular = useCallback((circular: boolean) => {
-    if (!opened) return;
+    if (!opened || opened.seq.parts) return;
     carry.current = { view: viewRef.current, keepPlace: true };
-    setOpened({ ...opened, contigs: opened.contigs.map((c, k) => (k === contigIndex ? { ...c, circular } : c)) });
-  }, [opened, contigIndex]);
+    setOpened({ ...opened, seq: { ...opened.seq, circular } });
+  }, [opened]);
   const closeFile = useCallback(() => {
     setOpened(null);
-    setContigIndex(0);
     setNote(null);
   }, []);
 
-  const openFile = useCallback(async (file: File) => {
-    setNote({ text: `Opening ${file.name}…`, bad: false });
+  const openedRef = useRef(opened);
+  openedRef.current = opened;
+  const open = useCallback(async (files: readonly File[]) => {
+    if (files.length === 0) return;
+    setNote({ text: `Opening ${files.map((f) => f.name).join(', ')}…`, bad: false });
     try {
-      const f = await openSequenceFile(file);
-      carry.current = { view: viewRef.current, keepPlace: false };
-      setContigIndex(0);
+      const before = openedRef.current;
+      const f = await openFiles(files, before);
+      // Annotation laid on what is open keeps the view; a new sequence starts afresh.
+      carry.current = { view: viewRef.current, keepPlace: !!before && f.seq.bases === before.seq.bases };
       setOpened(f);
       setNote({ text: f.note, bad: false });
     } catch (err) {
@@ -138,8 +146,7 @@ export function App() {
       e.preventDefault();
       depth = 0;
       setDragging(false);
-      const file = e.dataTransfer?.files[0];
-      if (file) void openFile(file);
+      void open([...(e.dataTransfer?.files ?? [])]);
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -151,7 +158,7 @@ export function App() {
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
     };
-  }, [openFile]);
+  }, [open]);
 
   const cycleHidden = useCallback(() => setHidden((h) => ((h + 1) % 3) as Hidden), []);
   const onTap = useCallback(() => {
@@ -206,8 +213,8 @@ export function App() {
         case 'm': setMore((m) => !m); break;
         case 'o': chooseFile(); break;
         case '?': setHelp('top'); break;
-        case 'PageUp': case ',': stepContig(-1); break;
-        case 'PageDown': case '.': stepContig(1); break;
+        case 'PageUp': case ',': stepPart(-1); break;
+        case 'PageDown': case '.': stepPart(1); break;
         case 'Escape': setHelp(null); setMore(false); return;
         default: return;
       }
@@ -215,7 +222,7 @@ export function App() {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [view, cycleHidden, home, chooseFile, stepContig]);
+  }, [view, cycleHidden, home, chooseFile, stepPart]);
 
   const style = {
     '--bg': theme.background,
@@ -236,15 +243,14 @@ export function App() {
       <DnaCanvas
         view={view} seq={seq} comp={comp} lanes={lanes} theme={theme}
         round={round} labels={hidden < 2} atomSize={atomSize} shading={shading}
-        contigs={opened ? opened.contigs : NO_CONTIGS} contigIndex={contigIndex} longest={opened?.longest ?? seq.bases.length}
-        onPick={pickContig} onInfo={setInfo} onTap={onTap}
+        onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
-        opened={opened} contigIndex={contigIndex} pickContig={pickContig} setCircular={setCircular}
+        opened={opened} pickPart={pickPart} setCircular={setCircular}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />
       {note && hidden === 0 && (
@@ -254,16 +260,15 @@ export function App() {
         <div className="drop-veil" aria-hidden="true">
           <div className="drop-card">
             <b>Drop to open</b>
-            <span>FASTA or FASTQ · it stays on this computer</span>
+            <span>FASTA, FASTQ, GenBank or GFF · it stays on this computer</span>
           </div>
         </div>
       )}
       <input
-        ref={fileInput} type="file" hidden
-        accept=".fasta,.fa,.fna,.ffn,.fas,.fsa,.fastq,.fq,.gz,.txt,.seq"
+        ref={fileInput} type="file" hidden multiple
+        accept=".fasta,.fa,.fna,.ffn,.fas,.fsa,.fastq,.fq,.gbk,.gb,.gbff,.genbank,.gff,.gff3,.gz,.txt,.seq"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void openFile(f);
+          void open([...(e.target.files ?? [])]);
           e.target.value = '';
         }}
       />

@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RISE } from './helix';
 import { levelName, levels } from './lod';
-import { END_ON_DEPTH, ballScale, outline, pairVisibility, stackShare } from './render';
+import { END_ON_DEPTH, ballScale, barWidths, outline, pairVisibility } from './render';
 
-describe('the stack of sequences', () => {
-  it('draws the longest at full width, shorter ones shorter, and none longer', () => {
+describe('the bar of parts', () => {
+  it('fills its width, keeps longer parts no narrower than shorter ones, and none under the least when there is room', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 10_000_000 }), fc.integer({ min: 1, max: 10_000_000 }), (a, b) => {
-        const longest = Math.max(a, b);
-        expect(stackShare(longest, longest)).toBe(1);
-        expect(stackShare(Math.min(a, b), longest)).toBeLessThanOrEqual(1);
-        expect(stackShare(a, longest) >= stackShare(b, longest)).toBe(a >= b);
+      fc.property(fc.array(fc.integer({ min: 1, max: 10_000_000 }), { minLength: 2, maxLength: 40 }), (lengths) => {
+        const w = barWidths(lengths, 1000, 14);
+        expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1000, 6);
+        for (const x of w) expect(x).toBeGreaterThanOrEqual(14 - 1e-9);
+        lengths.forEach((a, i) => lengths.forEach((b, j) => {
+          if (a >= b) expect(w[i]!).toBeGreaterThanOrEqual(w[j]! - 1e-9);
+        }));
       }),
     );
+  });
+  it('still fills its width when there are too many parts for the least', () => {
+    const w = barWidths(new Array(500).fill(150), 1000, 14);
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1000, 6);
   });
 });
 

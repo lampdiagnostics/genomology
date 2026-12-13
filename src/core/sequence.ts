@@ -22,6 +22,34 @@ export interface Sequence {
   readonly circular: boolean;
   readonly bases: string;
   readonly genes: readonly Gene[];
+  /** A file of several sequences (contigs, a chromosome and its plasmids) laid end to end
+   * as one: where each begins and how long it is. Absent for a single sequence. Bases and
+   * genes are in the joined positions. */
+  readonly parts?: readonly Part[];
+}
+
+export interface Part {
+  readonly name: string;
+  readonly description: string;
+  /** Index of its first base in the joined sequence (0-based). */
+  readonly start: number;
+  readonly length: number;
+  /** What its file says of it; laid end to end, none of them goes round. */
+  readonly circular: boolean;
+}
+
+/** Which part holds index i (−1: none, or the sequence has no parts). */
+export function partIndexAt(seq: Sequence, i: number): number {
+  const parts = seq.parts;
+  if (!parts || i < 0 || i >= seq.bases.length) return -1;
+  let lo = 0;
+  let hi = parts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (parts[mid]!.start <= i) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 /** A span in base-pair indices, 0-based, half-open [start, end). end may exceed the
@@ -98,6 +126,18 @@ export function geneLanes(seq: Sequence): number[] {
     const shifts = seq.circular ? [-n, 0, n] : [0];
     return shifts.some((d) => a.start < b.end + d && b.start + d < a.end);
   };
+  if (!seq.circular) {
+    // Linear, in order of start: a lane is free once the last gene on it has ended.
+    const ends: number[] = [];
+    for (const k of order) {
+      const sp = spans[k]!;
+      let lane = 0;
+      while (lane < ends.length && ends[lane]! > sp.start) lane++;
+      ends[lane] = sp.end;
+      lanes[k] = lane;
+    }
+    return lanes;
+  }
   for (const k of order) {
     const s = spans[k]!;
     let lane = 0;
@@ -170,16 +210,6 @@ export function countRange(c: Composition, start: number, end: number): number[]
   prefixAt(c, start - lapsLo * n, lo);
   prefixAt(c, end - lapsHi * n, hi);
   for (let k = 0; k < 5; k++) out[k] = (lapsHi - lapsLo) * total[k]! + hi[k]! - lo[k]!;
-  return out;
-}
-
-/** A coarse picture of a whole sequence: counts of A, C, G, T, N in `bins` equal slices
- * (profile[k·5 + b]), for the small strips of the contig stack. One pass. */
-export function contigProfile(bases: string, bins: number): Uint32Array {
-  const n = bases.length;
-  const m = Math.max(1, Math.min(bins, n));
-  const out = new Uint32Array(m * 5);
-  for (let i = 0; i < n; i++) out[Math.floor((i * m) / n) * 5 + CODE[bases.charCodeAt(i) & 255]!]!++;
   return out;
 }
 

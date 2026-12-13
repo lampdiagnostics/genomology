@@ -10,8 +10,8 @@ import {
 } from './helix';
 import { levelName, levels, type LevelName } from './lod';
 import {
-  baseAt, complement, countRange, geneSpan, wrapIndex,
-  type Base, type Composition, type Sequence,
+  baseAt, complement, countRange, geneSpan, partIndexAt, wrapIndex,
+  type Base, type Composition, type Sequence, type Span,
 } from './sequence';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
@@ -42,8 +42,6 @@ export interface FrameInput {
    * with a dark edge, so the molecule's outline and the line between one base pair and the
    * next can be seen. */
   readonly shading: boolean;
-  /** The other sequences of an opened file, drawn small above and below this one. */
-  readonly stack?: Stack;
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -52,30 +50,8 @@ export const ATOM_SIZE_DEFAULT = 0.3;
 /** From this size up the balls overlap into solid shapes, and neighbouring nucleotides are shaded apart. */
 export const ATOM_SIZE_SOLID = 0.6;
 
-export interface StackItem {
-  /** Place in the file (0-based). */
-  readonly index: number;
-  readonly name: string;
-  readonly length: number;
-  /** contigProfile(): counts of A, C, G, T, N in equal slices. */
-  readonly profile: Uint32Array;
-}
-
-export interface Stack {
-  /** The neighbours to draw, nearest first, before and after the sequence in the middle. */
-  readonly before: readonly StackItem[];
-  readonly after: readonly StackItem[];
-  /** How many more there are beyond those given. */
-  readonly moreBefore: number;
-  readonly moreAfter: number;
-  /** Length of the longest sequence in the file (strip widths are relative to it). */
-  readonly longest: number;
-  /** A change of sequence in progress: rows still to slide, +1 … −1, 0 when at rest. */
-  readonly slide: number;
-}
-
-/** Where a small strip is on screen, so a click can choose it. */
-export interface StackHit {
+/** Where a part (one sequence of a file laid end to end) is on screen, so a click can choose it. */
+export interface PartHit {
   readonly index: number;
   readonly x0: number;
   readonly y0: number;
@@ -91,7 +67,7 @@ export interface FrameInfo {
   readonly stretch: number;
   /** Composition block size in base pairs, at the Sequence level. */
   readonly blockBp: number;
-  readonly stackHits: readonly StackHit[];
+  readonly partHits: readonly PartHit[];
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
@@ -103,8 +79,6 @@ const VDW_RADIUS = [1.7, 1.55, 1.52, 1.8];
 /** When the balls are large enough to merge, neighbouring nucleotides along a strand are told apart by this much
  * lighter and darker, so each one's outline can be followed where they stack. */
 const NEIGHBOUR_SHADE = 0.07;
-const STACK_ROW = 30;
-const STACK_MAX_ROWS = 4;
 /** Lightening of each element relative to carbon, in units of theme.elementShift. */
 const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
@@ -153,11 +127,17 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const flatFrom = yaw === 0 ? from : Math.min(edgeA, edgeB) - 2;
   const flatTo = yaw === 0 ? to : Math.max(edgeA, edgeB) + 2;
 
-  const slide = input.stack?.slide ?? 0;
-  if (slide !== 0) ctx.translate(0, slide * 40);
+  let partHits: PartHit[] = [];
   if (flat > 0.5) {
     drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - 20);
-    if (!input.seq.circular) drawEnds(ctx, flatInput, cy, R);
+    if (!input.seq.circular) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
+    if (input.seq.parts) {
+      const bottom = rowBottom + 22 + lv.genes * (laneCount * (GENE_LANE + 4) + 8);
+      partHits = drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, bottom);
+      // Zoomed out, a small sequence beside a large one is a sliver: the bar above gives every
+      // one a piece wide enough to see and to click. Its pieces come first, so they win a click.
+      if (lv.blocks > 0.5) partHits = [...drawPartBar(ctx, input, rowTop - 78, halfChord), ...partHits];
+    }
   }
 
   let blockBp = 1;
@@ -168,10 +148,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   if (input.labels && lv.letters > 0.001) drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.letters, yaw);
   if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
   drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
-  if (slide !== 0) ctx.translate(0, -slide * 40);
-  const stackHits = input.stack
-    ? drawStack(ctx, input, input.stack, rowTop - 62, rowBottom + 44 + lv.genes * (laneCount * (GENE_LANE + 4) + 8), halfChord)
-    : [];
 
   ctx.restore();
   if (round) {
@@ -181,7 +157,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
-  return { level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, stackHits };
+  return { level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, partHits };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -195,7 +171,17 @@ function drawRuler(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  for (const t of ticks(from, to, step, n, seq.circular)) {
+  // Laid end to end, each part is numbered from its own 1 (and only where there is room for numbers).
+  const all: { index: number; label: number; origin: boolean }[] = [];
+  if (seq.parts) {
+    for (let k = Math.max(0, partIndexAt(seq, Math.floor(from))); k < seq.parts.length; k++) {
+      const part = seq.parts[k]!;
+      if (part.start > to) break;
+      if (part.length * Math.abs(cam.pxPerBp) < 70) continue;
+      for (const t of ticks(from - part.start, to - part.start, step, part.length, false)) all.push({ ...t, index: t.index + part.start });
+    }
+  } else all.push(...ticks(from, to, step, n, seq.circular));
+  for (const t of all) {
     // A position's line runs through its base pair; the origin's line sits just before it.
     const x = Math.round(bpToX(cam, t.origin ? t.index - 0.5 : t.index, W)) + 0.5;
     ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.55) : theme.grid;
@@ -212,17 +198,62 @@ function drawRuler(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.setLineDash([]);
 }
 
-function drawEnds(ctx: CanvasRenderingContext2D, input: FrameInput, cy: number, R: number): void {
+function drawEnds(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, cy: number, R: number): void {
   const { camera: cam, theme, seq, width: W } = input;
   ctx.strokeStyle = theme.muted;
   ctx.lineWidth = 1.5;
-  for (const edge of [-0.5, seq.bases.length - 0.5]) {
+  const edges: number[] = [-0.5, seq.bases.length - 0.5];
+  // Where one part ends and the next begins (where parts are wide enough to tell apart).
+  if (seq.parts) {
+    for (let k = Math.max(1, partIndexAt(seq, Math.floor(from))); k < seq.parts.length; k++) {
+      const part = seq.parts[k]!;
+      if (part.start > to) break;
+      if (Math.min(part.length, seq.parts[k - 1]!.length) * Math.abs(cam.pxPerBp) >= 3) edges.push(part.start - 0.5);
+    }
+  }
+  for (const edge of edges) {
     const x = bpToX(cam, edge, W);
+    if (x < -2 || x > W + 2) continue;
     ctx.beginPath();
     ctx.moveTo(x, cy - R * 1.1);
     ctx.lineTo(x, cy + R * 1.1);
     ctx.stroke();
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Parts: the sequences of a file laid end to end. Each has its name and length above it
+// where there is room, the one in the middle of the window in ink. Returns where each is,
+// so a click can choose it.
+
+function drawParts(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, labelY: number, bottom: number): PartHit[] {
+  const { camera: cam, theme, seq, width: W } = input;
+  const parts = seq.parts ?? [];
+  const hits: PartHit[] = [];
+  const here = partIndexAt(seq, Math.round(cam.centre));
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  for (let k = Math.max(0, partIndexAt(seq, Math.floor(from))); k < parts.length; k++) {
+    const part = parts[k]!;
+    if (part.start > to) break;
+    const a = bpToX(cam, part.start - 0.5, W);
+    const b = bpToX(cam, part.start + part.length - 0.5, W);
+    const x0 = Math.max(Math.min(a, b), 0);
+    const x1 = Math.min(Math.max(a, b), W);
+    if (x1 - x0 < 2) continue;
+    hits.push({ index: k, x0, y0: labelY - 14, x1, y1: bottom });
+    if (!input.labels) continue;
+    ctx.font = `${k === here ? '600 ' : ''}11.5px ui-sans-serif, system-ui, sans-serif`;
+    const room = x1 - x0 - 12;
+    const full = `${part.name} · ${formatBp(part.length)}`;
+    const text = ctx.measureText(full).width <= room ? full : ctx.measureText(part.name).width <= room ? part.name : '';
+    if (!text) continue;
+    ctx.fillStyle = k === here ? theme.ink : theme.gridLabel;
+    ctx.fillText(text, (x0 + x1) / 2, labelY);
+  }
+  ctx.restore();
+  return hits;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -474,6 +505,8 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     for (const strand of [1, 2] as Strand[]) {
       const next = pos.get(i + NEXT_ON_STRAND[strand]);
       if (!next || !here.whole || !next.whole) continue;
+      // The end of one part is not joined to the start of the next.
+      if (seq.parts && partIndexAt(seq, i) !== partIndexAt(seq, i + NEXT_ON_STRAND[strand])) continue;
       const tHere = template(strand === 1 ? here.b1 : here.b2, strand);
       const tNext = template(strand === 1 ? next.b1 : next.b2, strand);
       const sHere = strand === 1 ? here.s1 : here.s2;
@@ -671,6 +704,13 @@ function drawBlocks(ctx: CanvasRenderingContext2D, input: FrameInput, from: numb
 // ---------------------------------------------------------------------------------------
 // Genes: labelled arrows on lanes under the molecule, pointing 5'→3' along their strand.
 
+const spanCache = new WeakMap<Sequence, Span[]>();
+function spansOf(seq: Sequence): Span[] {
+  let s = spanCache.get(seq);
+  if (!s) spanCache.set(seq, (s = seq.genes.map((g) => geneSpan(g, seq.bases.length))));
+  return s;
+}
+
 function drawGenes(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, top: number, alpha: number, visibleHalf: (y: number) => number): void {
   const { camera: cam, theme, seq, lanes, width: W } = input;
   const n = seq.bases.length;
@@ -680,8 +720,10 @@ function drawGenes(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
+  const spans = spansOf(seq);
   seq.genes.forEach((g, k) => {
-    const span = geneSpan(g, n);
+    const span = spans[k]!;
+    if (!seq.circular && (span.end < from - 1 || span.start > to + 1)) return;
     const laps = seq.circular ? [Math.floor((from - span.end) / n) + 1, Math.floor((to - span.start) / n)] : [0, 0];
     for (let lap = laps[0]!; lap <= laps[1]!; lap++) {
       const a = span.start + lap * n;
@@ -691,6 +733,12 @@ function drawGenes(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
       const y = top + (lanes[k] ?? 0) * (laneH + 4);
       const head = Math.min(9, (x1 - x0) * 0.4);
       const colour = theme.genes[k % theme.genes.length]!;
+      if (x1 - x0 < 3) {
+        // Too small for an arrow: a mark.
+        ctx.fillStyle = css(parseColour(colour), 0.88);
+        ctx.fillRect(x0, y, Math.max(1, x1 - x0), laneH);
+        continue;
+      }
       ctx.fillStyle = css(parseColour(colour), 0.88);
       ctx.beginPath();
       if (g.strand === 1) {
@@ -727,72 +775,64 @@ function drawGenes(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.restore();
 }
 
-// ---------------------------------------------------------------------------------------
-// The stack: the other sequences of an opened file as small strips above (those before
-// this one) and below (those after), each as long as its share of the longest, coloured by
-// its composition, with its name and length. Returns where each strip is, for clicks.
+/** Widths for the bar of parts: each in proportion to the square root of its length (a
+ * chromosome and a plasmid a thousand times shorter can both be seen), none narrower than
+ * `least` while there is room, all together `total` wide. */
+export function barWidths(lengths: readonly number[], total: number, least: number): number[] {
+  const roots = lengths.map((l) => Math.sqrt(Math.max(1, l)));
+  const sum = roots.reduce((a, b) => a + b, 0);
+  let w = roots.map((r) => (r / sum) * total);
+  if (least * lengths.length < total) {
+    // Raise the narrow ones to the least, and take the difference from the rest in proportion.
+    for (let pass = 0; pass < 8; pass++) {
+      const small = w.filter((x) => x <= least).length;
+      const rest = w.reduce((a, x) => a + (x > least ? x : 0), 0);
+      const scale = (total - small * least) / rest;
+      const next = w.map((x) => (x <= least ? least : x * scale));
+      const settled = next.every((x, k) => Math.abs(x - w[k]!) < 1e-9);
+      w = next;
+      if (settled) break;
+    }
+  }
+  return w;
+}
 
-function drawStack(
-  ctx: CanvasRenderingContext2D, input: FrameInput, stack: Stack, yAbove: number, yBelow: number,
-  halfChord: (y: number) => number,
-): StackHit[] {
-  const { theme, width: W, height: H } = input;
-  const hits: StackHit[] = [];
-  const nts = (['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x]));
+/** The bar of parts: every sequence of the file side by side in file order, the one in the
+ * middle of the window lit, names where they fit. */
+function drawPartBar(ctx: CanvasRenderingContext2D, input: FrameInput, y: number, halfChord: (y: number) => number): PartHit[] {
+  const { camera: cam, theme, seq, width: W } = input;
+  const parts = seq.parts ?? [];
+  const hits: PartHit[] = [];
+  const total = Math.min(halfChord(y + 8) * 2 - 80, W - 80, 1100);
+  if (total < 120 || parts.length < 2) return hits;
+  const GAP = parts.length > total / 6 ? 0 : 2;
+  const H = 16;
+  const widths = barWidths(parts.map((p) => p.length), total, 14);
+  const here = partIndexAt(seq, Math.round(cam.centre));
+  const accent = parseColour(theme.accent);
+  const plain = mix(parseColour(theme.background), parseColour(theme.ink), 0.26);
   ctx.save();
-  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+  ctx.font = '600 10.5px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  const row = (item: StackItem, y: number, fade: number): void => {
-    const room = Math.min(halfChord(y), W / 2) * 2 - 60;
-    if (room < 80) return;
-    const full = Math.min(room, 460);
-    const w = Math.max(10, full * stackShare(item.length, stack.longest));
-    const x0 = W / 2 - w / 2;
-    const bins = item.profile.length / 5;
-    ctx.globalAlpha = fade;
-    for (let k = 0; k < bins; k++) {
-      const c = item.profile.subarray(k * 5, k * 5 + 5);
-      ctx.fillStyle = css(weighted(nts, [c[0]!, c[1]!, c[2]!, c[3]!, c[4]!]));
-      ctx.fillRect(x0 + (k * w) / bins, y, w / bins + 0.4, 6);
+  ctx.textBaseline = 'middle';
+  let x = W / 2 - total / 2;
+  parts.forEach((part, k) => {
+    const w = widths[k]!;
+    const x0 = x;
+    x += w;
+    if (w - GAP < 0.5) return;
+    ctx.fillStyle = css(k === here ? accent : shade(plain, k % 2 ? 0.12 : -0.12));
+    ctx.beginPath();
+    ctx.roundRect(x0, y, Math.max(0.5, w - GAP), H, Math.min(4, (w - GAP) / 2));
+    ctx.fill();
+    if (w >= 2) hits.push({ index: k, x0, y0: y - 3, x1: x0 + w, y1: y + H + 3 });
+    if (input.labels && ctx.measureText(part.name).width <= w - GAP - 8) {
+      ctx.fillStyle = k === here ? theme.background : theme.ink;
+      ctx.fillText(part.name, x0 + (w - GAP) / 2, y + H / 2 + 0.5);
     }
-    if (input.labels) {
-      ctx.fillStyle = theme.gridLabel;
-      ctx.fillText(`${clip(ctx, item.name, room - 90)} · ${formatBp(item.length)}`, W / 2, y - 5);
-    }
-    hits.push({ index: item.index, x0: W / 2 - Math.max(w, 160) / 2, y0: y - 18, x1: W / 2 + Math.max(w, 160) / 2, y1: y + 10 });
-  };
-  const more = (count: number, y: number): void => {
-    if (count <= 0 || !input.labels) return;
-    ctx.globalAlpha = 0.7;
-    ctx.fillStyle = theme.muted;
-    ctx.fillText(`${formatInt(count)} more`, W / 2, y);
-  };
-  const shift = stack.slide * STACK_ROW;
-  const rowsAbove = Math.max(0, Math.min(STACK_MAX_ROWS, Math.floor((yAbove - 96) / STACK_ROW) + 1));
-  const rowsBelow = Math.max(0, Math.min(STACK_MAX_ROWS, Math.floor((H - 96 - yBelow) / STACK_ROW) + 1));
-  stack.before.slice(0, rowsAbove).forEach((item, j) => row(item, yAbove - j * STACK_ROW + shift, 1 - j * 0.16));
-  stack.after.slice(0, rowsBelow).forEach((item, j) => row(item, yBelow + j * STACK_ROW + shift, 1 - j * 0.16));
-  const shownAbove = Math.min(rowsAbove, stack.before.length);
-  const shownBelow = Math.min(rowsBelow, stack.after.length);
-  more(stack.moreBefore + stack.before.length - shownAbove, yAbove - shownAbove * STACK_ROW + 4);
-  more(stack.moreAfter + stack.after.length - shownBelow, yBelow + shownBelow * STACK_ROW + 2);
+  });
   ctx.restore();
   return hits;
-}
-
-/** A strip's width as a share of the longest sequence's. Lengths in one file differ by
- * thousands of times (a chromosome and a small plasmid), so the share is of the square
- * roots: a sequence a hundred times shorter is drawn a tenth as long. Its label gives the length. */
-export function stackShare(length: number, longest: number): number {
-  return Math.sqrt(Math.max(0, length) / Math.max(1, longest, length));
-}
-
-function clip(ctx: CanvasRenderingContext2D, text: string, room: number): string {
-  if (ctx.measureText(text).width <= room) return text;
-  let t = text;
-  while (t.length > 4 && ctx.measureText(`${t}…`).width > room) t = t.slice(0, -1);
-  return `${t}…`;
 }
 
 // ---------------------------------------------------------------------------------------

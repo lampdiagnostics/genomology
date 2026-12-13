@@ -11,7 +11,7 @@ import { useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
 import { ATOM_SIZE_MIN, type FrameInfo } from '../core/render';
-import { baseAt, complement, countRange, geneSpan, genesAt, wrapIndex, type Composition, type Sequence } from '../core/sequence';
+import { baseAt, complement, countRange, geneSpan, genesAt, partIndexAt, wrapIndex, type Composition, type Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
 import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
@@ -78,15 +78,16 @@ interface Props {
   help: HelpAt | null;
   setHelp: (h: HelpAt | null) => void;
   opened: OpenedFile | null;
-  contigIndex: number;
-  pickContig: (index: number) => void;
+  pickPart: (index: number) => void;
   setCircular: (c: boolean) => void;
   closeFile: () => void;
   chooseFile: () => void;
   home: () => void;
 }
 
-const CONTIG_OPTIONS = 400;
+const PART_OPTIONS = 400;
+/** More genes than this and the list becomes a box to type a name in. */
+const GENE_OPTIONS = 400;
 
 export function Pane(p: Props) {
   const { view, seq, comp, info, theme, phone, opened } = p;
@@ -98,7 +99,12 @@ export function Pane(p: Props) {
   const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
   const atoms = (info?.level ?? 'Atoms') === 'Atoms';
   const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
-  const many = !!opened && opened.contigs.length > 1;
+  // Laid end to end, positions are read out within the sequence the middle of the window is in.
+  const parts = seq.parts;
+  const partIndex = partIndexAt(seq, pos);
+  const part = parts?.[partIndex];
+  const local = part ? pos - part.start : pos;
+  const localLength = part ? part.length : n;
 
   // The scale: a round length of sequence, as wide on screen as it is drawn.
   const scaleBp = niceStep(view.pxPerBp, 64);
@@ -114,10 +120,10 @@ export function Pane(p: Props) {
   const line = (key: InfoKey): ReactNode => {
     switch (key) {
       case 'sequence':
-        return <span title={seq.description || undefined}>{seq.title}</span>;
+        return <span title={(part ? part.description : seq.description) || undefined}>{part ? part.name : seq.title}</span>;
       case 'contig':
         return opened ? (
-          <>{many ? `${formatInt(p.contigIndex + 1)} of ${formatInt(opened.contigs.length)} in ` : ''}{opened.fileName}</>
+          <>{parts ? `${formatInt(partIndex + 1)} of ${formatInt(parts.length)} in ` : ''}{opened.fileName}</>
         ) : (
           <span className="muted">the built-in example</span>
         );
@@ -132,13 +138,13 @@ export function Pane(p: Props) {
         );
       }
       case 'gene': {
-        if (seq.genes.length === 0) return <span className="muted">none marked in this file</span>;
+        if (seq.genes.length === 0) return <span className="muted">none marked (drop a .gff or .gbk)</span>;
         const genes = genesAt(seq, pos);
         return genes.length === 0 ? (
           <span className="muted">between genes</span>
         ) : (
-          genes.map((g, k) => (
-            <span key={g.name}>{k > 0 && ', '}<b>{g.name}</b>{!phone && <span className="muted"> {g.product}</span>}</span>
+          genes.slice(0, 3).map((g, k) => (
+            <span key={k}>{k > 0 && ', '}<b>{g.name}</b>{!phone && <span className="muted"> {g.product}</span>}</span>
           ))
         );
       }
@@ -151,12 +157,14 @@ export function Pane(p: Props) {
           </>
         );
       case 'whole': {
-        const c = countRange(comp, 0, n);
-        const gc = (c[1]! + c[2]!) / Math.max(1, n - c[4]!);
+        const a = part ? part.start : 0;
+        const c = countRange(comp, a, a + localLength);
+        const gc = (c[1]! + c[2]!) / Math.max(1, localLength - c[4]!);
+        const circle = part ? part.circular : seq.circular;
         return (
           <span className="muted">
-            {formatBp(n)} · {seq.circular ? 'circular' : 'linear'} · GC {Math.round(gc * 1000) / 10}%
-            {seq.genes.length > 0 && ` · ${seq.genes.length} genes`}
+            {formatBp(localLength)} · {circle ? 'circular' : 'linear'} · GC {Math.round(gc * 1000) / 10}%
+            {seq.genes.length > 0 && ` · ${formatInt(seq.genes.length)} genes${parts ? ' in the file' : ''}`}
           </span>
         );
       }
@@ -184,7 +192,7 @@ export function Pane(p: Props) {
               <button className="beta" onClick={() => p.setHelp('beta')} title="About this beta" aria-label="Beta: about this beta">Beta</button>
             </h1>
             <div className="readout">
-              <b>{formatInt(pos + 1)}</b> <span className="muted">of {formatInt(n)}</span>
+              <b>{formatInt(local + 1)}</b> <span className="muted">of {formatInt(localLength)}</span>
             </div>
             {lines.length > 0 && (
               <dl>
@@ -225,23 +233,23 @@ export function Pane(p: Props) {
           {p.more && (
             <aside className="box panel" aria-label="More">
               <h2>Sequence</h2>
-              <div className="panel-name">{seq.title}</div>
+              <div className="panel-name">{part ? `${part.name} · ${seq.title}` : seq.title}</div>
               <div className="row wrap">
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
               </div>
-              <p className="hint">Or drop a .fasta or .fastq file anywhere on the window. It is read here and sent nowhere.</p>
-              {many && opened && (
+              <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
+              {parts && (
                 <div className="row">
-                  <select aria-label="Sequence in this file" value={Math.min(p.contigIndex, CONTIG_OPTIONS)} onChange={(e) => p.pickContig(Number(e.target.value))}>
-                    {opened.contigs.slice(0, CONTIG_OPTIONS).map((c, k) => (
-                      <option key={k} value={k}>{k + 1} · {c.name} ({formatBp(c.bases.length)})</option>
+                  <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => p.pickPart(Number(e.target.value))}>
+                    {parts.slice(0, PART_OPTIONS).map((c, k) => (
+                      <option key={k} value={k}>{k + 1} · {c.name} ({formatBp(c.length)})</option>
                     ))}
-                    {p.contigIndex >= CONTIG_OPTIONS && <option value={CONTIG_OPTIONS}>{p.contigIndex + 1} · {seq.name}</option>}
+                    {partIndex >= PART_OPTIONS && part && <option value={PART_OPTIONS}>{partIndex + 1} · {part.name}</option>}
                   </select>
                 </div>
               )}
-              {opened && (
+              {opened && !parts && (
                 <label className="check">
                   <input type="checkbox" checked={seq.circular} onChange={(e) => p.setCircular(e.target.checked)} /> A circle
                   <span className="muted"> (goes round and round)</span>
@@ -249,25 +257,24 @@ export function Pane(p: Props) {
               )}
 
               <h2>Go to</h2>
-              <GoTo view={view} seq={seq} />
-              {seq.genes.length > 0 && (
+              <GoTo view={view} seq={seq} offset={part ? part.start : 0} length={localLength} />
+              {seq.genes.length > 0 && seq.genes.length <= GENE_OPTIONS && (
                 <div className="row">
                   <select
                     aria-label="Go to a gene" value=""
                     onChange={(e) => {
-                      const g = seq.genes.find((x) => x.name === e.target.value);
-                      if (!g) return;
-                      const s = geneSpan(g, n);
-                      view.flyTo(s.start, Math.min(view.pxPerBp, (view.width * 0.8) / (s.end - s.start)));
+                      const g = seq.genes[Number(e.target.value)];
+                      if (e.target.value !== '' && g) flyToGene(view, seq, g);
                     }}
                   >
                     <option value="">Go to a gene…</option>
-                    {seq.genes.map((g) => (
-                      <option key={g.name} value={g.name}>{g.name} · {g.product} ({formatInt(geneSpan(g, n).end - geneSpan(g, n).start)} bp)</option>
+                    {seq.genes.map((g, k) => (
+                      <option key={k} value={k}>{g.name}{g.product && ` · ${g.product}`} ({formatInt(geneSpan(g, n).end - geneSpan(g, n).start)} bp)</option>
                     ))}
                   </select>
                 </div>
               )}
+              {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} />}
 
               <h2>Width</h2>
               <div className="row wrap">
@@ -334,13 +341,49 @@ export function Pane(p: Props) {
   );
 }
 
-function GoTo({ view, seq }: { view: ViewController; seq: Sequence }) {
+function flyToGene(view: ViewController, seq: Sequence, g: Sequence['genes'][number]): void {
+  const s = geneSpan(g, seq.bases.length);
+  view.flyTo((s.start + s.end - 1) / 2, Math.min(view.pxPerBp, (view.visibleWidth * 0.8) / (s.end - s.start)));
+}
+
+/** For a genome's thousands of genes: type a name (or the start of one, or of its product). */
+function GoToGene({ view, seq }: { view: ViewController; seq: Sequence }) {
+  const [text, setText] = useState('');
+  const [missed, setMissed] = useState(false);
+  const go = (): void => {
+    const t = text.trim().toLowerCase();
+    if (!t) return;
+    const g =
+      seq.genes.find((x) => x.name.toLowerCase() === t) ??
+      seq.genes.find((x) => x.name.toLowerCase().startsWith(t)) ??
+      seq.genes.find((x) => x.product.toLowerCase().includes(t));
+    setMissed(!g);
+    if (g) flyToGene(view, seq, g);
+  };
+  return (
+    <form
+      className="row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go();
+      }}
+    >
+      <label className="muted" htmlFor="gotogene">Gene</label>
+      <input id="gotogene" placeholder="name or product" value={text} onChange={(e) => { setText(e.target.value); setMissed(false); }} size={12} aria-invalid={missed} />
+      <button type="submit">Go</button>
+      {missed && <span className="muted" role="status">not found</span>}
+    </form>
+  );
+}
+
+/** Go to a position, counted within the sequence the window is in (offset: where that one starts). */
+function GoTo({ view, seq, offset, length }: { view: ViewController; seq: Sequence; offset: number; length: number }) {
   const [text, setText] = useState('');
   const n = seq.bases.length;
   const go = (): void => {
     const v = parseInt(text.replace(/[,\s_]/g, ''), 10);
     if (!Number.isFinite(v)) return;
-    const target = seq.circular ? wrapIndex(v - 1, n) : Math.min(Math.max(v - 1, 0), n - 1);
+    const target = seq.circular ? wrapIndex(v - 1, n) : offset + Math.min(Math.max(v - 1, 0), length - 1);
     // Go the short way round a circle.
     const here = view.centreNow();
     let c = target;
@@ -359,7 +402,7 @@ function GoTo({ view, seq }: { view: ViewController; seq: Sequence }) {
       }}
     >
       <label className="muted" htmlFor="goto">Position</label>
-      <input id="goto" inputMode="numeric" placeholder={`1 – ${formatInt(n)}`} value={text} onChange={(e) => setText(e.target.value)} size={10} />
+      <input id="goto" inputMode="numeric" placeholder={`1 – ${formatInt(length)}`} value={text} onChange={(e) => setText(e.target.value)} size={10} />
       <button type="submit">Go</button>
     </form>
   );

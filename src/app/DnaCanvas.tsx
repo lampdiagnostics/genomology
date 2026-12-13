@@ -8,9 +8,8 @@
 
 import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
-import { ease } from '../core/motion';
-import { drawFrame, type FrameInfo, type Stack, type StackHit, type StackItem } from '../core/render';
-import { contigProfile, type Composition, type Sequence } from '../core/sequence';
+import { drawFrame, type FrameInfo, type PartHit } from '../core/render';
+import type { Composition, Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
 import type { ViewController } from './view';
@@ -25,10 +24,7 @@ interface Props {
   labels: boolean;
   atomSize: number;
   shading: boolean;
-  /** Every sequence of the opened file (one or none: no stack). */
-  contigs: readonly Sequence[];
-  contigIndex: number;
-  longest: number;
+  /** A click on one of a file's sequences, when zoomed out far enough to tell them apart. */
   onPick: (index: number) => void;
   onInfo: (info: FrameInfo) => void;
   onTap: () => void;
@@ -36,34 +32,12 @@ interface Props {
 
 type Lock = 'none' | 'pan' | 'roll' | 'yaw' | 'width' | 'height';
 
-const PROFILE_BINS = 64;
-const NEIGHBOURS = 4;
-const SLIDE_MS = 450;
-const profiles = new WeakMap<Sequence, Uint32Array>();
-function profileOf(s: Sequence): Uint32Array {
-  let p = profiles.get(s);
-  if (!p) profiles.set(s, (p = contigProfile(s.bases, PROFILE_BINS)));
-  return p;
-}
-const item = (contigs: readonly Sequence[], index: number): StackItem => {
-  const s = contigs[index]!;
-  return { index, name: s.name, length: s.bases.length, profile: profileOf(s) };
-};
-
 export function DnaCanvas(props: Props) {
-  const { view, seq, contigIndex } = props;
+  const { view, seq } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef(props);
   live.current = props;
-  const hits = useRef<readonly StackHit[]>([]);
-  // A change of sequence slides in from the side of the stack it came from.
-  const slide = useRef({ dir: 0, t0: 0 });
-  const lastIndex = useRef(contigIndex);
-  if (lastIndex.current !== contigIndex) {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    slide.current = { dir: reduced ? 0 : Math.sign(contigIndex - lastIndex.current), t0: performance.now() };
-    lastIndex.current = contigIndex;
-  }
+  const hits = useRef<readonly PartHit[]>([]);
 
   // Frame loop.
   useEffect(() => {
@@ -91,31 +65,11 @@ export function DnaCanvas(props: Props) {
       const p = live.current;
       view.visibleWidth = p.round ? Math.min(w, h) - 12 : w;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      let stack: Stack | undefined;
-      if (p.contigs.length > 1) {
-        const i = p.contigIndex;
-        const before: StackItem[] = [];
-        const after: StackItem[] = [];
-        for (let k = 1; k <= NEIGHBOURS; k++) {
-          if (i - k >= 0) before.push(item(p.contigs, i - k));
-          if (i + k < p.contigs.length) after.push(item(p.contigs, i + k));
-        }
-        const u = slide.current.dir === 0 ? 1 : Math.min(1, (t0 - slide.current.t0) / SLIDE_MS);
-        if (u >= 1) slide.current.dir = 0;
-        stack = {
-          before, after,
-          moreBefore: Math.max(0, i - NEIGHBOURS),
-          moreAfter: Math.max(0, p.contigs.length - 1 - i - NEIGHBOURS),
-          longest: p.longest,
-          slide: slide.current.dir * (1 - ease(u)),
-        };
-      }
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
         lanes: p.lanes, round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
-        ...(stack ? { stack } : {}),
       });
-      hits.current = info.stackHits;
+      hits.current = info.partHits;
       if (t0 - lastInfo > 120) {
         lastInfo = t0;
         p.onInfo(info);
@@ -148,8 +102,9 @@ export function DnaCanvas(props: Props) {
       const b = ps[1] ?? a;
       return { x: Math.abs(a.x - b.x), y: Math.abs(a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
     };
-    const hitAt = (x: number, y: number): StackHit | undefined =>
-      hits.current.find((h) => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
+    // A file's sequences can be chosen once they are small enough to see whole: from the Sequence level out.
+    const hitAt = (x: number, y: number): PartHit | undefined =>
+      levels(view.pxPerBp).blocks > 0.5 ? hits.current.find((h) => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) : undefined;
     const down = (e: PointerEvent): void => {
       canvas.setPointerCapture(e.pointerId);
       const r = canvas.getBoundingClientRect();
@@ -167,7 +122,11 @@ export function DnaCanvas(props: Props) {
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
       if (!pointers.has(e.pointerId)) {
-        canvas.style.cursor = hitAt(x, y) ? 'pointer' : '';
+        const over = hitAt(x, y);
+        canvas.style.cursor = over ? 'pointer' : '';
+        // The name of the sequence under the pointer, for those too small to carry a label.
+        const name = over ? live.current.seq.parts?.[over.index]?.name ?? '' : '';
+        if (canvas.title !== name) canvas.title = name;
         return;
       }
       pointers.set(e.pointerId, { x, y });

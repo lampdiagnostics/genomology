@@ -76,14 +76,16 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         </p>
         <h3 id="about-files">Your own sequences</h3>
         <p>
-          Drop a <b>FASTA</b> or <b>FASTQ</b> file anywhere on the window, or press the open button (O). A
-          bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read by
-          your browser and is sent nowhere.
+          Drop files anywhere on the window, or press the open button (O). A bacterial genome of 10 MB
+          opens in a fraction of a second; .gz files open too. Files are read by your browser and are
+          sent nowhere.
         </p>
         <ul>
-          <li>If the file holds several sequences (contigs, a chromosome and its plasmids), the one you are in lies across the middle and the others wait above and below as small strips, drawn shorter the shorter it is (on a square-root scale, so a small plasmid can still be seen beside a chromosome). Click a strip, or press Page Up and Page Down (or , and .), to bring one to the middle.</li>
-          <li>A file does not say where the genes are, so none are drawn. Letters other than A, C, G and T are shown as N.</li>
-          <li>A sequence is taken to be linear unless its header says it is circular; ☰ More › Sequence › A circle changes that.</li>
+          <li><b>FASTA</b> or <b>FASTQ</b>: the sequence. <b>GenBank</b> (.gbk, .gb): the sequence with its genes. <b>GFF</b> with the sequence inside it (as Prokka and Bakta write it): the same. A <b>GFF</b> alone adds genes to the sequence that is already open, matching by name; a FASTA and its GFF can be dropped together.</li>
+          <li>Genes are the coding sequences and RNA genes (CDS, rRNA, tRNA and the like), named by gene name, or locus tag where there is none. ☰ More › Go to finds one by name or product.</li>
+          <li>If the file holds several sequences (contigs, a chromosome and its plasmids), they are laid end to end in the file's order, each numbered from its own 1, with a line where one ends and the next begins. The file opens on the whole of it. Zoomed out, a bar above shows every one side by side (on a square-root scale, so a small plasmid can still be seen beside a chromosome): click one there, or on the molecule, or press Page Up and Page Down (, and .), to fly to it.</li>
+          <li>Laid end to end, the molecule is drawn straight through from one sequence to the next, but they are not joined: the line marks the break, and at the atom level the backbone is left open there. None of them goes round and round, even one its file calls circular; a file with a single sequence still does.</li>
+          <li>Letters other than A, C, G and T are shown as N. A single sequence is taken to be linear unless its file says it is circular; ☰ More › Sequence › A circle changes that.</li>
           <li>From a FASTQ file only the bases are used. A file of sequencing reads opens as its first 5,000 reads.</li>
         </ul>
         <h3 id="about-beta">About this beta</h3>

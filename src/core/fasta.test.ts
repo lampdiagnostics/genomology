@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { parseSequenceFile, recordToSequence, saysCircular } from './fasta';
-import { buildComposition, contigProfile, countRange } from './sequence';
+import { buildComposition, countRange } from './sequence';
 
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
 
@@ -70,8 +70,6 @@ describe('sequence files', () => {
     expect(comp.marks.byteLength).toBeLessThan(seq.bases.length / 2);
     const all = countRange(comp, 0, seq.bases.length);
     expect(all.reduce((a, b) => a + b, 0)).toBe(seq.bases.length);
-    const prof = contigProfile(seq.bases, 48);
-    expect(prof.reduce((a, b) => a + b, 0)).toBe(seq.bases.length);
     expect(ms).toBeLessThan(3000); // a slow test machine; a laptop takes about a tenth of a second
   });
 });
