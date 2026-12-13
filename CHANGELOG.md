@@ -5,7 +5,9 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 ## Unreleased (0.2.0, on `dev`)
 
 - **Open your own sequence:** drop a FASTA or FASTQ file anywhere on the window, or press the open button (O). A bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read in your browser and sent nowhere.
-- **The whole sequence as a wheel:** zoom right out and the molecule curls into a wheel standing in the window, the position in the title at its top. Drag it round, or flick it and it spins on and slows to a stop. A circular sequence closes the wheel; a linear one, or a file's sequences end to end, leaves a gap. Genes ride inside the rim.
+- **The whole sequence as a wheel:** zoom right out and the molecule curls into a wheel standing in the window, the position in the title at its top. Drag it round, or flick it and it spins on and slows to a stop. The rim is always closed. Genes ride inside it.
+- **Tilt the wheel:** Option + scroll or drag on the standing wheel turns it in space, sideways about its upright axis and up and down about its level one, as far as edge-on and right round. Tilted, it is a hoop with a face, a back and a tread, and it still spins under a drag or a flick.
+- **A circle by default:** a sequence you open is taken as a circle unless its file says it is linear (☰ More › Sequence › A circle changes it). A file of several sequences goes round and round as one wheel.
 - **? How to is shorter** (one line a point) and has moved into ☰ More.
 - **Genes from your own files:** drop a GenBank file (.gbk), or a GFF with its sequence inside, and the genes are drawn; drop a GFF alone and its genes are laid on the sequence that is open (a FASTA and its GFF can be dropped together). ☰ More › Go to finds a gene by name or product.
 - **Several sequences in one file lie end to end:** contigs, or a chromosome and its plasmids, follow one another along the molecule in the file's order, each numbered from its own 1, with a line between them. The file opens on the whole of it; zoomed out, a bar above shows every one side by side. Click one, or press Page Up and Page Down, to fly to it.

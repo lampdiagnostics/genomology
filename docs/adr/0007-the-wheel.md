@@ -22,3 +22,14 @@ Zoomed out, the sequence was a straight band across the window. The owner: "Try 
 - A linear sequence, and a file of several, stop at their ends when spun; only a circular one goes round and round.
 - At the Sequence level a small circular sequence is seen as an arc; composition blocks are quads along the rim, not exact annular sectors (they are under 4 px wide).
 - Frame time with a 4.85 Mb genome and 4,489 genes standing as a wheel: about 19 ms on the test machine (two cores, no GPU).
+
+## Amendment, 12 December 2026 (later): closed, circular by default, and tilted
+
+The owner, on seeing it: "Looks beautiful. Make the molecule circular by default (no gap between start and end). Make it so the zoomed out circle can also be rotated around its vertical and horizontal axis, so it can literally look like Bob Barker and the Price is Right contestant standing on either side of the spinning genome wheel."
+
+- **No gap.** The rim is the sequence's length exactly; a linear sequence's last base meets its first at a line. (`WHEEL_GAP` is gone.)
+- **Circular by default.** A FASTA record is a circle unless its header says linear (`saysLinear`); a GenBank record follows its LOCUS line, and is a circle if that does not say. This reverses 0005's "linear unless the header says circular", at the owner's word: the molecules this is for are almost all circles. The tick box in ☰ More stays. A file of several sequences is one circular `Sequence`: travel, spin and Page Up / Page Down go round from the last part to the first (`partsIn` gives each part once per lap in view; `partIndexAt` wraps).
+- **Tilt.** `Camera.tilt` (yaw about the upright axis through the hub, pitch about the level one; any angles) is applied by `tiltPoint` to every point of the rim, with a mild perspective (the eye five radii off). It is multiplied by `standing`, so only a wheel that is whole in the window tilts. Face-on (0, 0) nothing changes, to the pixel.
+- **Thickness.** A flat ring vanishes edge-on. Tilted, the rim is a hoop as thick as it is wide: for each block, the face (as face-on), the same behind (darker), and an outer and inner tread, six quads painted from the farthest to the nearest. Genes on the far half are drawn before the hoop and those on the near half after it; their names are left off.
+- **By hand.** Option + scroll or drag tilts (both ways at once; Option + arrows in steps of 15°); Level and Home put it face-on. A drag on a tilted wheel turns it along the rim where it was taken hold of (the screen direction of the nearest rim point per radian); a flick spins it as before. A tilted rim is not clicked on for its parts; the bar in the hub is.
+- **Cost.** Tilted, the 4.85 Mb test genome draws in about 34 ms a frame on the test machine (about 3,000 quads sorted and filled), against 19 ms face-on.
