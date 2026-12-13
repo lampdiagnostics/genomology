@@ -68,7 +68,8 @@ export function DnaCanvas(props: Props) {
       view.height = h;
       const p = live.current;
       view.visibleWidth = p.round ? Math.min(w, h) - 12 : w;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // (The magnifier enlarges the finished picture; nothing about what is drawn changes.)
+      ctx.setTransform(dpr * view.mag, 0, 0, dpr * view.mag, dpr * view.magX, dpr * view.magY);
       const info = drawFrame(ctx, {
         width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
         round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading,
@@ -138,7 +139,8 @@ export function DnaCanvas(props: Props) {
     const down = (e: PointerEvent): void => {
       canvas.setPointerCapture(e.pointerId);
       const r = canvas.getBoundingClientRect();
-      pointers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
+      const [lx, ly] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
+      pointers.set(e.pointerId, { x: lx, y: ly });
       const cam = view.camera();
       const s = spans();
       const first = [...pointers.values()][0]!;
@@ -154,8 +156,8 @@ export function DnaCanvas(props: Props) {
     };
     const move = (e: PointerEvent): void => {
       const r = canvas.getBoundingClientRect();
-      const x = e.clientX - r.left;
-      const y = e.clientY - r.top;
+      view.pointer = [e.clientX - r.left, e.clientY - r.top]; // (where the magnifier magnifies about)
+      const [x, y] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
       if (!pointers.has(e.pointerId)) {
         const over = hitAt(x, y);
         canvas.style.cursor = over ? 'pointer' : '';
@@ -261,7 +263,7 @@ export function DnaCanvas(props: Props) {
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
       const r = canvas.getBoundingClientRect();
-      const x = e.clientX - r.left;
+      const [x, py] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
@@ -274,7 +276,7 @@ export function DnaCanvas(props: Props) {
         // fingers go (along the rim there). With the pointer off the rim (in the hub, or outside
         // the wheel) scrolling zooms, as it does everywhere else; so do a pinch and a mouse's wheel.
         else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)
-          && (spinBy = rimTangent(wheelRef.current!, x, e.clientY - r.top)).away <= 2 * P_RADIUS * view.pxPerAng + 28) {
+          && (spinBy = rimTangent(wheelRef.current!, x, py)).away <= 2 * P_RADIUS * view.pxPerAng + 28) {
           wheelLock = 'spin';
         }
         else if (e.ctrlKey) wheelLock = 'width';

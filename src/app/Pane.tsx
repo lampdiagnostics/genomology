@@ -110,8 +110,9 @@ export function Pane(p: Props) {
   const localLength = part ? part.length : n;
 
   // The scale: a round length of sequence, as wide on screen as it is drawn.
-  const scaleBp = niceStep(view.pxPerBp, 64);
-  const scalePx = Math.min(180, scaleBp * view.pxPerBp);
+  const scaleBp = niceStep(view.pxPerBp * view.mag, 64);
+  // (Under the magnifier the same stretch is that many times longer on the screen.)
+  const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag);
   const nextScale = (): void => {
     const whole = view.wholePx;
     const stops = WIDTH_PRESETS.filter((z) => z.pxPerBp > whole * 1.25).map((z) => ({ name: z.name as LevelName | 'Whole', px: z.pxPerBp }));
@@ -229,6 +230,7 @@ export function Pane(p: Props) {
               <div><dt>{wheel ? 'Scroll off the rim, pinch, W S' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
               <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
+              <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
               <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · round to the left and right · up and down</dd></div>
               <div><dt>{wheel ? 'Swipe on the rim, arrows' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or drag, or flick)' : 'travel along the sequence'}</dd></div>
             </dl>
@@ -240,6 +242,11 @@ export function Pane(p: Props) {
               <span className="scale-text">{formatBp(scaleBp)} · {formatLength(scaleBp * RISE)}</span>
             </button>
             {!trueNow && info && <span className="stretch-note">{stretchText(info.stretch)}</span>}
+            {view.mag > 1 && (
+              <button className="stretch-note mag-note" onClick={() => view.magnifyReset()} title="Back to 1:1 (X, or Home)">
+                magnified ×{view.mag < 10 ? view.mag.toFixed(1) : Math.round(view.mag)} · back to 1:1
+              </button>
+            )}
           </div>
 
           {p.more && (

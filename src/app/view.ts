@@ -11,6 +11,9 @@ interface Tween { from: number; to: number; t0: number; dur: number }
 const reducedMotion = (): boolean =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The most the magnifier enlarges. */
+export const MAX_MAG = 12;
+
 export class ViewController {
   motion: Motion;
   pxPerBp: number;
@@ -20,6 +23,14 @@ export class ViewController {
   height = 800;
   /** Width of the part of the window that shows the molecule (the round window's diameter). */
   visibleWidth = 1000;
+  /** The magnifier: the whole picture drawn `mag` times larger, as through a glass, moved by
+   * (magX, magY) px so that the part wanted is in the window. It changes nothing about what
+   * is drawn (the level of detail, the view, the position): only how large it is shown. */
+  mag = 1;
+  /** Where the pointer last was over the picture (window px), if it has been. */
+  pointer: [number, number] | null = null;
+  magX = 0;
+  magY = 0;
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
   private rollTw: Tween | null = null;
@@ -42,6 +53,28 @@ export class ViewController {
   }
   private changed(): void {
     for (const fn of this.listeners) fn();
+  }
+
+  /** Magnify by `factor` about window point (x, y), which stays where it is. Never below 1:1,
+   * and never so that the picture leaves a gap at the window's edge. */
+  magnifyAbout(factor: number, x: number, y: number): void {
+    const to = clamp(this.mag * factor, 1, MAX_MAG);
+    const ux = (x - this.magX) / this.mag;
+    const uy = (y - this.magY) / this.mag;
+    this.mag = to < 1.004 ? 1 : to;
+    this.magX = clamp(x - ux * this.mag, this.width * (1 - this.mag), 0);
+    this.magY = clamp(y - uy * this.mag, this.height * (1 - this.mag), 0);
+    this.changed();
+  }
+  magnifyReset(): void {
+    this.mag = 1;
+    this.magX = 0;
+    this.magY = 0;
+    this.changed();
+  }
+  /** The place in the picture as drawn at 1:1 that is under window point (x, y). */
+  toPicture(x: number, y: number): [number, number] {
+    return [(x - this.magX) / this.mag, (y - this.magY) / this.mag];
   }
 
   /** The widest view: the whole sequence as a wheel standing in the window. */
@@ -246,6 +279,7 @@ export class ViewController {
   /** Home: the opening screen. Position 1, the given width in its true shape, level, moving 5′→3′ at 2 bp/s. */
   home(pxPerBp: number): void {
     this.motion = { ...this.motion, speed: 2, playing: true };
+    this.magnifyReset();
     this.flyToStart(pxPerBp);
     this.heightTo(trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, this.height));
     this.resetRoll();

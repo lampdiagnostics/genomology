@@ -14,7 +14,9 @@ import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the view turns (radians a second). */
-const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f'];
+const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
+/** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
+const MAGNIFY_RATE = 1.3;
 const FLY_ZOOM = 1.1;
 const FLY_TURN = 1.0;
 
@@ -177,7 +179,7 @@ export function App() {
   }, [more]);
   const home = useCallback(() => view.home(openingPx()), [view]);
 
-  // Flying. While W, S, A, D, R or F is held the viewer moves: W nearer and S farther (the
+  // Flying, and the magnifier (Z and X, below). While W, S, A, D, R or F is held the viewer moves: W nearer and S farther (the
   // width zoom), A and D round to the left and the right (yaw), R up and F down (roll). The
   // molecule is not moved along: the base pair in the title stays. Shift flies three times as fast.
   useEffect(() => {
@@ -196,6 +198,9 @@ export function App() {
       if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
       if (round) view.yawBy(FLY_TURN * round * dt);
       if (up) view.rollBy(-FLY_TURN * up * dt);
+      // The magnifier: the picture as it is, larger or smaller about the pointer.
+      const glass = (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0);
+      if (glass) view.magnifyAbout(Math.exp(MAGNIFY_RATE * glass * dt), ...(view.pointer ?? [view.width / 2, view.height / 2]));
       frame = held.size > 0 ? requestAnimationFrame(fly) : 0;
     };
     const down = (e: KeyboardEvent): void => {

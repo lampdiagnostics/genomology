@@ -22,3 +22,9 @@ sp4cetime 0.5.0 replaced its four corner boxes with a small title pill, a row of
 - There is no touch gesture for end-on yet (☰ More › Turn has buttons).
 - At full atom size about seven times as many pixels are painted at the Atoms level; adaptive resolution (DnaCanvas) covers slow machines.
 - A bug found on the way: ball radii in 0.1.0 were multiplied by the atom's index in its template instead of the zoom scale (a shadowed variable). Fixed.
+
+## Amendment, 12 December 2026: the magnifier
+
+The owner: "I need a way to just zoom in on the current view, without changing the view, like a straight on magnification of the view, not zooming in or out."
+
+Hold **Z** and the picture grows about the pointer, to at most 12 times; **X** shrinks it back, never below 1:1. Home resets it, and so does the note "magnified ×N · back to 1:1" under the scale. It is `mag`, `magX`, `magY` on the view controller, applied as a transform of the canvas before `drawFrame`; the camera is untouched, so the level of detail, the direction of view and the position stay as they are, and pointer positions are carried back through the transform (`toPicture`) so that drags and clicks land where they look. The scale bar is drawn that many times longer. It is drawn as lines and shapes again at the larger size, not as enlarged pixels. Only the middle part of the picture that fits the window is seen; what was outside the window at 1:1 is not drawn.

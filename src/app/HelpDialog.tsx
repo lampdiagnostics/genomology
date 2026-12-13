@@ -34,6 +34,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Scroll or pinch</b>: closer or further (↑ ↓).</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
+          <li><b>Magnify</b>: hold <b>Z</b> to enlarge the picture just as it is, about the pointer; <b>X</b> to come back. Nothing else changes: not the view, not the level of detail.</li>
           <li><b>Shift + scroll</b>, [ ]: height. <b>T</b>: true shape.</li>
         </ul>
 
