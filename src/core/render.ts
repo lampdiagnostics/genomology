@@ -15,7 +15,7 @@ import {
 } from './sequence';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, type Wheel } from './wheel';
+import { rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -72,7 +72,7 @@ export interface FrameInfo {
   readonly blockBp: number;
   readonly partHits: readonly PartHit[];
   /** The wheel as drawn (for dragging it round), or null when the molecule is drawn straight. */
-  readonly wheel: { readonly cx: number; readonly cy: number; readonly rho: number; readonly standing: number; readonly yaw: number; readonly pitch: number; readonly eye: number; readonly z0: number } | null;
+  readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number }) | null;
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
@@ -254,7 +254,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   }
   return {
     level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(cam), blockBp, partHits,
-    wheel: lv.atoms < 1 && wh.k > 0 ? { cx: wh.cx, cy: wh.cy, rho: wh.rho, standing: wh.standing, yaw: wh.yaw, pitch: wh.pitch, eye: wh.eye, z0: wh.z0 } : null,
+    wheel: lv.atoms < 1 && wh.k > 0 ? wh : null,
   };
 }
 

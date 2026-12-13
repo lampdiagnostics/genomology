@@ -82,3 +82,11 @@ The owner, on the two rows midway across the faces: "The genes should be display
 - **One row, never two.** The row stands 7 px off whichever face of the wheel is turned toward the viewer (the sign of the wheel's axis toward the viewer). It changes faces at once, with no fade, as the viewer passes the wheel's edge.
 - **At the edge of the face.** Its outer side is level with the rim's outer edge when the whole wheel is seen (`standing` ≥ 0.5); zoomed in under the rim, its inner side is level with the rim's inner edge. That change is at once too. Under the straight molecule it lies below it, as before.
 - This replaces "a second the same off its back face" and "over the middle of the rim's face" in the amendment above.
+
+## Amendment, 12 December 2026 (night): a gradual curve, and zooming the wheel
+
+The owner: "The zoom out to circle shape is a bit too fast, make it more gradual. Also I lose the ability to zoom in again, only spinning the circle at that point. How do I zoom back in?"
+
+- **Gradual.** `bend` now eases evenly over the logarithm of the zoom, from 0 at 5 px a base pair to 1 at 0.6 (three octaves; it was 1.2 to 0.6). For a sequence too short to reach 0.6 px a base pair, the circle is true at 1.25 times its widest view. So the ladder of base pairs is now drawn on a gently curved rim.
+- **Placement about the held point.** That needed a correction: nearer things used to grow about the wheel's hub, which for a very large wheel is far off the screen, so anything with depth was thrown off the screen. Points are now placed with `seen()`: about the point of the wheel that is held still (`pivotX`, `pivotY`: the hub when it stands in the window, the top of the rim when it is larger), put at `ox`, `oy`. The standing wheel and the top of the rim are where they were (tests unchanged).
+- **Zoom.** On the wheel, a two-finger swipe spins it only when the pointer is on the rim (within the rim's width and a little of its middle line, `rimTangent(...).away`). With the pointer in the hub or outside the wheel, scrolling zooms. Pinch, W and S, + and −, the scale button and a mouse's wheel zoom anywhere. The list at the bottom left says "Scroll off the rim, pinch, W S".

@@ -6,8 +6,16 @@ import { onRim, rimAngle, rimDepth, rimPoint, rimRange, rimTangent, spinAt, turn
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
 describe('the wheel', () => {
-  it('is drawn straight above 1.2 px a base pair', () => {
-    for (const px of [1.2, 6.5, 34, 160]) {
+  it('is drawn straight above 5 px a base pair, and curves in gradually below', () => {
+    const bends = [5, 3, 2, 1.2, 0.8, 0.6, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
+    expect(bends[0]).toBe(0);
+    expect(bends[5]).toBe(1);
+    bends.forEach((b, k) => { if (k > 0) expect(b).toBeGreaterThanOrEqual(bends[k - 1]!); });
+    // No step of zoom between brings in more than two fifths of the curve.
+    bends.slice(0, 6).forEach((b, k) => { if (k > 0) expect(b - bends[k - 1]!).toBeLessThan(0.4); });
+    // A sequence too short to reach 0.6 px a base pair is a whole circle at its widest view all the same.
+    expect(wheelFor(cam(10, wheelPxPerBp(900, 1400, 800)), 900, 1400, 800, 1400, 400).bend).toBe(1);
+    for (const px of [5, 6.5, 34, 160]) {
       const w = wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400);
       expect(w.k).toBe(0);
       expect(w.axisY).toBe(400);
@@ -89,7 +97,7 @@ describe('the wheel', () => {
     expect(b - a).toBeGreaterThan(1400 / 0.2);
   });
   it('face-on, turns under a sideways push at the top and a downward one at three o\'clock, and not under a push across the rim', () => {
-    const w = { cx: 700, cy: 400, rho: 240, yaw: 0, pitch: 0, eye: 1200, z0: 0 };
+    const w = { ox: 700, oy: 400, pivotX: 0, pivotY: 0, rho: 240, yaw: 0, pitch: 0, eye: 1200, z0: 0 };
     const top = rimTangent(w);
     expect(top.tx).toBeCloseTo(240, 1);
     expect(Math.abs(top.ty)).toBeLessThan(1);
@@ -100,7 +108,7 @@ describe('the wheel', () => {
     expect(Math.abs(turnFor(right, 24, 0))).toBeLessThan(0.01);
   });
   it('seen from its edge, turns under an up or down push on the near side of the rim', () => {
-    const w = { cx: 700, cy: 400, rho: 240, yaw: Math.PI / 2, pitch: 0, eye: 1200, z0: 0 };
+    const w = { ox: 700, oy: 400, pivotX: 0, pivotY: 0, rho: 240, yaw: Math.PI / 2, pitch: 0, eye: 1200, z0: 0 };
     const t = rimTangent(w);
     expect(Math.abs(t.ty)).toBeGreaterThan(200);
     expect(Math.abs(t.tx)).toBeLessThan(30);

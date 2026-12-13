@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
 import { drawFrame, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
+import { P_RADIUS } from '../core/helix';
 import { onRim, rimTangent, turnFor } from '../core/wheel';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
@@ -247,7 +248,7 @@ export function DnaCanvas(props: Props) {
 
     // Wheel and trackpad: one action per gesture, locked until it pauses.
     let wheelLock: Lock = 'none';
-    let spinBy = { tx: 0, ty: 0 };
+    let spinBy = { tx: 0, ty: 0, away: 0 };
     const wheelGrip = (): boolean => !!wheelRef.current && wheelRef.current.rho <= 1.5 * Math.max(view.width, view.height);
     // A mouse's wheel turns in notches (120 units each, straight up or down); a trackpad does not.
     const fromMouseWheel = (e: WheelEvent): boolean => {
@@ -267,11 +268,12 @@ export function DnaCanvas(props: Props) {
         // and down about the level one. (Shift makes a mouse wheel scroll sideways, so Option +
         // Shift + wheel is the sideways turn.)
         if (e.altKey) wheelLock = 'turn';
-        // On the wheel, a two-finger swipe spins it the way the fingers go (along the rim under the
-        // pointer), and a pinch zooms. A mouse's wheel, which has no pinch, still zooms.
-        else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)) {
+        // On the wheel, a two-finger swipe with the pointer on the rim spins it the way the
+        // fingers go (along the rim there). With the pointer off the rim (in the hub, or outside
+        // the wheel) scrolling zooms, as it does everywhere else; so do a pinch and a mouse's wheel.
+        else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)
+          && (spinBy = rimTangent(wheelRef.current!, x, e.clientY - r.top)).away <= 2 * P_RADIUS * view.pxPerAng + 28) {
           wheelLock = 'spin';
-          spinBy = rimTangent(wheelRef.current!, x, e.clientY - r.top);
         }
         else if (e.ctrlKey) wheelLock = 'width';
         else if (e.shiftKey) wheelLock = 'height';

@@ -1,7 +1,7 @@
 // The wheel. A sequence is drawn as part of a great wheel whose rim is the whole of it: the
 // circle whose circumference is the sequence's length at the present width zoom. Zoomed in,
-// that circle is so large that the stretch in view is straight (and above 1.2 px a base pair
-// it is drawn exactly straight). Zoomed out, the rim curves, and at the widest view the whole
+// that circle is so large that the stretch in view is straight (and above 5 px a base pair
+// it is drawn exactly straight). The curve comes in gradually over the zooms below that. Zoomed out, the rim curves, and at the widest view the whole
 // wheel stands in the window, the base pair in the title at the top, like the pointer of a
 // wheel of fortune. Travelling along the sequence turns it.
 //
@@ -22,9 +22,12 @@ import { smoothstep } from './colour';
 
 /** The standing wheel's radius, as a share of the window's shorter side. */
 export const WHEEL_FILL = 0.3;
-/** The rim starts to curve below the upper width (px per base pair) and is a true circle from the lower. */
-const BEND_FROM = 1.2;
+/** The rim starts to curve below the upper width (px per base pair) and is a true circle from
+ * the lower, easing evenly over the steps of zoom between (three octaves). A short sequence's
+ * circle is true a little before its widest view, and its curve starts that much sooner. */
+const BEND_FROM = 5;
 const BEND_FULL = 0.6;
+const BEND_OCTAVES = Math.log(BEND_FROM / BEND_FULL);
 /** The eye's distance from what is in the middle of the window, in standing-wheel radii: nearer things are drawn larger. */
 const EYE = 5;
 
@@ -62,6 +65,14 @@ export interface Wheel {
   /** The eye's distance, px, and the depth it is measured from. */
   readonly eye: number;
   readonly z0: number;
+  /** Where things are placed from: the point of the wheel that is held still (its hub when it
+   * stands in the window, the top of its rim when it is larger than the window; as turned, from
+   * the hub), and where on the screen that point is put. Nearer things grow, and farther ones
+   * shrink, about that point, so that the stretch in view keeps its shape however large the wheel. */
+  readonly pivotX: number;
+  readonly pivotY: number;
+  readonly ox: number;
+  readonly oy: number;
 }
 
 /** A point given in the wheel's own frame (u right, v down, w toward the viewer when face-on;
@@ -82,22 +93,22 @@ function nearer(z: number, w: Pick<Wheel, 'eye' | 'z0'>): number {
   return w.eye / Math.max(w.eye - (z - w.z0), w.eye * 0.15);
 }
 
-/** That point as seen: screen x and y from the wheel's centre (or the window's middle), and depth. */
-export function tiltPoint(u: number, v: number, w: number, wheel: Pick<Wheel, 'yaw' | 'pitch' | 'eye' | 'z0'>): [number, number, number] {
+/** A point given in the wheel's own frame (see turnPoint) as it is seen: screen x and y, and depth. */
+export function seen(u: number, v: number, w: number, wheel: WheelView): [number, number, number] {
   const [x, y, z] = turnPoint(u, v, w, wheel.yaw, wheel.pitch);
-  if (wheel.yaw === 0 && wheel.pitch === 0 && w === 0) return [x, y, z];
-  const q = nearer(z, wheel);
-  return [x * q, y * q, z];
+  const q = wheel.yaw === 0 && wheel.pitch === 0 && w === 0 ? 1 : nearer(z, wheel);
+  return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
 }
 
 /** The wheel for this camera. `midY` is where the axis lies when drawn straight. */
 export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number): Wheel {
-  const bend = 1 - smoothstep(BEND_FULL, BEND_FROM, cam.pxPerBp);
   const R = wheelRadius(visibleWidth, height);
+  const full = Math.max(BEND_FULL, 1.25 * wheelPxPerBp(length, visibleWidth, height));
+  const bend = 1 - smoothstep(0, BEND_OCTAVES, Math.log(Math.max(cam.pxPerBp, 1e-9) / full));
   const yaw = cam.yaw ?? 0;
   const pitch = cam.roll;
   const eye = EYE * R;
-  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch, eye, z0: 0 };
+  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch, eye, z0: 0, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
   const k = (bend * 2 * Math.PI) / (rimLength(length) * cam.pxPerBp);
   const rho = 1 / k;
   // The top of the rim rises from the middle of the window as the wheel comes into view, so
@@ -111,8 +122,12 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const hold = 1 - standing;
   const top = turnPoint(0, -rho, 0, yaw, pitch);
   const z0 = top[2] * hold;
-  const q = nearer(top[2], { eye, z0 });
-  return { bend, k, rho, cx: width / 2 - top[0] * q * hold, cy: axisY + rho - (top[1] * q + rho) * hold, axisY, standing, yaw, pitch, eye, z0 };
+  const pivotX = top[0] * hold;
+  const pivotY = top[1] * hold;
+  const ox = width / 2;
+  const oy = axisY + rho * (1 - hold);
+  const q = nearer(0, { eye, z0 }); // (the hub, for cx and cy)
+  return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, eye, z0, pivotX, pivotY, ox, oy };
 }
 
 /** Angle round the wheel from its top, clockwise, of base-pair index i (0 when straight). */
@@ -122,14 +137,10 @@ export function rimAngle(w: Wheel, cam: Camera, i: number): number {
 
 /** Screen x, y and depth of index i, `out` px outward and `back` px behind (see rimPoint). */
 export function rimPlace(w: Wheel, cam: Camera, i: number, out: number, back: number): [number, number, number] {
-  if (w.k === 0) {
-    const [x, y, z] = tiltPoint((i - cam.centre) * cam.pxPerBp, -out, -back, w);
-    return [w.cx + x, w.axisY + y, z];
-  }
+  if (w.k === 0) return seen((i - cam.centre) * cam.pxPerBp, -out, -back, w);
   const a = rimAngle(w, cam, i);
   const r = w.rho + out;
-  const [x, y, z] = tiltPoint(r * Math.sin(a), -r * Math.cos(a), -back, w);
-  return [w.cx + x, w.cy + y, z];
+  return seen(r * Math.sin(a), -r * Math.cos(a), -back, w);
 }
 
 /** Screen point of index i, `out` px outward from the molecule's middle line (up, when
@@ -161,21 +172,21 @@ export function rimRange(w: Wheel, cam: Camera, length: number, circular: boolea
 }
 
 /** What is needed to find a place on the wheel as it is drawn. */
-export type WheelView = Pick<Wheel, 'cx' | 'cy' | 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0'>;
+export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pivotX' | 'pivotY' | 'ox' | 'oy'>;
 
 /** How the rim moves across the screen for each radian the wheel turns (px), at the point of
  * the rim nearest screen point (x, y); or, with no point given, at the point of the rim
- * nearest the viewer (the top, when the wheel is seen face-on). A drag, a swipe or an arrow
+ * nearest the viewer (the top, when the wheel is seen face-on). A drag, a swipe on the rim or an arrow
  * key along that line turns the wheel; one across it does not. */
-export function rimTangent(w: WheelView, x?: number, y?: number): { tx: number; ty: number } {
-  const at = (a: number): [number, number, number] => tiltPoint(w.rho * Math.sin(a), -w.rho * Math.cos(a), 0, w);
+export function rimTangent(w: WheelView, x?: number, y?: number): { tx: number; ty: number; away: number } {
+  const at = (a: number): [number, number, number] => seen(w.rho * Math.sin(a), -w.rho * Math.cos(a), 0, w);
   let best = 0;
   let bestScore = Infinity;
   for (let k = 0; k < 240; k++) {
     const a = (k / 240) * 2 * Math.PI;
     const [px, py, pz] = at(a);
     // Nearest the point (and, of two as near, the one on the near side); or simply nearest the viewer.
-    const score = x === undefined || y === undefined ? -pz : Math.hypot(w.cx + px - x, w.cy + py - y) - pz * 0.15;
+    const score = x === undefined || y === undefined ? -pz : Math.hypot(px - x, py - y) - pz * 0.15;
     if (score < bestScore - 1e-9) {
       bestScore = score;
       best = a;
@@ -183,7 +194,9 @@ export function rimTangent(w: WheelView, x?: number, y?: number): { tx: number; 
   }
   const p0 = at(best - 0.01);
   const p1 = at(best + 0.01);
-  return { tx: (p1[0] - p0[0]) / 0.02, ty: (p1[1] - p0[1]) / 0.02 };
+  const pb = at(best);
+  // (`away`: how far the point given is from the rim's middle line there, px.)
+  return { tx: (p1[0] - p0[0]) / 0.02, ty: (p1[1] - p0[1]) / 0.02, away: x === undefined || y === undefined ? 0 : Math.hypot(pb[0] - x, pb[1] - y) };
 }
 
 /** The turn of the wheel (radians) that moves the rim (dx, dy) px across the screen along a tangent. */

@@ -226,11 +226,11 @@ export function Pane(p: Props) {
 
           {!phone && p.hints && (
             <dl className="hints" aria-label="What the controls do here">
-              <div><dt>{wheel ? 'Pinch, or + and −' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
+              <div><dt>{wheel ? 'Scroll off the rim, pinch, W S' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
               <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
               <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · round to the left and right · up and down</dd></div>
-              <div><dt>{wheel ? 'Two-finger swipe, arrows' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or drag, or flick)' : 'travel along the sequence'}</dd></div>
+              <div><dt>{wheel ? 'Swipe on the rim, arrows' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or drag, or flick)' : 'travel along the sequence'}</dd></div>
             </dl>
           )}
 
@@ -320,7 +320,7 @@ export function Pane(p: Props) {
               {wheel && (
                 <>
                   <h2>Spin the wheel</h2>
-                  <div className="row"><span className="muted">Swipe with two fingers, or press an arrow key, the way you want it to go. Or drag it, flick it, or ◀◀ ▶▶ below. Your view stays as it is. Pinch to zoom.</span></div>
+                  <div className="row"><span className="muted">With the pointer on the rim, swipe with two fingers the way you want it to go; or press an arrow key; or drag it, flick it, or ◀◀ ▶▶ below. Your view stays as it is. To zoom: scroll with the pointer off the rim (in the middle of the wheel, say), pinch, or hold W or S.</span></div>
                 </>
               )}
 

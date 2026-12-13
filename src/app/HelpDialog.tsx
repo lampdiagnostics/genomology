@@ -49,9 +49,9 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Two-finger swipe, or an arrow key</b>: spin it the way you swipe or point. Your view stays where you set it.</li>
+          <li><b>Two-finger swipe on the rim, or an arrow key</b>: spin it the way you swipe or point. Your view stays where you set it.</li>
           <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
-          <li><b>Pinch</b>, + and −, or a mouse's wheel: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
+          <li><b>Zoom</b>: scroll with the pointer off the rim (inside the wheel, say), pinch, W and S, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
           <li><b>Genes</b>: one row of bars along the edge of the wheel's face, on the side you are looking from (it changes sides as you pass the wheel's edge). Where genes overlap, the stretch they share is the mix of their colours, named for both.</li>
         </ul>
