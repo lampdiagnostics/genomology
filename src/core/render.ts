@@ -105,30 +105,104 @@ interface Piece {
   readonly k0: number;
   readonly o1: number;
   readonly k1: number;
-  readonly text?: string;
+  /** A name written on a bar, in place of a patch. */
+  readonly label?: BarLabel;
 }
+
+/** The typeface of the genes' names: a narrow, even-stroked one that stays readable small,
+ * bent round a rim and seen at a slant (Barlow Semi Condensed, carried with the app; the
+ * others stand in until it has loaded, or for letters it lacks). */
+export const GENE_FONT = '"Barlow Semi Condensed", "Avenir Next Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif';
+const geneFont = (size: number): string => `600 ${size}px ${GENE_FONT}`;
+/** A name on a bar is set at up to LABEL_MAX px, shrunk to fit down to LABEL_MIN, and must
+ * be seen at least LABEL_SEEN px tall and not squeezed along to under half its width;
+ * otherwise it is written beside the bar instead. */
+const LABEL_MAX = 13;
+const LABEL_MIN = 9.5;
+const LABEL_SEEN = 8;
+const LABEL_BESIDE = 12;
+
+/** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
+ * across which outward varies) or a tread (across which depth varies). */
+interface Surface { readonly o: number; readonly k: number; readonly face: boolean }
+interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number }
+
+/** How that side lies on the screen at index i: where, and the screen vectors of one px
+ * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
+function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, like?: { rev: boolean; flip: boolean }): { x: number; y: number; ax: number; ay: number; bx: number; by: number; rev: boolean; flip: boolean; along: number; tall: number } {
+  const d = 1.5 / ppi;
+  const [x, y] = rimPoint(wh, cam, i, on.o, on.k);
+  const p0 = rimPoint(wh, cam, i - d, on.o, on.k);
+  const p1 = rimPoint(wh, cam, i + d, on.o, on.k);
+  const q0 = on.face ? rimPoint(wh, cam, i, on.o + 3, on.k) : rimPoint(wh, cam, i, on.o, on.k - 3);
+  const q1 = on.face ? rimPoint(wh, cam, i, on.o - 3, on.k) : rimPoint(wh, cam, i, on.o, on.k + 3);
+  let ax = (p1[0] - p0[0]) / 3;
+  let ay = (p1[1] - p0[1]) / 3;
+  let bx = (q1[0] - q0[0]) / 6;
+  let by = (q1[1] - q0[1]) / 6;
+  const rev = like ? like.rev : ax < 0;
+  if (rev) { ax = -ax; ay = -ay; bx = -bx; by = -by; }
+  const flip = like ? like.flip : ax * by - ay * bx < 0;
+  if (flip) { bx = -bx; by = -by; }
+  const along = Math.hypot(ax, ay);
+  return { x, y, ax, ay, bx, by, rev, flip, along, tall: along < 1e-6 ? 0 : Math.abs(ax * by - ay * bx) / along };
+}
+
+/** Black or white, whichever reads better on that colour. */
+function inkOn(c: RGBA): string {
+  return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 140 ? '#0a0d13' : '#ffffff';
+}
+
+/** The first of `texts` that can be set on a bar with `room` px along it, and the size to set it at. */
+function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room: number, at: { along: number; tall: number }): { text: string; size: number } | null {
+  if (at.along < 0.5 || at.tall <= 0) return null;
+  const least = Math.max(LABEL_MIN, LABEL_SEEN / at.tall);
+  if (least > LABEL_MAX) return null;
+  ctx.font = geneFont(LABEL_MAX);
+  for (const text of texts) {
+    const w = ctx.measureText(text).width;
+    const size = Math.min(LABEL_MAX, (LABEL_MAX * room) / Math.max(w, 1));
+    if (size >= least) return { text, size: Math.round(size * 2) / 2 };
+  }
+  return null;
+}
+
+/** Writes a name on a bar, letter by letter, each lying in the bar's side where it is: the
+ * writing follows the rim's curve and is foreshortened with the bar. */
+function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: BarLabel, colour: string): void {
+  const centre = surfaceAt(wh, cam, l.mid, l.on, l.ppi);
+  ctx.font = geneFont(l.size);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = colour;
+  const letters = Array.from(l.text);
+  const widths = letters.map((ch) => ctx.measureText(ch).width);
+  let x = -widths.reduce((sum, w) => sum + w, 0) / 2;
+  letters.forEach((ch, k) => {
+    const w = widths[k]!;
+    const xc = x + w / 2;
+    x += w;
+    if (ch === ' ') return;
+    const f = surfaceAt(wh, cam, l.mid + ((centre.rev ? -1 : 1) * xc) / l.ppi, l.on, l.ppi, centre);
+    ctx.save();
+    ctx.transform(f.ax, f.ay, f.bx, f.by, f.x, f.y);
+    ctx.fillText(ch, 0, 0.5);
+    ctx.restore();
+  });
+}
+
+/** A name to be written beside its bar. */
+interface Beside { readonly arc: number; readonly mid: number; readonly text: string; readonly colour: RGBA }
+
 
 function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, pieces: readonly Piece[], pick: (q: Piece) => boolean): void {
   ctx.save();
-  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
   for (const q of pieces) {
     if (!pick(q)) continue;
     ctx.globalAlpha = q.alpha;
     ctx.fillStyle = q.colour;
-    if (q.text !== undefined) {
-      // A name: along the piece from a to b, the right way up.
-      const e0 = rimPoint(wh, cam, q.a, q.o0, q.k0);
-      const e1 = rimPoint(wh, cam, q.b, q.o0, q.k0);
-      let ang = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
-      if (Math.cos(ang) < 0) ang += Math.PI;
-      const [x, y] = rimPoint(wh, cam, (q.a + q.b) / 2, q.o0, q.k0);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.fillText(q.text, 0, 0.5);
-      ctx.restore();
+    if (q.label) {
+      drawBarLabel(ctx, wh, cam, q.label, q.colour);
       continue;
     }
     ctx.beginPath();
@@ -189,16 +263,17 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     const showGenes = lv.genes > 0.001 && seq.genes.length > 0;
+    let besideGenes: (() => void) | null = null;
     if (!turned) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      if (showGenes) drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, null);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, null);
     } else {
       // Turned, the rim and the genes are flat pieces painted from the farthest to the nearest.
       // (The ladder, where there is one, goes over the rim; genes nearer than it go over both.)
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
-      if (showGenes) drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, pieces);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, pieces);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       const late = (q: Piece): boolean => ladder && q.gene && q.z >= wh.z0;
@@ -213,6 +288,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (turned) partHits = []; // a turned molecule is not clicked on for its parts; the bar at the top is
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
+    besideGenes?.();
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
   } else {
     const from = xToBp(cam, 0, W) - 2;
@@ -499,8 +575,14 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
  * viewer passes the wheel's edge), and along the face's outer edge when the whole wheel is
  * seen, its inner edge when zoomed in under the rim. Where genes overlap, the stretch they
  * share is one piece in the mix of their colours. Seen flat the row is painted here (arrows,
- * pointing the way each gene is read); turned, its pieces go to `sink`. */
-function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null): void {
+ * pointing the way each gene is read); turned, its pieces go to `sink`.
+ *
+ * Names. A name is written on its bar, on whichever side is turned more toward the viewer,
+ * following the rim and lying in that side, shrunk to fit: the gene's name and what it makes,
+ * or its name alone. Where it cannot be read there (the bar too short, too thin as seen, or
+ * too slanted) it is written level beside the bar instead, with a line to it. What is returned
+ * writes those; it is to be called once everything else is painted. */
+function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null): () => void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
@@ -521,10 +603,10 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const scale = 1 + (wh.k === 0 ? 0 : oc / wh.rho);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  const tall = (p0: [number, number], p1: [number, number]): number => Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  const ppi = p * scale; // px along the row for each base pair
+  const kMid = (kFront + GENE_LANE / 2);
+  const beside: Beside[] = [];
+  const written = new Set<string>(); // (a name is not written twice in one view)
   // What is to be drawn: each stretch of the row in view. Stretches under 2 px long are run
   // together with their neighbours into pieces about that long, in the mix of their colours
   // (a whole genome's genes are each a pixel or less, and thousands of them).
@@ -569,13 +651,25 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     {
       const arc = (b - a) * p * scale;
       // The name: a gene's own (and what it makes, if there is room); where genes overlap, all of theirs.
-      const nameFor = (room: number): string => {
-        if (!input.labels || room < 12) return '';
-        if (!c) return '';
-        const names = solo
-          ? [solo.product && solo.product !== solo.name ? `${solo.name} · ${solo.product}` : solo.name, solo.name]
+      const names = !c || !input.labels ? []
+        : solo ? [solo.product && solo.product !== solo.name ? `${solo.name} · ${solo.product}` : solo.name, solo.name]
           : [c.genes.map((k) => seq.genes[k]!.name).join(' + ')];
-        return names.find((s) => ctx.measureText(s).width <= room) ?? '';
+      // On the bar if it can be read there; otherwise beside it.
+      const write = (mid: number, room: number, sides: readonly Surface[]): BarLabel | null => {
+        if (names.length === 0) return null;
+        let best: { on: Surface; at: { along: number; tall: number } } | null = null;
+        for (const on of sides) {
+          const at = surfaceAt(wh, cam, mid, on, ppi);
+          if (!best || at.tall > best.at.tall) best = { on, at };
+        }
+        const fit = best && room >= 14 ? fitOnBar(ctx, names, room, best.at) : null;
+        if (fit && best) {
+          written.add(fit.text);
+          return { text: fit.text, size: fit.size, mid, on: best.on, ppi };
+        }
+        const short = solo && names[0]!.length > 30 ? names[1]! : names[0]!;
+        beside.push({ arc, mid, text: short, colour });
+        return null;
       };
       if (sink) {
         const steps = arc < 3 ? 1 : Math.min(40, Math.ceil(arc / 8));
@@ -594,22 +688,14 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
           nearest = Math.max(nearest, zFace, zHi, zLo);
           sink.push({ z: zFace, gene: true, alpha: alpha * 0.94, colour: css(frontNear ? colour : shade(colour, -0.34)), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
         }
-        if (arc >= 24) {
-          // Its name goes on whichever side is turned more toward the viewer (a face or a
-          // tread), along the bar, if it fits there.
+        {
           const m = (a + b) / 2 - 0.5;
-          const tread = rimDepth(wh, cam, m, oHi, (kFront + kBack) / 2) > rimDepth(wh, cam, m, oLo, (kFront + kBack) / 2) ? oHi : oLo;
-          const faceTall = tall(rimPoint(wh, cam, m, oLo, kNear), rimPoint(wh, cam, m, oHi, kNear));
-          const treadTall = tall(rimPoint(wh, cam, m, tread, kFront), rimPoint(wh, cam, m, tread, kBack));
-          const onFace = faceTall >= treadTall;
-          const o = onFace ? oc : tread;
-          const kk = onFace ? kNear : (kFront + kBack) / 2;
-          const e0 = a - 0.5 + (b - a) * 0.08;
-          const e1 = b - 0.5 - (b - a) * 0.08;
-          const text = nameFor(tall(rimPoint(wh, cam, e0, o, kk), rimPoint(wh, cam, e1, o, kk)) / 0.84 - 10);
-          if (text && Math.max(faceTall, treadTall) >= 9.5) {
-            // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
-            sink.push({ z: nearest + 0.5, gene: true, alpha, colour: theme.background, a: e0, b: e1, o0: o, k0: kk, o1: o, k1: kk, text });
+          const tread = rimDepth(wh, cam, m, oHi, kMid) > rimDepth(wh, cam, m, oLo, kMid) ? oHi : oLo;
+          const label = write(m, arc * 0.9 - 6, [{ o: oc, k: kNear, face: true }, { o: tread, k: kMid, face: false }]);
+          // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
+          if (label) {
+            const on = label.on.face ? (frontNear ? colour : shade(colour, -0.34)) : shade(colour, -0.2);
+            sink.push({ z: nearest + 0.5, gene: true, alpha, colour: inkOn(on), a: m, b: m, o0: 0, k0: 0, o1: 0, k1: 0, label });
           }
         }
         continue;
@@ -645,22 +731,72 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       if (headAtStart) ctx.lineTo(...rimPoint(wh, cam, a - 0.5, oc));
       ctx.closePath();
       ctx.fill();
-      const text = nameFor((bodyB - bodyA) * p * scale - 10);
-      if (text) {
-        // The name lies along the rim, turned to read the right way up.
-        const mid = (bodyA + bodyB) / 2 - 0.5;
-        const ang = rimAngle(wh, cam, mid);
-        const [x, y] = rimPoint(wh, cam, mid, oc);
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.cos(ang) < 0 ? ang + Math.PI : ang);
-        ctx.fillStyle = theme.background;
-        ctx.fillText(text, 0, 0.5);
-        ctx.restore();
+      const label = write((bodyA + bodyB) / 2 - 0.5, (bodyB - bodyA) * ppi * 0.94 - 6, [{ o: oc, k: 0, face: true }]);
+      if (label) {
+        drawBarLabel(ctx, wh, cam, label, inkOn(colour));
+        ctx.fillStyle = css(colour, 0.92);
       }
     }
   }
   ctx.restore();
+
+  // The names beside their bars: the longest genes first, each where it runs into no other,
+  // on a line leading away from the rim through its bar.
+  return (): void => {
+    if (beside.length === 0) return;
+    const { width: W, height: H } = input;
+    const ink = parseColour(theme.ink);
+    const placed: [number, number, number, number][] = [];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = geneFont(LABEL_BESIDE);
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    beside.sort((u, v) => v.arc - u.arc);
+    let tried = 0;
+    for (const l of beside) {
+      if (placed.length >= 48 || tried++ >= 400) break;
+      if (written.has(l.text) || [...written].some((t) => t.startsWith(`${l.text} · `))) continue;
+      const [px, py] = rimPoint(wh, cam, l.mid, oc, kMid);
+      if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+      const [qx, qy] = rimPoint(wh, cam, l.mid, 0, sink ? Rb : 0);
+      const far = Math.hypot(px - qx, py - qy);
+      const dx = far < 1.5 ? 0 : (px - qx) / far;
+      const dy = far < 1.5 ? 1 : (py - qy) / far;
+      const w = ctx.measureText(l.text).width;
+      for (const reach of [40, 58, 78, 100]) {
+        const tx = px + dx * reach;
+        const ty = py + dy * reach;
+        const x0 = dx > 0.35 ? tx + 4 : dx < -0.35 ? tx - 4 - w : tx - w / 2;
+        const yc = ty + (Math.abs(dx) > 0.35 ? 0 : dy * 9);
+        const box: [number, number, number, number] = [x0 - 3, yc - 8, x0 + w + 3, yc + 8];
+        if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
+        if (placed.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3])) continue;
+        placed.push(box);
+        written.add(l.text);
+        ctx.strokeStyle = css(ink, 0.45);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + dx * 4, py + dy * 4);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.fillStyle = css(l.colour);
+        ctx.beginPath();
+        ctx.arc(px + dx * 4, py + dy * 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.textAlign = 'left';
+        // (On a plate of the background's colour, so that it reads over whatever lies behind.)
+        ctx.fillStyle = css(parseColour(theme.background), 0.82);
+        ctx.beginPath();
+        ctx.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 4);
+        ctx.fill();
+        ctx.fillStyle = theme.ink;
+        ctx.fillText(l.text, x0, yc + 0.5);
+        break;
+      }
+    }
+    ctx.restore();
+  };
 }
 
 function drawPartsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, deepIn: number, deepOut: number): PartHit[] {

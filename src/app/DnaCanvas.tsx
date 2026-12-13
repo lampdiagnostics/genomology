@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
-import { drawFrame, type FrameInfo, type PartHit } from '../core/render';
+import { drawFrame, GENE_FONT, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
 import { P_RADIUS } from '../core/helix';
 import { onRim, rimTangent, turnFor } from '../core/wheel';
@@ -49,6 +49,8 @@ export function DnaCanvas(props: Props) {
     if (!ctx) return;
     const sprites = createSprites();
     let raf = 0;
+    // The canvas does not fetch a typeface by using it: ask for the genes' one now.
+    void document.fonts?.load(`600 13px ${GENE_FONT}`);
     let dprCap = Math.min(2, window.devicePixelRatio || 1);
     let slow = 0;
     let lastInfo = 0;
