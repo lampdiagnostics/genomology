@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
 import { drawFrame, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
-import { onRim, tiltPoint } from '../core/wheel';
+import { onRim, rimTangent, turnFor } from '../core/wheel';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
 import type { ViewController } from './view';
@@ -31,7 +31,7 @@ interface Props {
   onTap: () => void;
 }
 
-type Lock = 'none' | 'pan' | 'turn' | 'width' | 'height';
+type Lock = 'none' | 'pan' | 'spin' | 'turn' | 'width' | 'height';
 
 export function DnaCanvas(props: Props) {
   const { view, seq } = props;
@@ -124,19 +124,7 @@ export function DnaCanvas(props: Props) {
         if (Math.hypot(x - w.cx, y - w.cy) < 24) return null; // too near the hub to tell which way it is turned
         return { cx: w.cx, cy: w.cy, bpPerRadian, tx: 0, ty: 0 };
       }
-      const at = (a: number): [number, number, number] => tiltPoint(w.rho * Math.sin(a), -w.rho * Math.cos(a), 0, w);
-      let best = 0;
-      let bestD = Infinity;
-      for (let k = 0; k < 240; k++) {
-        const a = (k / 240) * 2 * Math.PI;
-        const [px, py, pz] = at(a);
-        const d = Math.hypot(w.cx + px - x, w.cy + py - y) - pz * 0.15; // the near side of the rim, if two are as close
-        if (d < bestD) { bestD = d; best = a; }
-      }
-      const p0 = at(best - 0.01);
-      const p1 = at(best + 0.01);
-      const tx = (p1[0] - p0[0]) / 0.02;
-      const ty = (p1[1] - p0[1]) / 0.02;
+      const { tx, ty } = rimTangent(w, x, y);
       if (Math.hypot(tx, ty) < w.rho * 0.05) return null;
       return { cx: w.cx, cy: w.cy, bpPerRadian, tx, ty };
     };
@@ -192,7 +180,7 @@ export function DnaCanvas(props: Props) {
           const across = Math.max(Math.abs(Math.cos(view.yaw)), 0.2) * (Math.cos(view.yaw) < 0 ? -1 : 1);
           if (held && (held.tx !== 0 || held.ty !== 0)) {
             // A tilted wheel: along the rim where it was taken hold of.
-            turnedBy = (dx * held.tx + dy * held.ty) / (held.tx * held.tx + held.ty * held.ty);
+            turnedBy = turnFor(held, dx, dy);
             view.setCentre(start.centre - turnedBy * held.bpPerRadian);
           } else if (held) {
             // Round the wheel: the point taken hold of stays under the pointer.
@@ -260,6 +248,13 @@ export function DnaCanvas(props: Props) {
 
     // Wheel and trackpad: one action per gesture, locked until it pauses.
     let wheelLock: Lock = 'none';
+    let spinBy = { tx: 0, ty: 0 };
+    const wheelGrip = (): boolean => !!wheelRef.current && wheelRef.current.rho <= 1.5 * Math.max(view.width, view.height);
+    // A mouse's wheel turns in notches (120 units each, straight up or down); a trackpad does not.
+    const fromMouseWheel = (e: WheelEvent): boolean => {
+      const notch = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+      return e.deltaMode !== 0 || (e.deltaX === 0 && typeof notch === 'number' && notch !== 0 && Math.abs(notch) % 120 === 0);
+    };
     let wheelTimer = 0;
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
@@ -273,6 +268,12 @@ export function DnaCanvas(props: Props) {
         // and down about the level one. (Shift makes a mouse wheel scroll sideways, so Option +
         // Shift + wheel is the sideways turn.)
         if (e.altKey) wheelLock = 'turn';
+        // On the wheel, a two-finger swipe spins it the way the fingers go (along the rim under the
+        // pointer), and a pinch zooms. A mouse's wheel, which has no pinch, still zooms.
+        else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)) {
+          wheelLock = 'spin';
+          spinBy = rimTangent(wheelRef.current!, x, e.clientY - r.top);
+        }
         else if (e.ctrlKey) wheelLock = 'width';
         else if (e.shiftKey) wheelLock = 'height';
         else wheelLock = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'width';
@@ -280,6 +281,10 @@ export function DnaCanvas(props: Props) {
       clearTimeout(wheelTimer);
       wheelTimer = window.setTimeout(() => (wheelLock = 'none'), 180);
       const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
+      if (wheelLock === 'spin' && wheelRef.current) {
+        // The rim goes with the fingers: scrolling right or down is the content moving left or up.
+        view.panBy((turnFor(spinBy, dx, dy) * wheelRef.current.rho) / view.pxPerBp);
+      }
       if (wheelLock === 'turn') {
         if (dx !== 0) view.yawBy(dx * 0.006);
         if (dy !== 0) view.rollBy(dy * 0.006);

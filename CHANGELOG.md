@@ -11,7 +11,8 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 - **What the controls do, said on screen:** the bottom left of the window lists what scrolling and dragging do in the view you are in. On the wheel: scroll zooms, Shift + scroll changes its thickness, Option + scroll or drag tilts it, and a drag or flick spins it without moving your view. ☰ More has the same as buttons.
 - **Genes outside the wheel** when you see the whole of it, inside when you are zoomed in under the rim.
 - **One direction of view at every zoom:** turn the view with Option + scroll or drag at any level, and zooming in or out keeps it. A tilted wheel zooms in to a molecule seen from the same side; it is no longer brought back level on the way.
-- **Genes are boxes** as deep as the rim when the view is turned, so they can be seen from the wheel's edge.
+- **Genes are slim bars along the side of the rim** when the view is turned, seen from every side, each named on the side turned toward you.
+- **Spin the wheel the way you point:** a two-finger swipe, or an arrow key, turns the wheel in that direction along the rim, and your view of it does not change. Pinch (or + and −, or a mouse's wheel) zooms the wheel.
 - **The map of a file's sequences keeps to the top edge of the window,** at every zoom, clear of the molecule.
 - **A circle by default:** a sequence you open is taken as a circle unless its file says it is linear (☰ More › Sequence › A circle changes it). A file of several sequences goes round and round as one wheel.
 - **? How to is shorter** (one line a point) and has moved into ☰ More.

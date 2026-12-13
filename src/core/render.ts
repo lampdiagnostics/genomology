@@ -439,7 +439,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const p = cam.pxPerBp;
   const n = seq.bases.length;
   const spans = spansOf(seq);
-  const thick = 2 * P_RADIUS * cam.pxPerAng; // as deep as the rim
+  const thick = GENE_LANE; // a gene's box is as deep as it is tall: a square bar along the side of the rim
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
@@ -459,8 +459,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       if (which !== 'all' && (rimDepth(wh, cam, (a + b) / 2 - 0.5, rOut) >= wh.z0) !== (which === 'near')) continue;
       const arc = (b - a) * p * (1 + rOut / wh.rho);
       if (which !== 'all') {
-        // Turned in space, a gene is a box as deep as the rim is thick, so that it can be seen
-        // from the edge as well as from the face. Of each pair of opposite sides only the nearer is drawn.
+        // Turned in space, a gene is a square bar along the side of the rim, at its face, so that
+        // it can be seen from every side. Of each pair of opposite sides only the nearer is drawn.
         const colour = parseColour(theme.genes[k % theme.genes.length]!);
         const steps = arc < 3 ? 1 : Math.min(40, Math.ceil(arc / 8));
         const len = Math.max(b - a, 1 / p);
@@ -488,6 +488,37 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
           else face(rIn, 0, rIn, thick, shade(colour, -0.2));
           if (rimDepth(wh, cam, mid, mr, 0) >= rimDepth(wh, cam, mid, mr, thick)) face(rOut, 0, rIn, 0, colour);
           else face(rOut, thick, rIn, thick, shade(colour, -0.34));
+        }
+        if (input.labels && arc >= 24) {
+          // Its name goes on whichever side of the bar is turned more toward the viewer (the
+          // face or the tread), along the bar and the right way up, if it fits there.
+          const m = (a + b) / 2 - 0.5;
+          const mr = (rOut + rIn) / 2;
+          const front = rimDepth(wh, cam, m, mr, 0) >= rimDepth(wh, cam, m, mr, thick) ? 0 : thick;
+          const tread = rimDepth(wh, cam, m, rOut, thick / 2) > rimDepth(wh, cam, m, rIn, thick / 2) ? rOut : rIn;
+          const span = (p0: [number, number], p1: [number, number]): number => Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          const faceTall = span(rimPoint(wh, cam, m, rOut, front), rimPoint(wh, cam, m, rIn, front));
+          const treadTall = span(rimPoint(wh, cam, m, tread, 0), rimPoint(wh, cam, m, tread, thick));
+          const onFace = faceTall >= treadTall;
+          const tall = Math.max(faceTall, treadTall);
+          const o = onFace ? mr : tread;
+          const kk = onFace ? front : thick / 2;
+          const e0 = rimPoint(wh, cam, a - 0.5 + (b - a) * 0.08, o, kk);
+          const e1 = rimPoint(wh, cam, b - 0.5 - (b - a) * 0.08, o, kk);
+          const room = span(e0, e1) / 0.84 - 10;
+          const full = g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name;
+          const text = ctx.measureText(full).width <= room ? full : ctx.measureText(g.name).width <= room ? g.name : '';
+          if (text && tall >= 9.5) {
+            let ang = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]);
+            if (Math.cos(ang) < 0) ang += Math.PI;
+            const [x, y] = rimPoint(wh, cam, m, o, kk);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(ang);
+            ctx.fillStyle = theme.background;
+            ctx.fillText(text, 0, 0.5);
+            ctx.restore();
+          }
         }
         continue;
       }

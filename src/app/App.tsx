@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
-import { wheelPxPerBp } from '../core/wheel';
+import { rimTangent, turnFor, wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, geneLanes, partIndexAt } from '../core/sequence';
@@ -38,6 +38,8 @@ export function App() {
   const [more, setMore] = useState(false);
   const [help, setHelp] = useState<HelpAt | null>(null);
   const [info, setInfo] = useState<FrameInfo | null>(null);
+  const infoRef = useRef(info);
+  infoRef.current = info;
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -196,6 +198,21 @@ export function App() {
         return;
       }
       const step = Math.max(1, Math.round(24 / view.pxPerBp)) * fast;
+      // On the wheel, an arrow spins it the way the arrow points: the part of the rim nearest
+      // you (its top, face-on) goes that way, and your view stays where it is. An arrow across
+      // the rim there does what it does elsewhere (↑ ↓ zoom).
+      const w = infoRef.current?.wheel;
+      const arrow = e.key === 'ArrowRight' ? [1, 0] : e.key === 'ArrowLeft' ? [-1, 0] : e.key === 'ArrowUp' ? [0, -1] : e.key === 'ArrowDown' ? [0, 1] : null;
+      if (arrow && w && w.rho <= 1.5 * Math.max(view.width, view.height)) {
+        const t = rimTangent(w);
+        const along = (arrow[0]! * t.tx + arrow[1]! * t.ty) / Math.hypot(t.tx, t.ty);
+        if (Math.abs(along) > 0.5) {
+          view.panBy((-turnFor(t, arrow[0]! * 24 * fast, arrow[1]! * 24 * fast) * w.rho) / view.pxPerBp);
+          e.preventDefault();
+          return;
+        }
+        if (arrow[0] !== 0) return;
+      }
       switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
         case 'ArrowRight': view.panBy(step); break;
         case 'ArrowLeft': view.panBy(-step); break;

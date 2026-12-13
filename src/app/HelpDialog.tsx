@@ -48,10 +48,11 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Scroll or pinch</b>: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
+          <li><b>Two-finger swipe, or an arrow key</b>: spin it the way you swipe or point. Your view stays where you set it.</li>
+          <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
+          <li><b>Pinch</b>, + and −, or a mouse's wheel: zoom. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it. Your view stays where you set it.</li>
-          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when zoomed in under it. Turned, they are boxes as deep as the rim.</li>
+          <li><b>Genes</b>: outside the rim when you see the whole wheel, inside when zoomed in under it. Turned, they are bars along its side, named on the side you can see.</li>
         </ul>
         <p className="credits">The bottom left of the window says what scrolling and dragging do in the view you are in.</p>
 

@@ -157,6 +157,38 @@ export function rimRange(w: Wheel, cam: Camera, length: number, circular: boolea
   return [cam.centre - reach, cam.centre + reach];
 }
 
+/** What is needed to find a place on the wheel as it is drawn. */
+export type WheelView = Pick<Wheel, 'cx' | 'cy' | 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0'>;
+
+/** How the rim moves across the screen for each radian the wheel turns (px), at the point of
+ * the rim nearest screen point (x, y); or, with no point given, at the point of the rim
+ * nearest the viewer (the top, when the wheel is seen face-on). A drag, a swipe or an arrow
+ * key along that line turns the wheel; one across it does not. */
+export function rimTangent(w: WheelView, x?: number, y?: number): { tx: number; ty: number } {
+  const at = (a: number): [number, number, number] => tiltPoint(w.rho * Math.sin(a), -w.rho * Math.cos(a), 0, w);
+  let best = 0;
+  let bestScore = Infinity;
+  for (let k = 0; k < 240; k++) {
+    const a = (k / 240) * 2 * Math.PI;
+    const [px, py, pz] = at(a);
+    // Nearest the point (and, of two as near, the one on the near side); or simply nearest the viewer.
+    const score = x === undefined || y === undefined ? -pz : Math.hypot(w.cx + px - x, w.cy + py - y) - pz * 0.15;
+    if (score < bestScore - 1e-9) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  const p0 = at(best - 0.01);
+  const p1 = at(best + 0.01);
+  return { tx: (p1[0] - p0[0]) / 0.02, ty: (p1[1] - p0[1]) / 0.02 };
+}
+
+/** The turn of the wheel (radians) that moves the rim (dx, dy) px across the screen along a tangent. */
+export function turnFor(t: { tx: number; ty: number }, dx: number, dy: number): number {
+  const len2 = t.tx * t.tx + t.ty * t.ty;
+  return len2 < 1e-9 ? 0 : (dx * t.tx + dy * t.ty) / len2;
+}
+
 /** Whether screen point (x, y) lies on the stretch of rim between angles a0 and a1 and radii rIn and rOut (a wheel seen face-on). */
 export function onRim(w: Pick<Wheel, 'cx' | 'cy'>, x: number, y: number, a0: number, a1: number, rIn: number, rOut: number): boolean {
   const dx = x - w.cx;

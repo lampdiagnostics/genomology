@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Camera } from './camera';
-import { onRim, rimAngle, rimDepth, rimPoint, rimRange, spinAt, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
+import { onRim, rimAngle, rimDepth, rimPoint, rimRange, rimTangent, spinAt, turnFor, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
 
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
@@ -87,6 +87,23 @@ describe('the wheel', () => {
     const [a, b] = rimRange(w, c, n, true, 1400, 800);
     expect(b - a).toBeLessThan(10_000);
     expect(b - a).toBeGreaterThan(1400 / 0.2);
+  });
+  it('face-on, turns under a sideways push at the top and a downward one at three o\'clock, and not under a push across the rim', () => {
+    const w = { cx: 700, cy: 400, rho: 240, yaw: 0, pitch: 0, eye: 1200, z0: 0 };
+    const top = rimTangent(w);
+    expect(top.tx).toBeCloseTo(240, 1);
+    expect(Math.abs(top.ty)).toBeLessThan(1);
+    expect(turnFor(top, 24, 0)).toBeCloseTo(0.1, 3);
+    expect(Math.abs(turnFor(top, 0, 24))).toBeLessThan(0.001);
+    const right = rimTangent(w, 940, 400);
+    expect(turnFor(right, 0, 24)).toBeCloseTo(0.1, 2);
+    expect(Math.abs(turnFor(right, 24, 0))).toBeLessThan(0.01);
+  });
+  it('seen from its edge, turns under an up or down push on the near side of the rim', () => {
+    const w = { cx: 700, cy: 400, rho: 240, yaw: Math.PI / 2, pitch: 0, eye: 1200, z0: 0 };
+    const t = rimTangent(w);
+    expect(Math.abs(t.ty)).toBeGreaterThan(200);
+    expect(Math.abs(t.tx)).toBeLessThan(30);
   });
   it('knows which stretch of rim a point is on, whichever way round it is counted', () => {
     const w = { cx: 500, cy: 400 };
