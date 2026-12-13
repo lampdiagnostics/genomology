@@ -13,12 +13,12 @@ import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
 
-/** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the view turns (radians a second). */
+/** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
 /** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
 const MAGNIFY_RATE = 1.3;
 const FLY_ZOOM = 1.1;
-const FLY_TURN = 1.0;
+const FLY_SPEED = 520;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
 export type Hidden = 0 | 1 | 2;
@@ -180,9 +180,9 @@ export function App() {
   }, [more]);
   const home = useCallback(() => view.home(openingPx()), [view]);
 
-  // Flying, and the magnifier (Z and X, below). While W, S, A, D, R or F is held the viewer moves: W nearer and S farther (the
-  // width zoom), A and D round to the left and the right (yaw), R up and F down (roll). The
-  // molecule is not moved along: the base pair in the title stays. Shift flies three times as fast.
+  // Flying, and the magnifier (Z and X, below). While W, S, A, D, R or F is held the viewer
+  // moves: W nearer and S farther (the width zoom), A left and D right, R up and F down. Nothing
+  // turns (Option turns). Shift flies three times as fast.
   useEffect(() => {
     const held = new Set<string>();
     let fast = false;
@@ -197,8 +197,17 @@ export function App() {
       const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
       const up = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0);
       if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
-      if (round) view.yawBy(FLY_TURN * round * dt);
-      if (up) view.rollBy(-FLY_TURN * up * dt);
+      // Sideways and up or down the viewer moves, and the picture the other way; nothing turns.
+      // Along the straight molecule, sideways is travelling along it (which has no end).
+      const px = (FLY_SPEED * dt) / view.mag;
+      if (round) {
+        if (infoRef.current?.wheel) view.flyBy(-round * px, 0);
+        else {
+          view.panBy((-round * px) / view.pxPerBp);
+          if (view.panX !== 0) view.flyBy(Math.abs(view.panX) < 1 ? view.panX : view.panX * Math.min(1, 6 * dt), 0);
+        }
+      }
+      if (up) view.flyBy(0, -up * px);
       // The magnifier: the picture as it is, larger or smaller about the pointer.
       const glass = (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0);
       if (glass) view.magnifyAbout(Math.exp(MAGNIFY_RATE * glass * dt), ...(view.pointer ?? [view.width / 2, view.height / 2]));

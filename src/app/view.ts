@@ -27,6 +27,9 @@ export class ViewController {
    * (magX, magY) px so that the part wanted is in the window. It changes nothing about what
    * is drawn (the level of detail, the view, the position): only how large it is shown. */
   mag = 1;
+  /** Flying sideways and up or down: the picture moved this many px across the window (before the magnifier). */
+  panX = 0;
+  panY = 0;
   /** Where the pointer last was over the picture (window px), if it has been. */
   pointer: [number, number] | null = null;
   magX = 0;
@@ -66,6 +69,13 @@ export class ViewController {
     this.magY = clamp(y - uy * this.mag, this.height * (1 - this.mag), 0);
     this.changed();
   }
+  /** Fly: move the viewer (dx, dy) px right and down, so the picture moves the other way. Not
+   * beyond a window and a half sideways, or a window and a fifth up or down. */
+  flyBy(dx: number, dy: number): void {
+    this.panX = clamp(this.panX - dx, -1.5 * this.width, 1.5 * this.width);
+    this.panY = clamp(this.panY - dy, -1.2 * this.height, 1.2 * this.height);
+    this.changed();
+  }
   magnifyReset(): void {
     this.mag = 1;
     this.magX = 0;
@@ -74,7 +84,7 @@ export class ViewController {
   }
   /** The place in the picture as drawn at 1:1 that is under window point (x, y). */
   toPicture(x: number, y: number): [number, number] {
-    return [(x - this.magX) / this.mag, (y - this.magY) / this.mag];
+    return [(x - this.magX) / this.mag - this.panX, (y - this.magY) / this.mag - this.panY];
   }
 
   /** The widest view: the whole sequence as a wheel standing in the window. */
@@ -280,6 +290,8 @@ export class ViewController {
   home(pxPerBp: number): void {
     this.motion = { ...this.motion, speed: 2, playing: true };
     this.magnifyReset();
+    this.panX = 0;
+    this.panY = 0;
     this.flyToStart(pxPerBp);
     this.heightTo(trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, this.height));
     this.resetRoll();

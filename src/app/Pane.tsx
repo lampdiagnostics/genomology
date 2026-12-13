@@ -247,7 +247,7 @@ export function Pane(p: Props) {
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
               <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
               <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
-              <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · round to the left and right · up and down</dd></div>
+              <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>
               <div><dt>{wheel ? 'Swipe on the rim, arrows' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or drag, or flick)' : 'travel along the sequence'}</dd></div>
             </dl>
           )}
@@ -339,7 +339,7 @@ export function Pane(p: Props) {
                 <button onClick={() => view.yawTo(Math.PI / 2)} title="A quarter turn the other way: seen from the 5′ end, or the wheel from its other edge">End-on ⤻</button>
                 <span className="muted readout">{yawDeg}° round · {rollDeg}° over</span>
               </div>
-              <div className="row"><span className="muted">Fly with the keys: W nearer, S farther; A and D round to the left and right; R up, F down. Or Option + scroll or drag. Zooming keeps the view.</span></div>
+              <div className="row"><span className="muted">Option + scroll or drag turns the view. (W A S D R F fly without turning: nearer, farther, left, right, up, down.) Zooming keeps the view.</span></div>
               {wheel && (
                 <>
                   <h2>Spin the wheel</h2>

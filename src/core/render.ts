@@ -44,6 +44,9 @@ export interface FrameInput {
   /** Where the genes float: 'strand', off the outer side of the molecule for genes read along
    * the sequence as given and off the inner side for genes on the reverse strand; 'outside', all off the outer side. */
   readonly geneSides: 'strand' | 'outside';
+  /** How far the viewer has flown sideways and up or down from the middle: the picture is
+   * moved this many px across the window (and what comes into the window is drawn). */
+  readonly pan?: { readonly x: number; readonly y: number };
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -94,6 +97,9 @@ const GENE_LANE = 18;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between levels. */
 const GENE_LIFT = 46;
 const GENE_LEVEL_GAP = 4;
+/** How far inside the window's top and bottom the letters, and the genes, are kept when the molecule is taller than the window. */
+const LETTER_MARGIN = 118;
+const GENE_MARGIN = 44;
 
 /** A flat piece of a turned molecule (or a name written on one), to be painted in order of
  * depth, the farthest first: a four-cornered patch between positions a and b along the rim,
@@ -229,6 +235,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const lv = levels(p);
   const n = seq.bases.length;
   const midY = H / 2;
+  const pan = input.pan ?? { x: 0, y: 0 };
+  // The window's edges in the picture's own co-ordinates, and how much of the picture may be in it.
+  const winTop = -pan.y;
+  const winBottom = H - pan.y;
+  const reachW = W + 2 * Math.abs(pan.x);
+  const reachH = H + 2 * Math.abs(pan.y);
 
   // Window: the round window clips to a circle (a full window uses the whole canvas).
   ctx.save();
@@ -242,6 +254,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     ctx.fill();
     ctx.clip();
   }
+  ctx.translate(pan.x, pan.y);
   const halfChord = (y: number): number =>
     round ? Math.sqrt(Math.max(0, radius * radius - (y - H / 2) * (y - H / 2))) : W / 2;
 
@@ -251,30 +264,35 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   const wh = wheelFor(cam, n, W, H, visibleW, midY);
   const cy = wh.axisY;
   const R = OUTER_RADIUS * cam.pxPerAng;
-  const rowTop = cy - R - 14;
-  const rowBottom = cy + R + 18;
+  // The rows of letters lie just clear of the molecule; when it is taller than the window they
+  // stay in the window, near its top and bottom, over the molecule.
+  const rowTop = Math.max(cy - R - 14, winTop + LETTER_MARGIN);
+  const rowBottom = Math.min(cy + R + 18, winBottom - LETTER_MARGIN);
+  const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
   let blockBp = 1;
   let partHits: PartHit[] = [];
 
   if (lv.atoms < 1) {
-    const [from, to] = rimRange(wh, cam, n, seq.circular, W, H);
+    const [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
     const Rb = P_RADIUS * cam.pxPerAng;
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
     drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
-    const showGenes = lv.genes > 0.001 && seq.genes.length > 0;
+    // (The genes are shown at every zoom.)
+    const showGenes = seq.genes.length > 0;
+    const Rg = Math.max(Rb, lv.ladder * R);
     let besideGenes: (() => void) | null = null;
     if (!turned) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, null);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, 1, null);
     } else {
       // Turned, the rim's pieces are painted from the farthest to the nearest, and then the
       // genes' in the same order over them: the genes are light, and the rim does not hide them,
       // so that every gene and its name can be seen from every side.
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rb, lv.genes, pieces);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, 1, pieces);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
@@ -289,8 +307,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     besideGenes?.();
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
   } else {
-    const from = xToBp(cam, 0, W) - 2;
-    const to = xToBp(cam, W, W) + 2;
+    const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
+    const to = xToBp(cam, W + Math.abs(pan.x), W) + 2;
     // Swung round, the ruler and the end tags follow the axis as it foreshortens, and are dropped
     // as the molecule nears end-on, where positions along it can no longer be told apart.
     // (The letters follow it too, and thin to the middle pair's: see drawLetters.)
@@ -310,12 +328,33 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
     drawAtoms(ctx, input, from, to, cy, 1);
-    if (input.labels) drawLetters(ctx, input, from, to, rowTop, rowBottom, 1, yaw);
+    // The genes float above and below the atoms too, level (the molecule's own turn does not
+    // carry them round) and swung with it.
+    if (seq.genes.length > 0) {
+      const level: Wheel = { ...wh, pitch: 0 };
+      const pieces: Piece[] | null = yaw !== 0 ? [] : null;
+      const beside = drawGenesRim(ctx, input, level, from, to, R, 1, pieces);
+      if (pieces) {
+        pieces.sort((u, v) => u.z - v.z);
+        paintPieces(ctx, level, cam, pieces, () => true);
+      }
+      beside();
+    }
+    if (input.labels) {
+      if (rowsOver) {
+        // (Over the molecule, the letters stand on a band of the background's colour.)
+        ctx.fillStyle = css(parseColour(theme.background), 0.72);
+        ctx.fillRect(-Math.abs(pan.x) - 2, rowTop - 12, reachW + 4, 24);
+        ctx.fillRect(-Math.abs(pan.x) - 2, rowBottom - 12, reachW + 4, 24);
+      }
+      drawLetters(ctx, input, from, to, rowTop, rowBottom, 1, yaw);
+    }
     if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
     drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
+  ctx.translate(-pan.x, -pan.y);
   if (seq.parts && input.labels) partHits = [...drawPartBar(ctx, input, round, halfChord), ...partHits];
 
   ctx.restore();
@@ -597,7 +636,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const kBack = !sink ? 0 : kFront + GENE_LANE;
   const kMid = (kFront + kBack) / 2;
   const kNear = frontNear ? kFront : kBack;
-  const outOf = (side: 1 | -1, lane: number): number => side * (Rb + GENE_LIFT + lane * (GENE_LANE + GENE_LEVEL_GAP) + half);
+  // Straight and level, with the molecule taller than the window, the genes stay in the
+  // window, near its top and bottom (over the molecule), three levels deep.
+  const pan = input.pan ?? { x: 0, y: 0 };
+  const room = (side: 1 | -1): number => wh.k !== 0 || wh.pitch !== 0 ? Infinity
+    : Math.max(60, input.height / 2 + side * pan.y - GENE_MARGIN - half - 2 * (GENE_LANE + GENE_LEVEL_GAP));
+  const baseOf = (side: 1 | -1): number => Math.min(Rb + GENE_LIFT, room(side));
+  const outOf = (side: 1 | -1, lane: number): number => side * (baseOf(side) + lane * (GENE_LANE + GENE_LEVEL_GAP) + half);
   const stretchAt = (o: number): number => 1 + (wh.k === 0 ? 0 : o / wh.rho);
   const beside: Beside[] = [];
   const written = new Set<string>(); // (a name is not written twice in one view)
@@ -653,7 +698,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const oc = outOf(side, it.lane);
     const oLo = oc - half;
     const oHi = oc + half;
-    const foot = side * Rb; // the molecule's surface, where the beam starts
+    const foot = side * Math.min(Rb, Math.abs(oc) - half); // the molecule's surface, where the beam starts (no beam when the gene is over the molecule)
     const inner = side > 0 ? oLo : oHi; // the side of the bar toward the molecule
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
@@ -1127,7 +1172,8 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     placeAll(t2.atoms, i, s2);
     pos.set(i, { s1, s2, b1: n1, b2: n2, whole });
     const shown1: Base = b;
-    const shown2: Base = b === 'N' ? 'N' : n2;
+    // Both nucleotides of a pair are in one colour: that of the pair's letter on the strand as given.
+    const shown2: Base = b;
     for (const [t, s, shown] of [[t1, s1, shown1], [t2, s2, shown2]] as const) {
       if (input.shading && size < 0.95) {
         // This nucleotide's shape as two flat-sided pieces: its base (a plate) and its sugar and
@@ -1370,9 +1416,8 @@ function drawLetters(
     ctx.globalAlpha = alpha * a;
     ctx.fillStyle = theme.nucleotides[b];
     ctx.fillText(b, x, yTop);
-    const c = complement(b);
-    ctx.fillStyle = theme.nucleotides[c];
-    ctx.fillText(c, x, yBottom);
+    // (The pair's two letters are in the pair's one colour, as its atoms are.)
+    ctx.fillText(complement(b), x, yBottom);
   };
   ctx.font = font(size);
   if (others > 0) {
