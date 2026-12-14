@@ -8,6 +8,7 @@
 // H hides them all; on a touch screen, a tap on empty space.
 
 import { REFERENCES } from './references';
+import { KingdomTree } from './KingdomTree';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
@@ -116,6 +117,7 @@ export function Pane(p: Props) {
   // The scale: a round length of sequence, as wide on screen as it is drawn.
   // "Review controls" is offered at the opening, and again whenever the list is put away, and
   // fades after a few seconds. (☰ More brings the list back at any time.)
+  const [tree, setTree] = useState(false);
   const [offer, setOffer] = useState(true);
   useEffect(() => {
     if (p.hints) return;
@@ -276,14 +278,7 @@ export function Pane(p: Props) {
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
                 {seq.reference?.part !== undefined && <button onClick={() => p.openRef(seq.reference!.id)}>All of {REFERENCES.find((r) => r.id === seq.reference!.id)?.name ?? 'it'}</button>}
-                <select aria-label="Reference genomes" title="Models of sizes: chromosomes to scale, without their sequence" value="" onChange={(e) => { if (e.target.value) p.openRef(e.target.value); }}>
-                  <option value="">Reference genomes…</option>
-                  {(['Animals', 'Plants', 'Fungi', 'Protoctists', 'Bacteria', 'Archaea', 'Viruses'] as const).map((g) => (
-                    <optgroup key={g} label={g}>
-                      {REFERENCES.filter((r) => r.group === g).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
+                <button onClick={() => setTree(true)} title="The reference genomes as a tree of the five kingdoms; each a model of sizes, without its sequence">Reference genomes…</button>
               </div>
               <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
               {parts && (
@@ -406,6 +401,7 @@ export function Pane(p: Props) {
       )}
 
       {p.help && <HelpDialog onClose={() => p.setHelp(null)} theme={theme} at={p.help} />}
+      {tree && <KingdomTree onPick={p.openRef} onClose={() => setTree(false)} />}
     </>
   );
 }

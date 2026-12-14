@@ -33,3 +33,9 @@ An `Overlay` is a named set of features (name, start, end, strand) from some lab
 ## Added 14 December 2026
 
 The owner: "Arabidopsis, Protoctists". Three more entries: thale cress (Arabidopsis thaliana, TAIR10, with its mitochondrial and chloroplast genomes), and for the protists the malaria parasite (Plasmodium falciparum 3D7, with its apicoplast and mitochondrial genomes) and the social amoeba (Dictyostelium discoideum AX4, with its mitochondrial genome). All three have their lengths from memory, unchecked (`checked: false`), and no centromeres marked. Two new groups in the list: Plants and Protoctists (the owner: "Use protoctists as the category"). Then 'Lactic acid bacteria', 'Sulfur-oxidizers' and 'Intracellular bacteria': three more sets of well-known genomes (eight, six and eight), chromosomes only, lengths from memory, unchecked.
+
+## The list as a tree on a hand (14 December 2026)
+
+The owner: "All of these could be shown as a tree, rather than a drop-down. Use the 5 kingdom model using the hand, as Margulis described."
+
+`src/app/KingdomTree.tsx` replaces the drop-down. The references are leaves at the tips of five digits of a plainly drawn hand, with a line from the wrist out along each digit: the thumb is the kingdom Bacteria (Prokaryotae, the Archaea among them, as in Margulis and Schwartz's account of the hand); the four fingers are the kingdoms of nucleated cells, set here as index Protoctista, middle Plantae, ring Fungi, little finger Animalia. Their text puts Fungi and Plantae on the ring and middle fingers together; which of the outer fingers is Protoctista and which Animalia, and which of the two middle ones is which, is this app's reading and is one line each to change (`DIGITS`). Viruses are in none of the five kingdoms and stand beside the hand. The drawing is the app's own diagram of the idea, not a copy of the book's picture. The groups in `references.ts` are unchanged; the tree maps them to kingdoms.
