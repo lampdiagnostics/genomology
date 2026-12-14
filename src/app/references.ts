@@ -151,6 +151,29 @@ export const REFERENCES: readonly Reference[] = [
     ]),
   },
   {
+    id: 'lactic', name: 'Lactic acid bacteria (a set of genomes)', group: 'Bacteria', assembly: 'eight well-known genomes, chromosomes only', lengthsFrom: MEMORY, checked: false, packing: 'none',
+    parts: rings([
+      ['L. lactis IL1403', 2_365_589, 'Lactococcus lactis IL1403'], ['L. plantarum WCFS1', 3_308_274, 'Lactiplantibacillus plantarum WCFS1'], ['L. acidophilus NCFM', 1_993_564, 'Lactobacillus acidophilus NCFM'],
+      ['L. bulgaricus', 1_864_998, 'Lactobacillus delbrueckii subsp. bulgaricus ATCC 11842'], ['L. rhamnosus GG', 3_010_111, 'Lacticaseibacillus rhamnosus GG'], ['L. mesenteroides', 2_038_396, 'Leuconostoc mesenteroides ATCC 8293'],
+      ['O. oeni PSU-1', 1_780_517, 'Oenococcus oeni PSU-1'], ['P. pentosaceus', 1_832_387, 'Pediococcus pentosaceus ATCC 25745'],
+    ]),
+  },
+  {
+    id: 'sulfur', name: 'Sulfur-oxidizing bacteria (a set of genomes)', group: 'Bacteria', assembly: 'six well-known genomes, chromosomes only', lengthsFrom: MEMORY, checked: false, packing: 'none',
+    parts: rings([
+      ['A. ferrooxidans', 2_982_397, 'Acidithiobacillus ferrooxidans ATCC 23270'], ['A. vinosum', 3_526_903, 'Allochromatium vinosum DSM 180'], ['T. denitrificans', 2_909_809, 'Thiobacillus denitrificans ATCC 25259'],
+      ['C. tepidum TLS', 2_154_946, 'Chlorobaculum tepidum TLS'], ['S. denitrificans', 2_201_561, 'Sulfurimonas denitrificans DSM 1251'], ['H. crunogenus', 2_427_734, 'Hydrogenovibrio crunogenus XCL-2'],
+    ]),
+  },
+  {
+    id: 'intracellular', name: 'Intracellular bacteria (a set of genomes)', group: 'Bacteria', assembly: 'eight well-known genomes, chromosomes only', lengthsFrom: MEMORY, checked: false, packing: 'none',
+    parts: rings([
+      ['M. leprae TN', 3_268_203, 'Mycobacterium leprae TN'], ['L. pneumophila', 3_397_754, 'Legionella pneumophila Philadelphia 1'], ['C. burnetii', 1_995_275, 'Coxiella burnetii RSA 493'],
+      ['Wolbachia wMel', 1_267_782, 'Wolbachia endosymbiont of Drosophila melanogaster'], ['R. prowazekii', 1_111_523, 'Rickettsia prowazekii Madrid E'], ['C. trachomatis', 1_042_519, 'Chlamydia trachomatis D/UW-3/CX'],
+      ['Buchnera APS', 640_681, 'Buchnera aphidicola APS'], ['Carsonella', 159_662, 'Candidatus Carsonella ruddii PV'],
+    ]),
+  },
+  {
     id: 'archaea', name: 'Archaea (a set of genomes)', group: 'Archaea', assembly: 'seven well-known genomes, main chromosomes only', lengthsFrom: MEMORY, checked: false, packing: 'none',
     parts: rings([
       ['M. jannaschii', 1_664_970, 'Methanocaldococcus jannaschii DSM 2661'], ['S. solfataricus P2', 2_992_245, 'Saccharolobus solfataricus P2'], ['H. salinarum NRC-1', 2_014_239, 'Halobacterium salinarum NRC-1'],
