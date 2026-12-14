@@ -278,7 +278,7 @@ export function Pane(p: Props) {
                 {seq.reference?.part !== undefined && <button onClick={() => p.openRef(seq.reference!.id)}>All of {REFERENCES.find((r) => r.id === seq.reference!.id)?.name ?? 'it'}</button>}
                 <select aria-label="Reference genomes" title="Models of sizes: chromosomes to scale, without their sequence" value="" onChange={(e) => { if (e.target.value) p.openRef(e.target.value); }}>
                   <option value="">Reference genomes…</option>
-                  {(['Animals', 'Plants', 'Fungi', 'Protists', 'Bacteria', 'Archaea', 'Viruses'] as const).map((g) => (
+                  {(['Animals', 'Plants', 'Fungi', 'Protoctists', 'Bacteria', 'Archaea', 'Viruses'] as const).map((g) => (
                     <optgroup key={g} label={g}>
                       {REFERENCES.filter((r) => r.group === g).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </optgroup>

@@ -25,7 +25,7 @@ export interface Reference {
   readonly id: string;
   /** As listed: the organism or the set. */
   readonly name: string;
-  readonly group: 'Animals' | 'Plants' | 'Fungi' | 'Protists' | 'Bacteria' | 'Archaea' | 'Viruses';
+  readonly group: 'Animals' | 'Plants' | 'Fungi' | 'Protoctists' | 'Bacteria' | 'Archaea' | 'Viruses';
   /** The assembly (or, for a set, what the set is). */
   readonly assembly: string;
   /** Where the lengths are from, and whether they were checked against that source when entered. */
@@ -117,7 +117,7 @@ export const REFERENCES: readonly Reference[] = [
       .map((p) => (p.name === 'ChrM' ? { ...p, note: 'mitochondrion' } : p.name === 'ChrC' ? { ...p, note: 'chloroplast' } : p)),
   },
   {
-    id: 'plasmodium', name: 'Malaria parasite (Plasmodium falciparum)', group: 'Protists', assembly: '3D7, with its apicoplast and mitochondrial genomes', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
+    id: 'plasmodium', name: 'Malaria parasite (Plasmodium falciparum)', group: 'Protoctists', assembly: '3D7, with its apicoplast and mitochondrial genomes', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
     parts: [
       ...chr([
         ['chr1', 640_851], ['chr2', 947_102], ['chr3', 1_067_971], ['chr4', 1_200_490], ['chr5', 1_343_557], ['chr6', 1_418_242], ['chr7', 1_445_207],
@@ -127,7 +127,7 @@ export const REFERENCES: readonly Reference[] = [
     ],
   },
   {
-    id: 'dictyostelium', name: 'Social amoeba (Dictyostelium discoideum)', group: 'Protists', assembly: 'AX4, with its mitochondrial genome', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
+    id: 'dictyostelium', name: 'Social amoeba (Dictyostelium discoideum)', group: 'Protoctists', assembly: 'AX4, with its mitochondrial genome', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
     parts: [
       ...chr([['chr1', 4_923_596], ['chr2', 8_484_197], ['chr3', 6_358_359], ['chr4', 5_450_249], ['chr5', 5_125_352], ['chr6', 3_602_379]]),
       { name: 'M', bp: 55_564, circular: true, note: 'mitochondrion' },
