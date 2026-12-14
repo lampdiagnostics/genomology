@@ -311,7 +311,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
-    if (seq.karyotype && seq.parts && input.labels) drawSpool(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), 1 - wh.standing);
+    if (input.labels) drawWhere(ctx, input, wh);
     // A genome of chromosomes: as the wheel comes to stand whole in the window it gives way to
     // the chromosomes in their condensed shape, side by side.
     if (seq.karyotype && seq.parts && wh.standing > 0.001) {
@@ -344,6 +344,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     const model = (seq.scale ?? 1) > 1;
     if (model) drawBeads(ctx, input, from, to, cy);
+    if (input.labels) drawWhere(ctx, input, wh);
     if (!model && lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
       // atoms' own positions (turned about the axis and swung as they are), under the atoms,
@@ -692,67 +693,47 @@ let top = base;
   return top;
 }
 
-/** For a genome of chromosomes, zoomed in on the wheel: the chromosome you are in, in its
- * condensed shape, beside the molecule, with the place you are at marked on it and a dashed
- * wedge opening from that mark to the two ends of the stretch in view, as a magnifying
- * call-out: the stretch shown large is that small place on the chromosome, unwound. */
-function drawSpool(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number): void {
+/** For a sequence that is one chromosome: its condensed shape, with the place in view marked
+ * on it ("you are here"). It stands in the middle of the circle while the whole circle is in
+ * the window, and at the left of the window once you have zoomed in past that. */
+function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel): void {
   const { theme, seq, camera: cam, height: H } = input;
-  const parts = seq.parts ?? [];
+  if (!seq.chromosome) return;
   const n = seq.bases.length;
-  const k = partIndexAt(seq, wrapIndex(Math.round(cam.centre), n));
-  const q = parts[k];
-  if (!q || alpha <= 0.001) return;
-  const longest = parts.reduce((m, r) => Math.max(m, r.length), 1);
-  const x = 64;
-  const base = H / 2 + 130;
-  const h = Math.max(24, (q.length / longest) * 240);
+  const q: SequencePart = { name: seq.name, description: '', start: 0, length: n, circular: seq.circular, ...(seq.chromosome.centromere === undefined ? {} : { centromere: seq.chromosome.centromere }) };
+  const inHub = wh.k > 0 && wh.standing > 0.5;
+  const x = inHub ? wh.cx : 64;
+  const h = inHub ? Math.min(wh.rho * 1.1, 300) : 240;
+  const base = inHub ? wh.cy + h / 2 : H / 2 + 130;
+  const w = inHub ? 15 : 11;
   const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
   const accent = parseColour(theme.accent);
+  const frac = Math.min(Math.max(wrapIndex(cam.centre, n) / n, 0), 1);
   ctx.save();
-  ctx.globalAlpha = alpha;
   ctx.fillStyle = css(body, 0.9);
   ctx.strokeStyle = css(shade(body, 0.3));
   ctx.lineWidth = 1;
-  const top = drawChromosome(ctx, x, base, h, 11, q);
-  // Where you are on it, and the strands out to the ends of the stretch in view.
-  const at = q.circular ? base - 11 : top + (Math.min(Math.max(wrapIndex(cam.centre, n) - q.start, 0), q.length) / q.length) * (base - top);
-  ctx.strokeStyle = css(accent, 0.85);
-  ctx.lineWidth = 1.4;
-  ctx.lineCap = 'round';
-  // From the mark, a wedge opening out to the two ends of the stretch in view (kept within the
-  // window): "this small place on the chromosome is what is drawn large here".
-  const W = input.width;
-  const ends = ([-1, 1] as const).map((side) => {
-    const e = rimPoint(wh, cam, side < 0 ? Math.max(from, cam.centre - (to - from) * 0.45) : Math.min(to, cam.centre + (to - from) * 0.45), -Rb - 4);
-    return [Math.min(W - 12, Math.max(x + 60, e[0])), Math.min(H - 110, Math.max(70, e[1]))] as const;
-  });
-  ctx.fillStyle = css(accent, 0.07);
-  ctx.beginPath();
-  ctx.moveTo(x + 15, at);
-  ctx.lineTo(ends[0]![0], ends[0]![1]);
-  ctx.lineTo(ends[1]![0], ends[1]![1]);
-  ctx.closePath();
-  ctx.fill();
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.moveTo(ends[0]![0], ends[0]![1]);
-  ctx.lineTo(x + 15, at);
-  ctx.lineTo(ends[1]![0], ends[1]![1]);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  const top = drawChromosome(ctx, x, base, h, w, q);
+  // The mark: a bar across the chromosome at that place (on a ring, a dot that far round it).
   ctx.fillStyle = css(accent);
-  ctx.fillRect(x - 15, at - 1.5, 30, 3);
-  ctx.fillStyle = css(parseColour(theme.ink), 0.7);
-  ctx.font = '10.5px ui-sans-serif, system-ui, sans-serif';
+  let my = top + frac * (base - top);
+  let mx = x;
+  if (q.circular) {
+    mx = x + 11 * Math.sin(frac * Math.PI * 2);
+    my = base - 11 - 11 * Math.cos(frac * Math.PI * 2);
+    ctx.beginPath();
+    ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else ctx.fillRect(x - w * 1.5, my - 1.5, w * 3, 3);
+  ctx.fillStyle = css(parseColour(theme.ink), 0.8);
+  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('you are here', x + 20, at - 12);
-  ctx.fillStyle = css(parseColour(theme.ink), 0.7);
+  ctx.fillText('you are here', mx + w * 1.5 + 8, my);
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(q.name.replace(/ .*/, ''), x, base + 8);
+  ctx.fillText(seq.name, x, base + 8);
   ctx.restore();
 }
 
@@ -850,7 +831,7 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
   });
   ctx.fillStyle = css(parseColour(theme.ink), 0.55);
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillText('Condensed chromosomes, as at cell division. Lengths to scale with each other; widths and the ring are not. Choose one in the map at the top; zoom in to go to it.', W / 2, H - 92);
+  ctx.fillText('Condensed chromosomes, as at cell division. Lengths to scale with each other; widths and the ring are not. Click one to see it as a circle.', W / 2, H - 92);
   ctx.restore();
   return hits;
 }

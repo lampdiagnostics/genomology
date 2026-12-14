@@ -9,7 +9,7 @@ import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
-import { humanModel, openFiles, type OpenedFile } from './files';
+import { humanChromosome, humanModel, openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
 
@@ -90,6 +90,14 @@ export function App() {
   const pickPart = useCallback((index: number) => {
     const part = seq.parts?.[index];
     if (!part) return;
+    // In the human model a chromosome chosen from the row opens on its own, as one circle.
+    const one = seq.karyotype ? humanChromosome(index) : null;
+    if (one) {
+      carry.current = { view: viewRef.current, keepPlace: false };
+      setOpened(one);
+      setNote({ text: one.note, bad: false });
+      return;
+    }
     const px = clamp((view.visibleWidth * 0.9) / part.length, view.minPx, MAX_PX_PER_BP);
     view.flyToIndex(part.start + (part.length - 1) / 2, px);
     view.heightTo(presetPxPerAng(px <= view.minPx * 1.05 ? 'Whole' : levelName(px), px, view.height));

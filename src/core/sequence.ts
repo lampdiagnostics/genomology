@@ -30,6 +30,8 @@ export interface Sequence {
   readonly karyotype?: boolean;
   /** A model without sequence: how many base pairs one position stands for (absent: one). */
   readonly scale?: number;
+  /** This sequence is one chromosome: its condensed shape is drawn beside it, with the place in view marked on it. */
+  readonly chromosome?: { readonly centromere?: number };
 }
 
 export interface Part {

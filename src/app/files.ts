@@ -172,3 +172,17 @@ export function humanModel(): OpenedFile {
   const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true, scale: HUMAN_SCALE };
   return { fileName: 'Human genome (model)', seq, note: 'A draft model of the human genome: chromosome sizes to scale (GRCh38), 1 position for 1,000 base pairs. The sequence itself is not here: every base is N.' };
 }
+
+/** One chromosome of the human model, on its own: shown as a single circle, with its condensed
+ * shape drawn beside it and the place in view marked there. */
+export function humanChromosome(index: number): OpenedFile | null {
+  const part = humanModel().seq.parts?.[index];
+  if (!part) return null;
+  const name = part.name.replace(/ .*/, '');
+  const title = `Human ${part.name} · draft model · ${part.description} · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
+  const seq: Sequence = {
+    name, title, description: title, source: 'GRCh38 chromosome length', circular: part.circular, bases: 'N'.repeat(part.length), genes: [],
+    scale: HUMAN_SCALE, chromosome: part.centromere === undefined ? {} : { centromere: part.centromere },
+  };
+  return { fileName: `Human ${name} (model)`, seq, note: `${part.name} of the draft human model, as one circle: ${part.description}, 1 position for 1,000 base pairs, no sequence. Its condensed shape shows where you are on it.` };
+}
