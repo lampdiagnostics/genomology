@@ -25,7 +25,7 @@ export interface Reference {
   readonly id: string;
   /** As listed: the organism or the set. */
   readonly name: string;
-  readonly group: 'Animals' | 'Fungi' | 'Bacteria' | 'Archaea' | 'Viruses';
+  readonly group: 'Animals' | 'Plants' | 'Fungi' | 'Protists' | 'Bacteria' | 'Archaea' | 'Viruses';
   /** The assembly (or, for a set, what the set is). */
   readonly assembly: string;
   /** Where the lengths are from, and whether they were checked against that source when entered. */
@@ -110,6 +110,28 @@ export const REFERENCES: readonly Reference[] = [
       ['chrI', 230_218], ['chrII', 813_184], ['chrIII', 316_620], ['chrIV', 1_531_933], ['chrV', 576_874], ['chrVI', 270_161], ['chrVII', 1_090_940], ['chrVIII', 562_643],
       ['chrIX', 439_888], ['chrX', 745_751], ['chrXI', 666_816], ['chrXII', 1_078_177], ['chrXIII', 924_431], ['chrXIV', 784_333], ['chrXV', 1_091_291], ['chrXVI', 948_066], ['chrM', 85_779],
     ]),
+  },
+  {
+    id: 'arabidopsis', name: 'Thale cress (Arabidopsis thaliana)', group: 'Plants', assembly: 'TAIR10 (Col-0), with its mitochondrial and chloroplast genomes', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
+    parts: chr([['Chr1', 30_427_671], ['Chr2', 19_698_289], ['Chr3', 23_459_830], ['Chr4', 18_585_056], ['Chr5', 26_975_502], ['ChrM', 366_924], ['ChrC', 154_478]], ['ChrM', 'ChrC'])
+      .map((p) => (p.name === 'ChrM' ? { ...p, note: 'mitochondrion' } : p.name === 'ChrC' ? { ...p, note: 'chloroplast' } : p)),
+  },
+  {
+    id: 'plasmodium', name: 'Malaria parasite (Plasmodium falciparum)', group: 'Protists', assembly: '3D7, with its apicoplast and mitochondrial genomes', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
+    parts: [
+      ...chr([
+        ['chr1', 640_851], ['chr2', 947_102], ['chr3', 1_067_971], ['chr4', 1_200_490], ['chr5', 1_343_557], ['chr6', 1_418_242], ['chr7', 1_445_207],
+        ['chr8', 1_472_805], ['chr9', 1_541_735], ['chr10', 1_687_656], ['chr11', 2_038_340], ['chr12', 2_271_494], ['chr13', 2_925_236], ['chr14', 3_291_936],
+      ]),
+      { name: 'API', bp: 34_250, circular: true, note: 'apicoplast' }, { name: 'MIT', bp: 5_967, note: 'mitochondrion' },
+    ],
+  },
+  {
+    id: 'dictyostelium', name: 'Social amoeba (Dictyostelium discoideum)', group: 'Protists', assembly: 'AX4, with its mitochondrial genome', lengthsFrom: MEMORY, checked: false, packing: 'nucleosomes',
+    parts: [
+      ...chr([['chr1', 4_923_596], ['chr2', 8_484_197], ['chr3', 6_358_359], ['chr4', 5_450_249], ['chr5', 5_125_352], ['chr6', 3_602_379]]),
+      { name: 'M', bp: 55_564, circular: true, note: 'mitochondrion' },
+    ],
   },
   {
     // A pangenome has no one line of sequence. Until it is drawn as such, the set is shown as

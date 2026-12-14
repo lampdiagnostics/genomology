@@ -29,3 +29,7 @@ Sequences: FASTA, FASTQ, plain text; GenBank; GFF3 with ##FASTA (as before). Lab
 ## Overlays (`src/core/overlay.ts`)
 
 An `Overlay` is a named set of features (name, start, end, strand) from some labelling scheme; `Sequence.overlays` holds any number. Each is drawn as a ring of its own outside the genes' outermost level, in the same way as genes (the same bars, names and beams), in a colour of its own. Features dropped on a reference's model are given in true base pairs and brought to the model's positions.
+
+## Added 14 December 2026
+
+The owner: "Arabidopsis, Protoctists". Three more entries: thale cress (Arabidopsis thaliana, TAIR10, with its mitochondrial and chloroplast genomes), and for the protists the malaria parasite (Plasmodium falciparum 3D7, with its apicoplast and mitochondrial genomes) and the social amoeba (Dictyostelium discoideum AX4, with its mitochondrial genome). All three have their lengths from memory, unchecked (`checked: false`), and no centromeres marked. Two new groups in the list: Plants and Protists.
