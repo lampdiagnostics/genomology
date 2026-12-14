@@ -1,0 +1,31 @@
+# ADR 0008: Reference genomes, sequence sources, formats and overlays
+
+13 December 2026. Status: accepted (the owner's request, below); the catalogue, the readers and the overlay ring are built; no sequence is in the build and none is fetched yet.
+
+The owner: "Can you build this into genomology.org, including the publicly available reference sequences for other model organisms. Enterobacteriales pangenome, Streptococcus pangenome, S. cerevisiae, Nematode, Drosophila, Zebrafish, Mouse, Chimp? Leave the sequence out of the build for now, but make a place for them in the code for the website to access the sequence of visible stretches as needed, quickly. The website should be structured to easily accept multiple formats of sequence, labelling schemes, in ring format, on top of the standard overlays." And: "model Archaea, bacteriophage".
+
+## The catalogue (`src/app/references.ts`)
+
+One entry for each reference: its name, group, assembly, where its lengths are from and whether they were checked, how its DNA is packed, its parts (name, length in base pairs, circular or not, centromere where known), and two empty places: `sequence` (a `SourceSpec`: a format and an address) and `overlays` (annotation by address). Adding a reference is adding an entry.
+
+- Human (T2T-CHM13 v2.0, the decided reference), chimpanzee (panTro6), mouse (GRCm39), zebrafish (GRCz11), fruit fly (dm6), nematode (ce11), baker's yeast (sacCer3): lengths from the UCSC Genome Browser's chromosome sizes, read on 13 December 2026. Human centromere places are GRCh38's approximate ones carried over in proportion, for the drawing only; the mouse's are put at 3 Mb (its chromosomes have the centromere at one end); the others have none marked and are drawn as plain rods.
+- Enterobacterales, Streptococcus, Archaea, bacteriophages: sets of well-known genomes side by side, their lengths **written from memory and not checked** (`checked: false`; the note on opening says so). A pangenome has no single line of sequence: these sets stand in for one until it is drawn as such.
+
+A reference opens as a model of sizes: its parts end to end, every base N, one position for 1, 10, 100 or 1,000 base pairs (`modelScale`: the smallest that keeps the model under about 3.5 million positions). Zoomed right out its parts stand side by side; one clicked opens alone as a circle, with its shape and "you are here" (ADR 0007's later notes). At the deepest zoom a model shows nucleosomes where the organism has them (`packing`), otherwise the bare strands; both say the letters are not loaded.
+
+## Where sequence will come from (`src/core/source.ts`)
+
+- `SequenceSource`: `list()` and `fetch(name, start, end)`. Anything that can give the letters of a stretch.
+- `twoBitSource(read)`: a UCSC .2bit file read a stretch at a time. The header and index are read once; a stretch then costs one read of a quarter as many bytes as it has letters (tested against a file made in the test, N stretches included). `httpBytes(url)` makes the reads HTTP Range requests.
+- `Windows`: what the drawing is to ask, without waiting: the letters it has for a stretch, N where they have not arrived; missing blocks (16,384 letters) are fetched and the least lately used dropped (tested).
+- `openSource(spec)` is where another format (bgzipped FASTA with an index, say) is added.
+
+**Not wired to the drawing yet.** The drawing still reads `Sequence.bases`, a string, and a model's positions are not base pairs. The next step is for the levels that show letters to ask a `Windows` for the stretch in view, in true base pairs, when a reference has a `sequence`. Hosting the files is a deployment and waits for the owner's word.
+
+## Formats (`src/app/files.ts`)
+
+Sequences: FASTA, FASTQ, plain text; GenBank; GFF3 with ##FASTA (as before). Labelling: GFF3 and GenBank genes (the standard overlay), and now `OVERLAY_FORMATS`, a list of name, a test of a file's first lines, and a reader to features by sequence name. BED is the first entry. A new labelling format is one more entry.
+
+## Overlays (`src/core/overlay.ts`)
+
+An `Overlay` is a named set of features (name, start, end, strand) from some labelling scheme; `Sequence.overlays` holds any number. Each is drawn as a ring of its own outside the genes' outermost level, in the same way as genes (the same bars, names and beams), in a colour of its own. Features dropped on a reference's model are given in true base pairs and brought to the model's positions.

@@ -65,7 +65,7 @@ The owner's decisions: hold **T2T-CHM13** as the one human reference; show any o
 In order:
 
 1. **Pack sequence at 2 bits a base** in memory (with a mask for N), and raise the file limit, so that one chromosome opens from a local file. No server.
-2. **The model's chromosomes from T2T-CHM13**: lengths and centromere places taken from the assembly's own files, not from memory (the draft model's are GRCh38's, from memory).
+2. **The model's chromosomes from T2T-CHM13**: done for the lengths (UCSC hs1, 13 December 2026). Centromere places are still GRCh38's approximate ones carried over in proportion; take them from the assembly's own annotation.
 3. **Windows, not the whole**: the sequence becomes a source asked for the stretch in view; summaries at several resolutions are prepared once, outside the app, for the zoomed-out levels. A stretch not yet arrived is drawn as unknown.
 4. **Hosting** of the packed reference and its summaries beside genomology.org, fetched by byte range. Needs the owner's word: it is a deployment.
 5. **Differences**: read a variant file (VCF) against the reference and draw the person's genome as the reference with their differences laid on it. Each file's reference is recorded; GRCh38 files are converted with a chain file, and what does not convert is counted and said.

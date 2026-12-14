@@ -9,8 +9,9 @@ import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas } from './DnaCanvas';
-import { humanChromosome, humanModel, openFiles, type OpenedFile } from './files';
+import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
+import { openReference, openReferencePart } from './references';
 import { ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
@@ -90,8 +91,8 @@ export function App() {
   const pickPart = useCallback((index: number) => {
     const part = seq.parts?.[index];
     if (!part) return;
-    // In the human model a chromosome chosen from the row opens on its own, as one circle.
-    const one = seq.karyotype ? humanChromosome(index) : null;
+    // In a reference's model a chromosome chosen from the row opens on its own, as one circle.
+    const one = seq.karyotype && seq.reference ? openReferencePart(seq.reference.id, index) : null;
     if (one) {
       carry.current = { view: viewRef.current, keepPlace: false };
       setOpened(one);
@@ -136,9 +137,10 @@ export function App() {
     }
   }, []);
   const chooseFile = useCallback(() => fileInput.current?.click(), []);
-  // The draft model of the human genome opens at its widest view: all the chromosomes as one wheel.
-  const openHuman = useCallback(() => {
-    const f = humanModel();
+  // A reference from the catalogue opens at its widest view: all its chromosomes side by side.
+  const openRef = useCallback((id: string) => {
+    const f = openReference(id);
+    if (!f) return;
     carry.current = { view: viewRef.current, keepPlace: false };
     setOpened(f);
     setNote({ text: f.note, bad: false });
@@ -354,7 +356,7 @@ export function App() {
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart} setCircular={setCircular}
-        closeFile={closeFile} chooseFile={chooseFile} openHuman={openHuman} home={home}
+        closeFile={closeFile} chooseFile={chooseFile} openRef={openRef} home={home}
       />
       {note && hidden === 0 && (
         <div className={`top-line${note.bad ? ' bad' : ''}`} role="status">{note.text}</div>

@@ -2,6 +2,7 @@
 // Positions inside the code are 0-based base-pair indices (any integer; a circular
 // sequence repeats forever both ways). On screen they are shown 1-based.
 
+import type { Overlay } from './overlay';
 export type Base = 'A' | 'C' | 'G' | 'T' | 'N';
 export const BASES: readonly Base[] = ['A', 'C', 'G', 'T', 'N'];
 
@@ -32,6 +33,12 @@ export interface Sequence {
   readonly scale?: number;
   /** This sequence is one chromosome: its condensed shape is drawn beside it, with the place in view marked on it. */
   readonly chromosome?: { readonly centromere?: number };
+  /** The catalogue entry it is a model of (app/references.ts), and which of that entry's parts, if one alone. */
+  readonly reference?: { readonly id: string; readonly part?: number };
+  /** How its DNA is packed, for the deepest zoom of a model without sequence. */
+  readonly packing?: 'nucleosomes';
+  /** Other labelling laid on it besides its genes, each drawn as a ring of its own (core/overlay.ts). */
+  readonly overlays?: readonly Overlay[];
 }
 
 export interface Part {
@@ -45,6 +52,8 @@ export interface Part {
   readonly circular: boolean;
   /** Where its centromere is, counted from its start (for a chromosome drawn in its condensed shape). */
   readonly centromere?: number;
+  /** Its true length in base pairs, where a position of the sequence stands for more than one. */
+  readonly bp?: number;
 }
 
 /** Which part holds index i (−1: none, or the sequence has no parts). Round a circle, any index. */

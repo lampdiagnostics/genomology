@@ -7,6 +7,7 @@
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
+import { REFERENCES } from './references';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
@@ -85,7 +86,7 @@ interface Props {
   pickPart: (index: number) => void;
   setCircular: (c: boolean) => void;
   closeFile: () => void;
-  openHuman: () => void;
+  openRef: (id: string) => void;
   chooseFile: () => void;
   home: () => void;
 }
@@ -274,7 +275,15 @@ export function Pane(p: Props) {
               <div className="row wrap">
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
-                <button onClick={p.openHuman} title="A draft model: the chromosomes' sizes to scale, without their sequence">{seq.chromosome ? 'All human chromosomes' : 'Human genome (model)'}</button>
+                {seq.reference?.part !== undefined && <button onClick={() => p.openRef(seq.reference!.id)}>All of {REFERENCES.find((r) => r.id === seq.reference!.id)?.name ?? 'it'}</button>}
+                <select aria-label="Reference genomes" title="Models of sizes: chromosomes to scale, without their sequence" value="" onChange={(e) => { if (e.target.value) p.openRef(e.target.value); }}>
+                  <option value="">Reference genomes…</option>
+                  {(['Animals', 'Fungi', 'Bacteria', 'Archaea', 'Viruses'] as const).map((g) => (
+                    <optgroup key={g} label={g}>
+                      {REFERENCES.filter((r) => r.group === g).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
               </div>
               <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
               {parts && (

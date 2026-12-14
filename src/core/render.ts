@@ -285,7 +285,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
     const geneAlpha = lv.blocks;
-    const showGenes = geneAlpha > 0.001 && seq.genes.length > 0;
+    const showGenes = geneAlpha > 0.001 && (seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0);
     const Rg = Math.max(Rb, lv.ladder * R);
     let besideGenes: (() => void) | null = null;
     if (!turned) {
@@ -343,7 +343,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
     const model = (seq.scale ?? 1) > 1;
-    if (model) drawBeads(ctx, input, from, to, cy);
+    if (model && seq.packing === 'nucleosomes') drawBeads(ctx, input, from, to, cy);
+    else if (model) drawBare(ctx, input, cy);
     if (input.labels) drawWhere(ctx, input, wh);
     if (!model && lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
@@ -654,19 +655,25 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
 
 /** One chromosome in its condensed shape, its foot at (x, base), h px tall and each chromatid
  * w px wide, in the fill and stroke already set; a circular one is a small ring. Returns its top. */
-function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart): number {
+function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart, ring = 11): number {
 let top = base;
   if (q.circular) {
-    // A ring, not to scale.
-    const r = 11;
+    const r = ring;
     top = base - 2 * r;
     ctx.beginPath();
     ctx.arc(x, base - r, r, 0, Math.PI * 2);
     ctx.lineWidth = 4;
     ctx.strokeStyle = ctx.fillStyle;
     ctx.stroke();
+  } else if (q.centromere === undefined) {
+    // Where its centromere is not known here: a plain rod, nothing pinched.
+    top = base - h;
+    ctx.beginPath();
+    ctx.roundRect(x - w * 0.6, top, w * 1.2, h, Math.min(w * 0.6, h / 2));
+    ctx.fill();
+    ctx.stroke();
   } else {
-    const cen = base - h + (Math.min(Math.max(q.centromere ?? q.length / 2, 0), q.length) / q.length) * h;
+    const cen = base - h + (Math.min(Math.max(q.centromere, 0), q.length) / q.length) * h;
     top = base - h;
     // Two sister chromatids, each a short arm and a long arm, pinched together at the centromere.
     for (const side of [-1, 1]) {
@@ -713,14 +720,15 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   ctx.fillStyle = css(body, 0.9);
   ctx.strokeStyle = css(shade(body, 0.3));
   ctx.lineWidth = 1;
-  const top = drawChromosome(ctx, x, base, h, w, q);
+  const ring = inHub ? Math.min(wh.rho * 0.45, 70) : 16;
+  const top = drawChromosome(ctx, x, base, h, w, q, ring);
   // The mark: a bar across the chromosome at that place (on a ring, a dot that far round it).
   ctx.fillStyle = css(accent);
   let my = top + frac * (base - top);
   let mx = x;
   if (q.circular) {
-    mx = x + 11 * Math.sin(frac * Math.PI * 2);
-    my = base - 11 - 11 * Math.cos(frac * Math.PI * 2);
+    mx = x + ring * Math.sin(frac * Math.PI * 2);
+    my = base - ring - ring * Math.cos(frac * Math.PI * 2);
     ctx.beginPath();
     ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
     ctx.fill();
@@ -788,6 +796,29 @@ function drawBeads(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   ctx.restore();
 }
 
+/** The deepest zoom of a model without sequence whose DNA is not wound on histones (a
+ * bacterium's, a phage's): the bare double strand as one line, and a word that its letters are
+ * not loaded. */
+function drawBare(ctx: CanvasRenderingContext2D, input: FrameInput, cy: number): void {
+  const { theme, width: W, height: H } = input;
+  ctx.save();
+  ctx.strokeStyle = css(parseColour(theme.backbone), 0.9);
+  ctx.lineWidth = 3;
+  for (const dy of [-5, 5]) {
+    ctx.beginPath();
+    ctx.moveTo(-W, cy + dy);
+    ctx.lineTo(2 * W, cy + dy);
+    ctx.stroke();
+  }
+  if (input.labels) {
+    ctx.fillStyle = css(parseColour(theme.ink), 0.6);
+    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('The two strands, without their letters: the sequence is not in this model.', W / 2, H - 92);
+  }
+  ctx.restore();
+}
+
 /** The chromosomes of a genome in the shape they are known by: condensed, as seen when a
  * cell divides, each two sister chromatids joined at the centromere, the short arm up. Their
  * lengths are to scale with each other; their widths are not to scale, and no banding is
@@ -799,13 +830,19 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
   const hits: PartHit[] = [];
   const here = partIndexAt(seq, wrapIndex(Math.round(cam.centre), seq.bases.length));
   const longest = parts.reduce((m, q) => Math.max(m, q.length), 1);
-  const perRow = Math.ceil(parts.length / 2);
-  const slot = Math.min(92, (W - 60) / perRow);
-  const rowH = (H - 250) / 2;
-  const tall = Math.max(40, rowH - 46);
+  const rows = parts.length <= 10 ? 1 : 2;
+  const perRow = Math.ceil(parts.length / rows);
+  const slot = Math.min(rows === 1 ? 150 : 92, (W - 60) / perRow);
+  const rowH = (H - 250) / rows;
+  const tall = Math.max(40, Math.min(rowH - 46, 300));
   const w = Math.max(5, Math.min(12, slot * 0.15));
+  // Where every one is a ring (a set of bacterial genomes, say) the rings are to scale with
+  // each other; a ring among rods (a mitochondrial chromosome) is far too small for that.
+  const allRings = parts.every((q) => q.circular);
+  const anyRod = parts.some((q) => !q.circular);
   const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
   const accent = parseColour(theme.accent);
+  const size = (bp: number): string => (bp >= 1e6 ? `${(bp / 1e6).toFixed(bp >= 1e8 ? 0 : 1)} Mb` : bp >= 1e3 ? `${(bp / 1e3).toFixed(bp >= 1e5 ? 0 : 1)} kb` : `${bp} bp`);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = 'center';
@@ -815,23 +852,29 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
     const inRow = row === 0 ? perRow : parts.length - perRow;
     const j = row === 0 ? k : k - perRow;
     const x = W / 2 + (j - (inRow - 1) / 2) * slot;
-    const base = 120 + (row + 1) * rowH + row * 10 - 40; // the foot of the long arm
+    const base = (rows === 1 ? H / 2 + tall / 2 - 20 : 120 + (row + 1) * rowH + row * 10 - 40); // its foot
     const c = k === here ? accent : body;
     ctx.fillStyle = css(c, 0.9);
     ctx.strokeStyle = css(shade(c, 0.3));
     ctx.lineWidth = 1;
-    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q);
+    const ring = allRings ? Math.max(5, (Math.min(slot * 0.42, tall / 2) * q.length) / longest) : 11;
+    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q, ring);
     ctx.fillStyle = k === here ? theme.ink : css(parseColour(theme.ink), 0.78);
     ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(q.name.replace(/^chr/, '').replace(/ .*/, ''), x, base + 7);
+    ctx.fillText(q.name.replace(/^chr/, ''), x, base + 7);
     ctx.fillStyle = css(parseColour(theme.ink), 0.5);
     ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(q.circular ? 'ring · not to scale' : q.description.replace(/,\d{3},\d{3} bp$/, ' Mb'), x, base + 22);
+    ctx.fillText(size(q.bp ?? q.length) + (q.circular && !allRings ? ' · ring, not to scale' : ''), x, base + 22);
     hits.push({ index: k, x0: x - slot / 2, y0: top - 6, x1: x + slot / 2, y1: base + 36, bar: true });
   });
   ctx.fillStyle = css(parseColour(theme.ink), 0.55);
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillText('Condensed chromosomes, as at cell division. Lengths to scale with each other; widths and the ring are not. Click one to see it as a circle.', W / 2, H - 92);
+  const pinched = parts.some((q) => q.centromere !== undefined);
+  const what = allRings ? 'Circular chromosomes, their sizes to scale with each other.'
+    : pinched ? 'Condensed chromosomes, as at cell division. Lengths to scale with each other; widths, and a ring among them, are not.'
+      : anyRod && seq.packing === 'nucleosomes' ? 'Chromosomes side by side, lengths to scale with each other (centromeres are not marked here; a ring among them is not to scale).'
+        : 'Genomes side by side, lengths to scale with each other (rings are not).';
+  ctx.fillText(`${what} Click one to see it as a circle.`, W / 2, H - 92);
   ctx.restore();
   return hits;
 }
@@ -880,36 +923,52 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // What is to be drawn: each gene in view. Genes under 2 px long are run together with their
   // neighbours on the same side into pieces about that long, in the mix of their colours (a
   // whole genome's genes are each a pixel or less, and thousands of them).
-  interface Item { a: number; b: number; colour: RGBA; gene: number; side: 1 | -1; lane: number }
-  interface Run { a: number; b: number; sum: [number, number, number]; bp: number }
+  // What is laid on the sequence: its genes, and after them each other overlay as a ring of
+  // its own, outside the genes' outermost level.
+  interface Thing { name: string; product?: string | undefined; strand: 1 | -1 | 0; start: number; end: number; side: 1 | -1; lane: number; colour: RGBA; ring: boolean }
+  const things: Thing[] = seq.genes.map((g, k) => ({
+    name: g.name, product: g.product, strand: g.strand, start: spans[k]!.start, end: spans[k]!.end,
+    side: !byStrand || g.strand === 1 ? 1 : -1, lane: lanes[k] ?? 0, colour: palette[k % palette.length]!, ring: false,
+  }));
+  const beyond = things.reduce((m, t) => (t.side === 1 ? Math.max(m, t.lane + 1) : m), 0);
+  (seq.overlays ?? []).forEach((o, oi) => {
+    const colour = o.colour ? parseColour(o.colour) : palette[(oi * 3 + 1) % palette.length]!;
+    for (const f of o.features) things.push({ name: f.name, strand: f.strand, start: f.start, end: f.end, side: 1, lane: beyond + oi, colour, ring: true });
+  });
+  interface Item { a: number; b: number; colour: RGBA; thing: Thing | null; side: 1 | -1; lane: number }
+  interface Run { a: number; b: number; sum: [number, number, number]; bp: number; side: 1 | -1; lane: number }
   const items: Item[] = [];
-  const runs: Record<string, Run | null> = { '1': null, '-1': null };
-  const flush = (side: 1 | -1): void => {
-    const run = runs[side];
+  // (Genes run together on their side's nearest level; each other overlay on its own ring.)
+  const runs = new Map<string, Run>();
+  const flush = (key: string): void => {
+    const run = runs.get(key);
     if (!run) return;
-    items.push({ a: run.a, b: run.b, colour: [run.sum[0] / run.bp, run.sum[1] / run.bp, run.sum[2] / run.bp, 1], gene: -1, side, lane: 0 });
-    runs[side] = null;
+    items.push({ a: run.a, b: run.b, colour: [run.sum[0] / run.bp, run.sum[1] / run.bp, run.sum[2] / run.bp, 1], thing: null, side: run.side, lane: run.lane });
+    runs.delete(key);
   };
-  seq.genes.forEach((g, k) => {
-    const sp = spans[k]!;
+  things.forEach((g) => {
+    const sp = g;
     if (!seq.circular && (sp.end < from - 1 || sp.start > to + 1)) return;
-    const side = !byStrand || g.strand === 1 ? 1 : -1;
-    const colour = palette[k % palette.length]!;
+    const { side, colour } = g;
     const laps = seq.circular ? [Math.floor((from - sp.end) / n) + 1, Math.floor((to - sp.start) / n)] : [0, 0];
     for (let lap = laps[0]!; lap <= laps[1]!; lap++) {
       const a = Math.max(sp.start + lap * n, from);
       const b = Math.min(sp.end + lap * n, to);
       if (b <= a) continue;
       if ((b - a) * p >= 2) {
-        items.push({ a, b, colour, gene: k, side, lane: lanes[k] ?? 0 });
+        items.push({ a, b, colour, thing: g, side, lane: g.lane });
         continue;
       }
-      let run = runs[side];
+      const key = g.ring ? `ring${g.lane}` : `side${side}`;
+      let run = runs.get(key);
       if (run && (a < run.b - 1 / p || (a - run.b) * p > 1 || (run.b - run.a) * p >= 2)) {
-        flush(side);
-        run = null;
+        flush(key);
+        run = undefined;
       }
-      if (!run) run = runs[side] = { a, b, sum: [0, 0, 0], bp: 0 };
+      if (!run) {
+        run = { a, b, sum: [0, 0, 0], bp: 0, side, lane: key.startsWith('ring') ? g.lane : 0 };
+        runs.set(key, run);
+      }
       run.b = Math.max(run.b, b);
       run.sum[0] += colour[0] * (b - a);
       run.sum[1] += colour[1] * (b - a);
@@ -917,15 +976,14 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       run.bp += b - a;
     }
   });
-  flush(1);
-  flush(-1);
+  for (const key of [...runs.keys()]) flush(key);
   const glow = items.length <= 80;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
   for (const it of items) {
     const { a, b, colour, side } = it;
-    const g = it.gene >= 0 ? seq.genes[it.gene]! : null;
+    const g = it.thing;
     const oc = outOf(side, it.lane);
     const oLo = oc - half;
     const oHi = oc + half;
@@ -933,7 +991,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const inner = side > 0 ? oLo : oHi; // the side of the bar toward the molecule
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
-    const names = !g || !input.labels ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
+    const names = !g || !g.name || !input.labels ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
     // On the bar if it can be read there; otherwise beside it.
     const write = (mid: number, room: number, sides: readonly Surface[]): BarLabel | null => {
       if (names.length === 0) return null;
@@ -1022,11 +1080,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.stroke();
     }
     // The gene: an arrow bent to the rim, its head at the end it is read toward (where that end is in view).
-    const sp = spans[it.gene]!;
+    const sp = g;
     const lap = Math.floor((a - sp.start) / n);
     const head = Math.min(9, arc * 0.4) / ppi;
     const headAtEnd = g.strand === 1 && b === sp.end + lap * n;
-    const headAtStart = g.strand !== 1 && a === sp.start + lap * n;
+    const headAtStart = g.strand === -1 && a === sp.start + lap * n;
     const bodyA = headAtStart ? a + head : a;
     const bodyB = headAtEnd ? b - head : b;
     ctx.beginPath();

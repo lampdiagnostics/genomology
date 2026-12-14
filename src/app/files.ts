@@ -5,6 +5,7 @@
 
 import { fileKind, parseGenBank, parseGff } from '../core/annotation';
 import { parseSequenceFile, saysLinear } from '../core/fasta';
+import { looksLikeBed, parseBed, type Feature, type Overlay } from '../core/overlay';
 import type { Gene, Part, Sequence } from '../core/sequence';
 import { formatBp, formatInt } from '../core/ticks';
 
@@ -90,8 +91,20 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
   let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes as Uint8Array<ArrayBuffer>);
   const latin1 = new TextDecoder('latin1');
-  const kind = fileKind(latin1.decode(bytes.subarray(0, 4096)));
+  const head4k = latin1.decode(bytes.subarray(0, 4096));
+  const kind = fileKind(head4k);
   const notes: string[] = [];
+
+  // Labelling schemes other than genes: laid on what is open as an overlay, a ring of its own.
+  // (To accept another: a test of the file's start and a reader to features, as here.)
+  for (const scheme of OVERLAY_FORMATS) {
+    if (kind !== 'sequence' || !scheme.looksLike(head4k)) continue;
+    if (!current) throw new Error(`${file.name} is ${scheme.name} labelling without a sequence. Open the sequence (or a reference genome) first, then drop this file.`);
+    const done = layOver(current.seq, scheme.read(latin1.decode(bytes)), file.name, scheme.name);
+    notes.push(`${current.fileName} + ${file.name}`, `${formatInt(done.placed)} ${scheme.name} features as a ring`);
+    if (done.missed > 0) notes.push(`${formatInt(done.missed)} did not fit a sequence that is open`);
+    return { fileName: current.fileName, seq: done.seq, note: notes.join(' · ') };
+  }
   let recs: Rec[] = [];
 
   if (kind === 'GenBank') {
@@ -134,9 +147,40 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
   return { fileName: file.name, seq, note: [...head, ...notes, `opened in ${Math.max(1, Math.round(performance.now() - t0))} ms`].join(' · ') };
 }
 
+/** The labelling formats accepted besides GenBank and GFF genes: each a name, a test of a
+ * file's first lines, and a reader from its text to features by sequence name (true base pairs). */
+const OVERLAY_FORMATS: readonly { name: string; looksLike: (head: string) => boolean; read: (text: string) => Map<string, Feature[]> }[] = [
+  { name: 'BED', looksLike: looksLikeBed, read: parseBed },
+];
+
+/** Lays features on the open sequence as one more overlay: by sequence name where it has
+ * several (or by the name of the one), shifted to where that sequence lies, and brought to
+ * the model's positions where one position stands for many base pairs. */
+function layOver(current: Sequence, byName: Map<string, Feature[]>, fileName: string, scheme: string): { seq: Sequence; placed: number; missed: number } {
+  const scale = current.scale ?? 1;
+  const where = new Map<string, { start: number; length: number }>();
+  if (current.parts) for (const p of current.parts) where.set(p.name, { start: p.start, length: p.length });
+  else where.set(current.name, { start: 0, length: current.bases.length });
+  const features: Feature[] = [];
+  let missed = 0;
+  for (const [name, list] of byName) {
+    const at = where.get(name) ?? (!current.parts && byName.size === 1 ? { start: 0, length: current.bases.length } : undefined);
+    for (const f of list) {
+      const start = Math.floor(f.start / scale);
+      const end = Math.max(start + 1, Math.ceil(f.end / scale));
+      if (!at || end > at.length) missed++;
+      else features.push({ ...f, start: at.start + start, end: at.start + end });
+    }
+  }
+  if (features.length === 0) throw new Error(`${fileName} does not match what is open (${[...where.keys()].slice(0, 3).join(', ')}${where.size > 3 ? ', …' : ''}).`);
+  features.sort((a, b) => a.start - b.start);
+  const overlay: Overlay = { name: fileName, scheme, features };
+  return { seq: { ...current, overlays: [...(current.overlays ?? []), overlay] }, placed: features.length, missed };
+}
+
 /** Open what was dropped. Several files at once (a FASTA and its GFF): sequences first, then annotation. */
 export async function openFiles(files: readonly File[], current: OpenedFile | null): Promise<OpenedFile> {
-  const rank = (f: File): number => (/\.(gff3?|gtf)(\.gz)?$/i.test(f.name) ? 1 : 0);
+  const rank = (f: File): number => (/\.(gff3?|gtf|bed)(\.gz)?$/i.test(f.name) ? 1 : 0);
   let opened = current;
   let last: OpenedFile | null = null;
   for (const f of [...files].sort((a, b) => rank(a) - rank(b))) {
@@ -145,44 +189,4 @@ export async function openFiles(files: readonly File[], current: OpenedFile | nu
   }
   if (!last) throw new Error('No file was dropped.');
   return last;
-}
-
-/** A draft model of the haploid human genome (GRCh38 lengths): the 22 autosomes, X, Y and the
- * mitochondrial chromosome, end to end, to scale with each other. It is a model of sizes, not
- * of sequence: one position stands for HUMAN_SCALE base pairs and every base is N (unknown),
- * because the sequence itself (3.1 billion letters) is not in the app. */
-export const HUMAN_SCALE = 1000;
-/** Name, length in base pairs, and about where the centromere is (millions of base pairs from the short arm's end). */
-const HUMAN_CHROMOSOMES: readonly (readonly [string, number, number])[] = [
-  ['chr1', 248_956_422, 123.4], ['chr2', 242_193_529, 93.9], ['chr3', 198_295_559, 90.9], ['chr4', 190_214_555, 50.0], ['chr5', 181_538_259, 48.8],
-  ['chr6', 170_805_979, 59.8], ['chr7', 159_345_973, 60.1], ['chr8', 145_138_636, 45.2], ['chr9', 138_394_717, 43.0], ['chr10', 133_797_422, 39.8],
-  ['chr11', 135_086_622, 53.4], ['chr12', 133_275_309, 35.5], ['chr13', 114_364_328, 17.7], ['chr14', 107_043_718, 17.2], ['chr15', 101_991_189, 19.0],
-  ['chr16', 90_338_345, 36.8], ['chr17', 83_257_441, 25.1], ['chr18', 80_373_285, 18.5], ['chr19', 58_617_616, 26.2], ['chr20', 64_444_167, 28.1],
-  ['chr21', 46_709_983, 12.0], ['chr22', 50_818_468, 15.0], ['chrX', 156_040_895, 60.6], ['chrY', 57_227_415, 10.4], ['chrM (mitochondrion)', 16_569, 0],
-];
-export function humanModel(): OpenedFile {
-  const parts: Part[] = [];
-  let start = 0;
-  for (const [name, bp, cen] of HUMAN_CHROMOSOMES) {
-    const length = Math.max(1, Math.round(bp / HUMAN_SCALE));
-    parts.push({ name, description: `${bp.toLocaleString('en-CA')} bp`, start, length, circular: name.startsWith('chrM'), ...(cen > 0 ? { centromere: Math.round((cen * 1e6) / HUMAN_SCALE) } : {}) });
-    start += length;
-  }
-  const title = `Human genome, haploid · draft model · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
-  const seq: Sequence = { name: 'Human genome (model)', title, description: title, source: 'GRCh38 chromosome lengths', circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true, scale: HUMAN_SCALE };
-  return { fileName: 'Human genome (model)', seq, note: 'A draft model of the human genome: chromosome sizes to scale (GRCh38), 1 position for 1,000 base pairs. The sequence itself is not here: every base is N.' };
-}
-
-/** One chromosome of the human model, on its own: shown as a single circle, with its condensed
- * shape drawn beside it and the place in view marked there. */
-export function humanChromosome(index: number): OpenedFile | null {
-  const part = humanModel().seq.parts?.[index];
-  if (!part) return null;
-  const name = part.name.replace(/ .*/, '');
-  const title = `Human ${part.name} · draft model · ${part.description} · 1 position = ${HUMAN_SCALE.toLocaleString('en-CA')} bp · no sequence`;
-  const seq: Sequence = {
-    name, title, description: title, source: 'GRCh38 chromosome length', circular: part.circular, bases: 'N'.repeat(part.length), genes: [],
-    scale: HUMAN_SCALE, chromosome: part.centromere === undefined ? {} : { centromere: part.centromere },
-  };
-  return { fileName: `Human ${name} (model)`, seq, note: `${part.name} of the draft human model, as one circle: ${part.description}, 1 position for 1,000 base pairs, no sequence. Its condensed shape shows where you are on it.` };
 }
