@@ -8,7 +8,7 @@
 // H hides them all; on a touch screen, a tap on empty space.
 
 import { REFERENCES } from './references';
-import { KingdomTree } from './KingdomTree';
+import { HAND_CLOSE, KingdomTree } from './KingdomTree';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
@@ -228,7 +228,7 @@ export function Pane(p: Props) {
           <nav className="watch-row" aria-label="Views and controls">
             <button className="wb" onClick={p.home} aria-label="Home: back to the opening screen" title="Home (0)"><HomeIcon /></button>
             <button className="wb" onClick={p.chooseFile} aria-label="Open a FASTA or FASTQ file" title="Open a file (O), or drop one on the window"><OpenIcon /></button>
-            <button className="wb" onClick={() => setTree(true)} aria-label="Reference genomes: the map on a hand" aria-haspopup="dialog" title="Reference genomes, as a tree on a hand"><HandIcon /></button>
+            <button className={`wb${tree ? ' on' : ''}`} onClick={() => (tree ? window.dispatchEvent(new Event(HAND_CLOSE)) : setTree(true))} aria-label={tree ? 'Back into the genome' : 'Out to the hand: all the genomes on their tree'} aria-pressed={tree} title={tree ? 'Back into the genome' : 'Out to the hand: all the genomes'}><HandIcon /></button>
             <button className="wb" onClick={() => p.setMore(!p.more)} aria-label="More" aria-expanded={p.more} aria-pressed={p.more} title="More (M)"><MoreIcon /></button>
           </nav>
 
@@ -402,7 +402,7 @@ export function Pane(p: Props) {
       )}
 
       {p.help && <HelpDialog onClose={() => p.setHelp(null)} theme={theme} at={p.help} />}
-      {tree && <KingdomTree onPick={p.openRef} onClose={() => setTree(false)} />}
+      {tree && <KingdomTree current={seq.reference?.id ?? (opened ? null : 'phages')} onPick={p.openRef} onClose={() => setTree(false)} />}
     </>
   );
 }

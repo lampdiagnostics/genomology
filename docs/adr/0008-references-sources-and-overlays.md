@@ -74,3 +74,14 @@ The owner: "Archaea should run through the thumb as well. Make the hand slightly
 
 - The Archaea's limb now runs from the wrist up through the thumb beside the Bacteria's and parts from it near the tip; its leaves hang above the thumb, the Bacteria's to its left.
 - The hand is one shape at one strength: a palm narrowing to the wrist, the ball of the thumb, and five digits of different widths, each a little wider toward its knuckle, with creases at the joints and two across the palm. Still the app's own plain drawing.
+
+## The hand as the widest view (15 December 2026, later)
+
+The owner: "Right now, a genome is displayed at a time, selected from the list or the hand. But I want to actually make each genome appear at the tip of a branch of a phylogenetic tree in the shape of a hand - it is the current instance of the genome that has travellled through time (along the branch of the phylogenetic tree) to be in its present state. At this point the phylogenetic tree is purely figurative, not indicative of actual relationships although that is likely to change as the tree in the hand gets filled in. when the hand icon is clicked, it zooms out from whatever genome is currently in the main viewer to the hand view."
+
+- The hand is no longer a dialog over the viewer. It is a view of its own that fills the window: the level above a whole genome.
+- **Out.** The hand button flies out: the viewer shrinks into the leaf of the genome it holds while the hand grows out of that same point (0.7 s; at once with reduced motion). That leaf is lit. PhiX174, the opening sequence, is among the bacteriophages, so the opening view flies out of their leaf; a file of your own is on no leaf yet, and flies out of the middle of the hand.
+- **In.** Clicking a leaf flies into it: the hand grows away about that leaf as its genome opens in the viewer. The hand button again, or Escape, flies back into the genome you left.
+- The words on the hand say that a genome at a branch's tip is the present state of one that has travelled through time along it, and that for now the tree is figurative.
+- How it is done: the hand and the canvas are scaled about one point in the window (`--fly-x`, `--fly-y`, measured from the leaf) by CSS transitions. The canvas's own picture is not drawn differently: a frame is still a function of the camera, the sequence, the theme and the window.
+- Not yet: a set (the Enterobacterales, say) is one leaf, not one leaf for each of its genomes; opened files have no leaf; the tree is not laid out from data.

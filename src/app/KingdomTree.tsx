@@ -14,7 +14,7 @@
 // no branch. Each floats in the background beside the cells it replicates in (its `hosts`).
 // The drawing is this app's own plain diagram of the idea, not the book's picture.
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { GenomeIcon } from './GenomeIcons';
 import { REFERENCES, type Reference } from './references';
 
@@ -81,9 +81,77 @@ function through(points: readonly Point[]): string {
   return `${d} L${last[0]} ${last[1]}`;
 }
 
-export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
+/** How long the flight between a genome and the hand takes, ms (styles.css has the same). */
+const FLIGHT_MS = 700;
+/** Asked of the open map by the hand button: fly back into the genome in the viewer. */
+export const HAND_CLOSE = 'genomology:hand-close';
+
+/** The hand is the widest view of all: every genome at the tip of its branch. It is entered by
+ * flying out of the genome in the viewer (the viewer shrinks into that genome's leaf as the
+ * hand grows out of it) and left by flying into a leaf: the one clicked, or back into the one
+ * you came from. `current` is the catalogue entry in the viewer, if it is one. */
+export function KingdomTree({ current, onPick, onClose }: { current: string | null; onPick: (id: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  const [shown, setShown] = useState(false);
+  const leaving = useRef(false);
+  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  // Where a leaf is in the window (the middle of the hand, for a genome that is not on it):
+  // the point the flight goes into or comes out of.
+  const aim = (id: string | null): void => {
+    const world = ref.current;
+    if (!world) return;
+    const leaf = id ? world.querySelector(`.leaf[data-id="${id}"]`) : null;
+    // (Measured with the hand at its resting size, whatever size it is drawn at this instant.)
+    world.style.transition = 'none';
+    world.style.transform = 'none';
+    const box = (leaf ?? world.querySelector('.tree') ?? world).getBoundingClientRect();
+    world.style.transform = '';
+    void world.offsetWidth;
+    world.style.transition = '';
+    const x = `${box.left + box.width / 2}px`;
+    const y = `${box.top + box.height / 2}px`;
+    world.style.setProperty('--fly-x', x);
+    world.style.setProperty('--fly-y', y);
+    document.documentElement.style.setProperty('--fly-x', x);
+    document.documentElement.style.setProperty('--fly-y', y);
+  };
+  const leave = (to?: string): void => {
+    if (leaving.current) return;
+    leaving.current = true;
+    aim(to ?? current);
+    if (to) onPick(to);
+    setShown(false);
+    document.body.classList.remove('at-hand');
+    window.setTimeout(onClose, still ? 0 : FLIGHT_MS);
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+
+  useLayoutEffect(() => {
+    aim(current);
+    const frame = requestAnimationFrame(() => {
+      setShown(true);
+      document.body.classList.add('at-hand');
+      ref.current?.focus({ preventScroll: true });
+    });
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      leaveRef.current();
+    };
+    const close = (): void => leaveRef.current();
+    window.addEventListener('keydown', key, true);
+    window.addEventListener(HAND_CLOSE, close);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener(HAND_CLOSE, close);
+      document.body.classList.remove('at-hand');
+    };
+    // (Once, on opening: `current` is what was in the viewer then.)
+  }, []);
+
   const boughs = BOUGHS.map((b) => {
     const refs = REFERENCES.filter((r) => b.groups.includes(r.group));
     const tip = b.limb[b.limb.length - 1]!;
@@ -92,11 +160,9 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
   });
   const viruses = REFERENCES.filter((r) => r.group === 'Viruses');
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal box tree-modal" role="dialog" aria-modal="true" aria-label="Reference genomes, as a tree on a hand of the five kingdoms" tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
-        <button className="close" onClick={onClose} aria-label="Close">×</button>
-        <h2>Reference genomes</h2>
-        <p className="credits">The five kingdoms on a hand, after Margulis and Schwartz. Point at a picture for its name; click it to open that genome (a model of sizes, without its sequence). Viruses are on no branch: they float beside the cells they replicate in. <b>The branches are illustrative only</b>: they file each genome under its kingdom and do not show how the organisms are related.</p>
+    <div className={`hand-world${shown ? ' in' : ''}`} role="dialog" aria-modal="true" aria-label="All the genomes, each at the tip of its branch of a tree in the shape of a hand" tabIndex={-1} ref={ref}>
+      <div className="hand-frame">
+        <p className="credits hand-words">Each genome is at the tip of its branch: the present state of a genome that has travelled through time along it. Point at one for its name; click to fly into it. The five kingdoms are set on a hand, after Margulis and Schwartz. <b>For now the tree is figurative</b>: its branches do not show how the organisms are related.</p>
         <div className="tree">
           <svg viewBox="0 0 900 640" aria-hidden="true">
             {/* The hand. */}
@@ -137,8 +203,8 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
           </svg>
           {boughs.flatMap((b) => b.leaves.map(({ r, at }) => (
             <button
-              key={r.id} className={`leaf ${b.side}`} style={{ left: `${(at[0] / 900) * 100}%`, top: `${(at[1] / 640) * 100}%` }}
-              onClick={() => { onPick(r.id); onClose(); }} aria-label={`${r.name} · ${r.assembly}`} data-name={r.name.replace(' (a set of genomes)', '')}
+              key={r.id} className={`leaf ${b.side}${r.id === current ? ' here' : ''}`} style={{ left: `${(at[0] / 900) * 100}%`, top: `${(at[1] / 640) * 100}%` }}
+              onClick={() => leave(r.id)} aria-label={`${r.name} · ${r.assembly}${r.id === current ? ' · in the viewer now' : ''}`} data-id={r.id} data-name={r.name.replace(' (a set of genomes)', '')}
             >
               <GenomeIcon of={r} />
             </button>
@@ -151,8 +217,8 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
             const by = BESIDE[nth % BESIDE.length]!;
             return (
               <button
-                key={r.id} className="leaf floating" style={{ left: `${((from[0] + by[0]) / 900) * 100}%`, top: `${((from[1] + by[1]) / 640) * 100}%`, animationDelay: `${-1.7 * k}s` }}
-                onClick={() => { onPick(r.id); onClose(); }} aria-label={`${r.name} · ${r.assembly}`} data-name={r.name.replace(' (a set of genomes)', '')}
+                key={r.id} className={`leaf floating${r.id === current ? ' here' : ''}`} style={{ left: `${((from[0] + by[0]) / 900) * 100}%`, top: `${((from[1] + by[1]) / 640) * 100}%`, animationDelay: `${-1.7 * k}s` }}
+                onClick={() => leave(r.id)} aria-label={`${r.name} · ${r.assembly}${r.id === current ? ' · in the viewer now' : ''}`} data-id={r.id} data-name={r.name.replace(' (a set of genomes)', '')}
               >
                 <GenomeIcon of={r} />
               </button>
