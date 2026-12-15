@@ -36,6 +36,10 @@ export const HelpIcon = () => (
 export const OpenIcon = () => (
   <Icon><path d="M12 3.8v10.4" /><path d="M7.8 10.2 12 14.4l4.2-4.2" /><path d="M4 15.2v3.3a1.6 1.6 0 0 0 1.6 1.6h12.8a1.6 1.6 0 0 0 1.6-1.6v-3.3" /></Icon>
 );
+/** A hand, fingers spread: the map of reference genomes (the five kingdoms on a hand). */
+export const HandIcon = () => (
+  <Icon><path d="M8.2 20.2c-1.6-1.5-2.6-3.3-3.4-5.4" /><path d="M4.8 14.8 3.4 11.6" /><path d="M8 13.2 7.2 5.6" /><path d="M11.2 12.4V3.8" /><path d="M14.4 12.8 15.4 5" /><path d="M17.2 14.4l2.6-5.6" /><path d="M8.2 20.2h7.2c1.4-1.6 2-3.6 1.8-5.8" /></Icon>
+);
 export const MoreIcon = () => (
   <Icon><path d="M4.5 7h15M4.5 12h15M4.5 17h15" /></Icon>
 );

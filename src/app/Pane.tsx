@@ -19,7 +19,7 @@ import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
 import type { OpenedFile } from './files';
 import { HelpDialog } from './HelpDialog';
-import { BackIcon, ForwardIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PauseIcon, PlayIcon } from './Icons';
+import { BackIcon, ForwardIcon, HandIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PauseIcon, PlayIcon } from './Icons';
 import type { ViewController } from './view';
 
 /** The lines that can be listed under the title, in the order they are shown. */
@@ -228,6 +228,7 @@ export function Pane(p: Props) {
           <nav className="watch-row" aria-label="Views and controls">
             <button className="wb" onClick={p.home} aria-label="Home: back to the opening screen" title="Home (0)"><HomeIcon /></button>
             <button className="wb" onClick={p.chooseFile} aria-label="Open a FASTA or FASTQ file" title="Open a file (O), or drop one on the window"><OpenIcon /></button>
+            <button className="wb" onClick={() => setTree(true)} aria-label="Reference genomes: the map on a hand" aria-haspopup="dialog" title="Reference genomes, as a tree on a hand"><HandIcon /></button>
             <button className="wb" onClick={() => p.setMore(!p.more)} aria-label="More" aria-expanded={p.more} aria-pressed={p.more} title="More (M)"><MoreIcon /></button>
           </nav>
 

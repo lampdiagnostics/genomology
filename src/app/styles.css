@@ -144,15 +144,15 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .tree-modal { max-width: min(940px, calc(100vw - 32px)); width: 940px; }
 .tree { position: relative; width: 100%; aspect-ratio: 900 / 640; margin-top: 4px; }
 .tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tree .palm { fill: color-mix(in srgb, var(--ink) 9%, transparent); }
-.tree .digit { stroke: color-mix(in srgb, var(--ink) 9%, transparent); stroke-width: 58; stroke-linecap: round; }
-.tree .branch { fill: none; stroke: color-mix(in srgb, var(--ink) 45%, transparent); stroke-width: 1.5; }
+.tree .palm { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tree .digit { stroke: color-mix(in srgb, var(--ink) 8%, transparent); stroke-width: 58; stroke-linecap: round; }
+.tree .branch { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.8; stroke-linecap: round; }
+.tree .twigline { stroke-width: 1.1; stroke: color-mix(in srgb, var(--ink) 40%, transparent); }
+.tree .dashed { stroke-dasharray: 4 4; }
 .tree .bud { fill: var(--accent); }
-.twig { position: absolute; display: flex; flex-direction: column; gap: 3px; align-items: center; }
-.twig.above { transform: translate(-50%, calc(-100% - 12px)); }
-.twig.left { transform: translate(calc(-100% - 14px), -50%); align-items: flex-end; }
-.twig.aside { left: 2%; bottom: 3%; align-items: flex-start; }
-.twig .kingdom { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); margin-top: 3px; }
-.twig.aside .kingdom { font-weight: 600; color: var(--muted); }
-.leaf { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--panel, transparent); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.tree .kingdom { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: var(--ink); paint-order: stroke; stroke: var(--bg, #0b0d12); stroke-width: 3px; }
+.leaf { position: absolute; font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--panel, var(--bg, #0b0d12)); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.leaf.left { transform: translate(-100%, -50%); }
+.leaf.right { transform: translate(0, -50%); }
+.leaf.above { transform: translate(-50%, -100%); }
 .leaf:hover, .leaf:focus-visible { border-color: var(--accent); color: var(--accent); }
