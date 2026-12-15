@@ -61,3 +61,9 @@ The owner: "Don't repeat the kingdom's name in the text label. Bacteriophages an
 
 - A leaf's writing is its name alone. A kingdom's name is still written while its branch is pointed at.
 - The group Viruses is renamed `Emgees` (mobile genetic elements). They are not a branch of the hand: a web is drawn behind the whole hand (fourteen spokes from the middle of the palm and five sagging rings), and each emgee's leaf sits at one of its knots (`WEB_LEAVES`, six places so far, then round again). Pointing at a thread writes "Mobile genetic elements (emgees)". The web, like the branches, is illustrative: no thread stands for a known transfer.
+
+## Viruses beside their hosts; no web (15 December 2026, later)
+
+The owner: "the web is too spider-like, just delete, Also don't use the term emgees, just have bacteriophages and eventually other viruses hovering in the background in vicinity to the cells they use to replicate."
+
+The web above is withdrawn, and the word with it: the group is `Viruses` again. A virus's entry names the group whose cells it replicates in (`hosts`; the bacteriophages': Bacteria), and its leaf floats on no branch beside the tip of that group's limb (`BESIDE`: five places from the tip, then round again), a little smaller and fainter than the others, with a dashed rim, drifting a few pixels (still when pointed at, and with reduced motion). Its writing is its name alone.

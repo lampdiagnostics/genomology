@@ -10,10 +10,8 @@
 // and the kingdoms to one root; their shapes, lengths and the order of their forks say
 // nothing about how the organisms are related, and the picture says so.
 //
-// Viruses and bacteriophages are in none of the five kingdoms. They are filed as mobile
-// genetic elements ("emgees") and drawn as a web behind the whole hand, their leaves at its
-// knots: the owner's picture of them as the glue of horizontal transfer between the
-// branches. The web is as illustrative as the branches.
+// Viruses (bacteriophages, and in time others) are in none of the five kingdoms and are on
+// no branch. Each floats in the background beside the cells it replicates in (its `hosts`).
 // The drawing is this app's own plain diagram of the idea, not the book's picture.
 
 import { useEffect, useRef } from 'react';
@@ -60,28 +58,8 @@ const BOUGHS: readonly Bough[] = [
   { kingdom: 'Animalia', groups: ['Animals'], limb: [PALM, DIGITS[4]![0], DIGITS[4]![1]], first: [704, 150], step: [0, 30], side: 'right', label: [600, 382] },
 ];
 
-/** The web of mobile genetic elements behind the hand: spokes from the middle of the palm
- * and rings sagging between them. Its knots are where its leaves sit. */
-const WEB_SPOKES = 14;
-const WEB_RINGS: readonly number[] = [120, 215, 310, 405, 500];
-const knot = (ring: number, spoke: number): Point => {
-  const a = (spoke / WEB_SPOKES) * Math.PI * 2 + 0.12;
-  const r = WEB_RINGS[ring]! * (1 + 0.05 * Math.sin(spoke * 2.3 + ring)); // (a little uneven, as a web is)
-  return [PALM[0] + r * Math.cos(a), PALM[1] - r * Math.sin(a) * 0.82];
-};
-const WEB: string = [
-  ...Array.from({ length: WEB_SPOKES }, (_, s) => `M${PALM[0]} ${PALM[1]} L${knot(WEB_RINGS.length - 1, s).join(' ')}`),
-  ...WEB_RINGS.map((_, ring) => Array.from({ length: WEB_SPOKES }, (_, s) => {
-    const [x0, y0] = knot(ring, s);
-    const [x1, y1] = knot(ring, s + 1);
-    // Each thread sags a little toward the middle between two spokes.
-    const cx = (x0 + x1) / 2 + (PALM[0] - (x0 + x1) / 2) * 0.1;
-    const cy = (y0 + y1) / 2 + (PALM[1] - (y0 + y1) / 2) * 0.1;
-    return `M${x0.toFixed(1)} ${y0.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-  }).join(' ')),
-].join(' ');
-/** The knots the emgees' leaves take, in turn: clear of the hand's own leaves. */
-const WEB_LEAVES: readonly Point[] = [knot(3, 7), knot(3, 13), knot(2, 5), knot(3, 9), knot(3, 11), knot(4, 6)];
+/** Where viruses float, from the tip of their hosts' limb: one place after another. */
+const BESIDE: readonly Point[] = [[52, -78], [96, -44], [18, -118], [128, -96], [70, -140]];
 
 /** A smooth line through points (each corner rounded through the middle of its two sides). */
 function through(points: readonly Point[]): string {
@@ -104,13 +82,13 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
     const leaves = refs.map((r, k) => ({ r, at: [b.first[0] + b.step[0] * k, b.first[1] + b.step[1] * k] as Point }));
     return { ...b, tip, leaves };
   });
-  const emgees = REFERENCES.filter((r) => r.group === 'Emgees');
+  const viruses = REFERENCES.filter((r) => r.group === 'Viruses');
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal box tree-modal" role="dialog" aria-modal="true" aria-label="Reference genomes, as a tree on a hand of the five kingdoms" tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} aria-label="Close">×</button>
         <h2>Reference genomes</h2>
-        <p className="credits">The five kingdoms on a hand, after Margulis and Schwartz. Point at a picture for its name; click it to open that genome (a model of sizes, without its sequence). Behind the hand is the web of mobile genetic elements (emgees: viruses and bacteriophages), which carry genes across between branches. <b>The branches and the web are illustrative only</b>: they do not show how the organisms are related.</p>
+        <p className="credits">The five kingdoms on a hand, after Margulis and Schwartz. Point at a picture for its name; click it to open that genome (a model of sizes, without its sequence). Viruses are on no branch: they float beside the cells they replicate in. <b>The branches are illustrative only</b>: they file each genome under its kingdom and do not show how the organisms are related.</p>
         <div className="tree">
           <svg viewBox="0 0 900 640" aria-hidden="true">
             {/* The hand. */}
@@ -118,12 +96,6 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
             <rect className="palm" x="372" y="590" width="156" height="60" rx="26" />
             {DIGITS.map(([from, tip], k) => <line key={k} className="digit" x1={from[0]} y1={from[1]} x2={tip[0]} y2={tip[1]} />)}
             {/* The tree: a limb for each kingdom, and a twig to each genome. */}
-            {/* Behind the hand: the web of mobile genetic elements. */}
-            <g className="bough web">
-              <path className="reach" d={WEB} />
-              <path className="thread" d={WEB} />
-              <text className="kingdom" x="150" y="610" textAnchor="middle">Mobile genetic elements (emgees)</text>
-            </g>
             {boughs.map((b) => (
               <g key={b.kingdom} className="bough">
                 {/* (A wide unseen line along the limb: pointing anywhere on it shows the kingdom's name.) */}
@@ -147,11 +119,15 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
               <GenomeIcon of={r} />
             </button>
           )))}
-          {emgees.map((r, k) => {
-            const at = WEB_LEAVES[k % WEB_LEAVES.length]!;
+          {viruses.map((r, k) => {
+            // Beside its hosts' limb (or, with no host given, beside the wrist), behind the leaves.
+            const host = boughs.find((b) => r.hosts !== undefined && b.groups.includes(r.hosts));
+            const from = host ? host.tip : ROOT;
+            const nth = viruses.slice(0, k).filter((v) => v.hosts === r.hosts).length;
+            const by = BESIDE[nth % BESIDE.length]!;
             return (
               <button
-                key={r.id} className="leaf on-web" style={{ left: `${(at[0] / 900) * 100}%`, top: `${(at[1] / 640) * 100}%` }}
+                key={r.id} className="leaf floating" style={{ left: `${((from[0] + by[0]) / 900) * 100}%`, top: `${((from[1] + by[1]) / 640) * 100}%`, animationDelay: `${-1.7 * k}s` }}
                 onClick={() => { onPick(r.id); onClose(); }} aria-label={`${r.name} · ${r.assembly}`} data-name={r.name.replace(' (a set of genomes)', '')}
               >
                 <GenomeIcon of={r} />

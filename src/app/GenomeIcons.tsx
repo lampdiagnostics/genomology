@@ -30,7 +30,7 @@ const OWN: Record<string, ReactNode> = {
 
 const BY_GROUP: Record<Reference['group'], ReactNode> = {
   Animals: OWN.worm, Plants: OWN.arabidopsis, Fungi: OWN.yeast, Protoctists: OWN.dictyostelium,
-  Bacteria: OWN.enterobacterales, Archaea: OWN.archaea, Emgees: OWN.phages,
+  Bacteria: OWN.enterobacterales, Archaea: OWN.archaea, Viruses: OWN.phages,
 };
 
 export function GenomeIcon({ of: r }: { of: Reference }) {
