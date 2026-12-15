@@ -54,3 +54,10 @@ The owner: "Use icons instead of written labels, with writing appearing when hov
 
 - Each leaf is a round button with a small picture of its organism (`src/app/GenomeIcons.tsx`, drawn for this app in the hand of the other icons). Its name, with its kingdom under it, is written while it is pointed at or has the keyboard's focus; a screen reader is given the name and assembly at all times. A kingdom's name is written while its branch is pointed at.
 - **For the genomes to come.** A reference with no picture of its own takes its group's, so a new catalogue entry appears on the map without further work. What is not yet done for many genomes: the leaves of a kingdom hang in a column, 30 units apart, which holds about ten on a digit; hundreds will need the leaves to fan out along the limbs, to gather under sub-branches (a genus, a set), and the map to be zoomed and moved about. Nothing is shown by pointing on a touch screen: there a first tap should write the name and a second open it.
+
+## Emgees as a web behind the hand; names without kingdoms (15 December 2026)
+
+The owner: "Don't repeat the kingdom's name in the text label. Bacteriophages and Viruses are classified as Mobile Genetic Elements, or emgees, and they form a background or web behind the hand, since they are the glue of horizontal transmission."
+
+- A leaf's writing is its name alone. A kingdom's name is still written while its branch is pointed at.
+- The group Viruses is renamed `Emgees` (mobile genetic elements). They are not a branch of the hand: a web is drawn behind the whole hand (fourteen spokes from the middle of the palm and five sagging rings), and each emgee's leaf sits at one of its knots (`WEB_LEAVES`, six places so far, then round again). Pointing at a thread writes "Mobile genetic elements (emgees)". The web, like the branches, is illustrative: no thread stands for a known transfer.

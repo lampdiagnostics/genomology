@@ -148,7 +148,9 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .tree .digit { stroke: color-mix(in srgb, var(--ink) 8%, transparent); stroke-width: 58; stroke-linecap: round; }
 .tree .branch { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.8; stroke-linecap: round; }
 .tree .twigline { stroke-width: 1.1; stroke: color-mix(in srgb, var(--ink) 40%, transparent); }
-.tree .dashed { stroke-dasharray: 4 4; }
+.tree .thread { fill: none; stroke: color-mix(in srgb, var(--accent) 26%, transparent); stroke-width: 0.8; }
+.tree .web .reach { stroke-width: 9; }
+.tree .web:hover .thread { stroke: color-mix(in srgb, var(--accent) 60%, transparent); }
 .tree .bud { fill: var(--accent); }
 .tree .reach { fill: none; stroke: transparent; stroke-width: 26; pointer-events: stroke; }
 .tree .kingdom { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: var(--ink); paint-order: stroke; stroke: var(--bg, #0b0d12); stroke-width: 3px; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
@@ -158,10 +160,11 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .leaf.left { transform: translate(-100%, -50%); }
 .leaf.right { transform: translate(0, -50%); }
 .leaf.above { transform: translate(-50%, -100%); }
+.leaf.on-web { transform: translate(-50%, -50%); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .leaf:hover, .leaf:focus-visible { border-color: var(--accent); color: var(--accent); z-index: 2; }
-/* Its name, and its kingdom under it, while pointed at or in focus. */
-.leaf::after { content: attr(data-name) "\A" attr(data-kingdom); white-space: pre; position: absolute; top: 50%; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--bg, #0b0d12); font-size: 12px; line-height: 1.35; text-align: left; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+/* Its name, while pointed at or in focus. */
+.leaf::after { content: attr(data-name); white-space: nowrap; position: absolute; top: 50%; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--bg, #0b0d12); font-size: 12px; line-height: 1.35; text-align: left; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .leaf.left::after { right: calc(100% + 8px); transform: translateY(-50%); text-align: right; }
-.leaf.right::after, .leaf.above::after { left: calc(100% + 8px); transform: translateY(-50%); }
+.leaf.right::after, .leaf.above::after, .leaf.on-web::after { left: calc(100% + 8px); transform: translateY(-50%); }
 .leaf:hover::after, .leaf:focus-visible::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .tree .kingdom, .leaf::after { transition: none; } }

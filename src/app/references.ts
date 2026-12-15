@@ -25,7 +25,8 @@ export interface Reference {
   readonly id: string;
   /** As listed: the organism or the set. */
   readonly name: string;
-  readonly group: 'Animals' | 'Plants' | 'Fungi' | 'Protoctists' | 'Bacteria' | 'Archaea' | 'Viruses';
+  /** (Emgees: mobile genetic elements, the viruses and bacteriophages among them.) */
+  readonly group: 'Animals' | 'Plants' | 'Fungi' | 'Protoctists' | 'Bacteria' | 'Archaea' | 'Emgees';
   /** The assembly (or, for a set, what the set is). */
   readonly assembly: string;
   /** Where the lengths are from, and whether they were checked against that source when entered. */
@@ -182,7 +183,7 @@ export const REFERENCES: readonly Reference[] = [
     ]),
   },
   {
-    id: 'phages', name: 'Bacteriophages (a set of genomes)', group: 'Viruses', assembly: 'eight well-known phages of bacteria (DNA genomes)', lengthsFrom: MEMORY, checked: false, packing: 'none',
+    id: 'phages', name: 'Bacteriophages (a set of genomes)', group: 'Emgees', assembly: 'eight well-known phages of bacteria (DNA genomes)', lengthsFrom: MEMORY, checked: false, packing: 'none',
     parts: [
       { name: 'T4', bp: 168_903 }, { name: 'Lambda', bp: 48_502 }, { name: 'P22', bp: 41_724 }, { name: 'T7', bp: 39_937 }, { name: 'Mu', bp: 36_717 },
       { name: 'phi29', bp: 19_282 }, { name: 'M13', bp: 6_407, circular: true }, { name: 'PhiX174', bp: 5_386, circular: true },
