@@ -1590,8 +1590,16 @@ function drawPartBar(ctx: CanvasRenderingContext2D, input: FrameInput, round: bo
   ctx.font = '600 10.5px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const font = (px: number): string => `600 ${px}px ui-sans-serif, system-ui, sans-serif`;
+  // What every name begins with ("chr") is left off, where that leaves each something.
+  let lead = parts[0]!.name;
+  for (const q of parts) while (!q.name.startsWith(lead)) lead = lead.slice(0, -1);
+  lead = lead.replace(/[0-9]+$/, '');
+  if (parts.some((q) => q.name.length === lead.length)) lead = '';
+  const short = parts.map((q) => q.name.slice(lead.length));
+  const rowEnd = [-Infinity, -Infinity, -Infinity];
   let x = W / 2 - total / 2;
-  parts.forEach((part, k) => {
+  parts.forEach((_part, k) => {
     const w = widths[k]!;
     const x0 = x;
     x += w;
@@ -1601,9 +1609,42 @@ function drawPartBar(ctx: CanvasRenderingContext2D, input: FrameInput, round: bo
     ctx.roundRect(x0, y, Math.max(0.5, w - GAP), H, Math.min(4, (w - GAP) / 2));
     ctx.fill();
     if (w >= 2) hits.push({ index: k, bar: true, x0, y0: y - 4, x1: x0 + w, y1: y + H + 4 });
-    if (ctx.measureText(part.name).width <= w - GAP - 8) {
+    // Every piece is marked. Its name goes in its box at the size that fits (without what all
+    // the names begin with: "chr"); a long name is cut short there; a box too narrow for any
+    // of that has its name under it, on the first of three rows with room.
+    const room = w - GAP - 5;
+    const cx = x0 + (w - GAP) / 2;
+    const name = short[k]!;
+    let text = '';
+    for (const px of [10.5, 9.5, 8.5]) {
+      ctx.font = font(px);
+      if (ctx.measureText(name).width <= room) { text = name; break; }
+    }
+    if (!text && room >= 26) {
+      let cut = name.length - 1;
+      while (cut > 2 && ctx.measureText(name.slice(0, cut) + '…').width > room) cut--;
+      if (cut > 2 || ctx.measureText(name.slice(0, cut) + '…').width <= room) text = name.slice(0, cut).trimEnd() + '…';
+    }
+    if (text) {
       ctx.fillStyle = k === here ? theme.background : theme.ink;
-      ctx.fillText(part.name, x0 + (w - GAP) / 2, y + H / 2 + 0.5);
+      ctx.fillText(text, cx, y + H / 2 + 0.5);
+    } else {
+      ctx.font = font(8.5);
+      const half = ctx.measureText(name).width / 2;
+      let row = rowEnd.findIndex((end) => cx - half >= end + 3);
+      if (row < 0) row = rowEnd.indexOf(Math.min(...rowEnd));
+      rowEnd[row] = cx + half;
+      const ty = y + H + 8 + row * 10;
+      ctx.fillStyle = k === here ? theme.ink : theme.gridLabel;
+      ctx.fillText(name, cx, ty);
+      if (row > 0) {
+        ctx.strokeStyle = css(parseColour(theme.ink), 0.25);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(cx) + 0.5, y + H + 1);
+        ctx.lineTo(Math.round(cx) + 0.5, ty - 5);
+        ctx.stroke();
+      }
     }
   });
   ctx.restore();
