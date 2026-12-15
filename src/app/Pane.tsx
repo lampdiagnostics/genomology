@@ -85,7 +85,6 @@ interface Props {
   setHelp: (h: HelpAt | null) => void;
   opened: OpenedFile | null;
   pickPart: (index: number) => void;
-  setCircular: (c: boolean) => void;
   closeFile: () => void;
   openRef: (id: string) => void;
   chooseFile: () => void;
@@ -179,10 +178,10 @@ export function Pane(p: Props) {
         const a = part ? part.start : 0;
         const c = countRange(comp, a, a + localLength);
         const gc = (c[1]! + c[2]!) / Math.max(1, localLength - c[4]!);
-        const circle = part ? part.circular : seq.circular;
+        const circle = part ? part.circular : !seq.linear;
         return (
           <span className="muted">
-            {formatBp(localLength)} · {circle ? 'circular' : 'linear'} · GC {Math.round(gc * 1000) / 10}%
+            {formatBp(localLength)} · {circle ? 'circular' : 'linear, shown as a circle'} · GC {Math.round(gc * 1000) / 10}%
             {seq.genes.length > 0 && ` · ${formatInt(seq.genes.length)} genes${parts ? ' in the file' : ''}`}
           </span>
         );
@@ -291,12 +290,6 @@ export function Pane(p: Props) {
                     {partIndex >= PART_OPTIONS && part && <option value={PART_OPTIONS}>{partIndex + 1} · {part.name}</option>}
                   </select>
                 </div>
-              )}
-              {opened && (
-                <label className="check">
-                  <input type="checkbox" checked={seq.circular} onChange={(e) => p.setCircular(e.target.checked)} /> A circle
-                  <span className="muted"> (goes round and round)</span>
-                </label>
               )}
 
               <h2>Go to</h2>

@@ -110,11 +110,6 @@ export function App() {
     const count = seq.parts.length;
     pickPart(seq.circular ? (((here + d) % count) + count) % count : clamp(here + d, 0, count - 1));
   }, [seq, view, pickPart]);
-  const setCircular = useCallback((circular: boolean) => {
-    if (!opened) return;
-    carry.current = { view: viewRef.current, keepPlace: true };
-    setOpened({ ...opened, seq: { ...opened.seq, circular } });
-  }, [opened]);
   const closeFile = useCallback(() => {
     setOpened(null);
     setNote(null);
@@ -355,7 +350,7 @@ export function App() {
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
         hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
-        opened={opened} pickPart={pickPart} setCircular={setCircular}
+        opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} openRef={openRef} home={home}
       />
       {note && hidden === 0 && (

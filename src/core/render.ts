@@ -234,10 +234,10 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
 export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): FrameInfo {
   const { width: W, height: H, camera: cam, theme, round, seq } = input;
   const p = cam.pxPerBp;
-  // A model without sequence has no double helix to show at its scale (one position is many
-  // base pairs): its band runs on, as the unwound chromosome's fibre, until the histones.
+  // A model without sequence has no double helix or atoms to show at its scale (one position
+  // is many base pairs): it is its circle, a plain band, at every zoom.
   const lv0 = levels(p);
-  const lv = (seq.scale ?? 1) > 1 ? { ...lv0, ladder: 0, blocks: lv0.atoms > 0 ? lv0.blocks : 1 } : lv0;
+  const lv = (seq.scale ?? 1) > 1 ? { ...lv0, ladder: 0, atoms: 0, blocks: 1 } : lv0;
   const n = seq.bases.length;
   const midY = H / 2;
   const pan = input.pan ?? { x: 0, y: 0 };
@@ -339,14 +339,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     const flatTo = yaw === 0 ? to : Math.max(edgeA, edgeB) + 2;
     if (flat > 0.5) {
       drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - 20);
-      if (!seq.circular || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
+      if (seq.linear || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
-    const model = (seq.scale ?? 1) > 1;
-    if (model && seq.packing === 'nucleosomes') drawBeads(ctx, input, from, to, cy);
-    else if (model) drawBare(ctx, input, cy);
     if (input.labels) drawWhere(ctx, input, wh);
-    if (!model && lv.atoms < 1) {
+    if (lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
       // atoms' own positions (turned about the axis and swung as they are), under the atoms,
       // so the two pictures are one molecule and turn together.
@@ -368,8 +365,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
         : Infinity;
       drawLadderRim(ctx, input, wh, Math.max(from, cam.centre - reach), Math.min(to, cam.centre + reach), 1 - lv.atoms, place);
     }
-    if (!model) drawAtoms(ctx, input, from, to, cy, lv.atoms);
-    if (input.labels && !model) {
+    drawAtoms(ctx, input, from, to, cy, lv.atoms);
+    if (input.labels) {
       if (rowsOver) {
         // (Over the molecule, the letters stand on a band of the background's colour.)
         ctx.fillStyle = css(parseColour(theme.background), 0.72);
@@ -378,7 +375,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       }
       drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.atoms, yaw);
     }
-    if (input.labels && flat > 0.5 && !model) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
+    if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
     drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
@@ -554,7 +551,7 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const [x, y] = rimPoint(wh, cam, i, d * (Rb + 22));
       ctx.textAlign = side > 0.3 ? 'left' : side < -0.3 ? 'right' : 'center';
       ctx.fillStyle = t.origin ? theme.origin : theme.gridLabel;
-      ctx.fillText(t.origin ? (seq.circular ? '1 · origin' : '1') : formatInt(t.label), x, y);
+      ctx.fillText(t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label), x, y);
     }
   }
   ctx.restore();
@@ -563,7 +560,8 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
 function drawEndsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number): void {
   const { camera: cam, theme, seq } = input;
   // Where a linear sequence's ends meet on the closed rim, and where each part of a file begins.
-  const edges: number[] = seq.circular ? [] : [-0.5];
+  const lap = Math.round(cam.centre / seq.bases.length) * seq.bases.length;
+  const edges: number[] = seq.linear ? [lap - 0.5] : [];
   for (const { part, start } of partsIn(seq, from - 1, to + 1)) {
     if (part.length * cam.pxPerBp >= 3 && (seq.circular || start > 0)) edges.push(start - 0.5);
   }
@@ -655,7 +653,7 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
 
 /** One chromosome in its condensed shape, its foot at (x, base), h px tall and each chromatid
  * w px wide, in the fill and stroke already set; a circular one is a small ring. Returns its top. */
-function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart, ring = 11): number {
+function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart, ring = 11, paired = false): number {
 let top = base;
   if (q.circular) {
     const r = ring;
@@ -665,8 +663,18 @@ let top = base;
     ctx.lineWidth = 4;
     ctx.strokeStyle = ctx.fillStyle;
     ctx.stroke();
+  } else if (q.centromere === undefined && paired) {
+    // A chromosome whose centromere's place is not known here: its two sister chromatids
+    // side by side, with no pinch drawn.
+    top = base - h;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.roundRect(x + side * (w / 2 + 0.5) - w / 2, top, w, h, Math.min(w / 2, h / 2));
+      ctx.fill();
+      ctx.stroke();
+    }
   } else if (q.centromere === undefined) {
-    // Where its centromere is not known here: a plain rod, nothing pinched.
+    // A genome that is not a chromosome of a nucleus: a plain rod.
     top = base - h;
     ctx.beginPath();
     ctx.roundRect(x - w * 0.6, top, w * 1.2, h, Math.min(w * 0.6, h / 2));
@@ -707,7 +715,7 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   const { theme, seq, camera: cam, height: H } = input;
   if (!seq.chromosome) return;
   const n = seq.bases.length;
-  const q: SequencePart = { name: seq.name, description: '', start: 0, length: n, circular: seq.circular, ...(seq.chromosome.centromere === undefined ? {} : { centromere: seq.chromosome.centromere }) };
+  const q: SequencePart = { name: seq.name, description: '', start: 0, length: n, circular: !seq.linear, ...(seq.chromosome.centromere === undefined ? {} : { centromere: seq.chromosome.centromere }) };
   const inHub = wh.k > 0 && wh.standing > 0.5;
   const x = inHub ? wh.cx : 64;
   const h = inHub ? Math.min(wh.rho * 1.1, 300) : 240;
@@ -721,7 +729,7 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   ctx.strokeStyle = css(shade(body, 0.3));
   ctx.lineWidth = 1;
   const ring = inHub ? Math.min(wh.rho * 0.45, 70) : 16;
-  const top = drawChromosome(ctx, x, base, h, w, q, ring);
+  const top = drawChromosome(ctx, x, base, h, w, q, ring, seq.paired === true);
   // The mark: a bar across the chromosome at that place (on a ring, a dot that far round it).
   ctx.fillStyle = css(accent);
   let my = top + frac * (base - top);
@@ -742,80 +750,6 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillText(seq.name, x, base + 8);
-  ctx.restore();
-}
-
-/** Where a sequence is a model in which one position stands for many base pairs, the deepest
- * zoom has no letters to show. It shows how the DNA there is packed instead: wound about
- * histones, "beads on a string", one nucleosome for about every 200 base pairs (147 wound
- * one and two-thirds times round the histone core, the rest the linker to the next). A
- * diagram: the nucleosomes are evenly spaced, not placed from data, and it says so. */
-function drawBeads(ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, cy: number): void {
-  const { theme, seq, camera: cam, width: W, height: H } = input;
-  const perPosition = (seq.scale ?? 1) / 200; // nucleosomes in one position
-  const L = cam.pxPerBp / perPosition; // px from one nucleosome to the next
-  const r = Math.max(1.2, Math.min(L * 0.34, 30));
-  const dna = parseColour(theme.backbone);
-  const core = mix(parseColour(theme.background), parseColour(theme.accent), 0.55);
-  const first = Math.floor(from * perPosition);
-  const last = Math.ceil(to * perPosition);
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const xOf = (j: number): number => bpToX(cam, j / perPosition, W);
-  const yOf = (j: number): number => cy + (j % 2 === 0 ? -1 : 1) * r * 0.9; // a gentle zigzag, as in the fibre
-  // The string: the linker DNA from bead to bead.
-  ctx.strokeStyle = css(dna, 0.9);
-  ctx.lineWidth = Math.max(1, r * 0.16);
-  ctx.beginPath();
-  for (let j = first; j <= last; j++) ctx.lineTo(xOf(j), yOf(j));
-  ctx.stroke();
-  for (let j = first; j <= last; j++) {
-    const x = xOf(j);
-    const y = yOf(j);
-    // The histone core, and the DNA wound round it (one and two-thirds turns: two bands across).
-    ctx.fillStyle = css(core);
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    if (r < 3) continue;
-    ctx.strokeStyle = css(dna);
-    ctx.lineWidth = Math.max(1, r * 0.2);
-    for (const band of [-0.34, 0.3]) {
-      ctx.beginPath();
-      ctx.ellipse(x, y + band * r, r * 1.04, r * 0.3, -0.18, band < 0 ? Math.PI * 0.05 : 0, band < 0 ? Math.PI * 0.95 : Math.PI);
-      ctx.stroke();
-    }
-  }
-  if (input.labels) {
-    ctx.fillStyle = css(parseColour(theme.ink), 0.6);
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('A diagram: DNA wound round histones, about one nucleosome for every 200 base pairs, evenly spaced. Their true places, and the sequence, are not in this model.', W / 2, H - 92);
-  }
-  ctx.restore();
-}
-
-/** The deepest zoom of a model without sequence whose DNA is not wound on histones (a
- * bacterium's, a phage's): the bare double strand as one line, and a word that its letters are
- * not loaded. */
-function drawBare(ctx: CanvasRenderingContext2D, input: FrameInput, cy: number): void {
-  const { theme, width: W, height: H } = input;
-  ctx.save();
-  ctx.strokeStyle = css(parseColour(theme.backbone), 0.9);
-  ctx.lineWidth = 3;
-  for (const dy of [-5, 5]) {
-    ctx.beginPath();
-    ctx.moveTo(-W, cy + dy);
-    ctx.lineTo(2 * W, cy + dy);
-    ctx.stroke();
-  }
-  if (input.labels) {
-    ctx.fillStyle = css(parseColour(theme.ink), 0.6);
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('The two strands, without their letters: the sequence is not in this model.', W / 2, H - 92);
-  }
   ctx.restore();
 }
 
@@ -858,7 +792,7 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
     ctx.strokeStyle = css(shade(c, 0.3));
     ctx.lineWidth = 1;
     const ring = allRings ? Math.max(5, (Math.min(slot * 0.42, tall / 2) * q.length) / longest) : 11;
-    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q, ring);
+    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q, ring, seq.paired === true);
     ctx.fillStyle = k === here ? theme.ink : css(parseColour(theme.ink), 0.78);
     ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
     ctx.fillText(q.name.replace(/^chr/, ''), x, base + 7);
@@ -871,8 +805,8 @@ function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: 
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
   const pinched = parts.some((q) => q.centromere !== undefined);
   const what = allRings ? 'Circular chromosomes, their sizes to scale with each other.'
-    : pinched ? 'Condensed chromosomes, as at cell division. Lengths to scale with each other; widths, and a ring among them, are not.'
-      : anyRod && seq.packing === 'nucleosomes' ? 'Chromosomes side by side, lengths to scale with each other (centromeres are not marked here; a ring among them is not to scale).'
+    : pinched ? 'Condensed chromosomes, as at cell division: each two sister chromatids. Lengths to scale with each other; widths, and a ring among them, are not.'
+      : anyRod && seq.paired ? 'Condensed chromosomes, each two sister chromatids, lengths to scale. Centromeres are not marked: their places are not in this model.'
         : 'Genomes side by side, lengths to scale with each other (rings are not).';
   ctx.fillText(`${what} Click one to see it as a circle.`, W / 2, H - 92);
   ctx.restore();
@@ -1226,7 +1160,7 @@ function drawRuler(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
     ctx.stroke();
     if (input.labels) {
       ctx.fillStyle = t.origin ? theme.origin : theme.gridLabel;
-      ctx.fillText(t.origin ? (seq.circular ? '1 · origin' : '1') : formatInt(t.label), x, labelY);
+      ctx.fillText(t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label), x, labelY);
     }
   }
   ctx.setLineDash([]);
@@ -1236,7 +1170,9 @@ function drawEnds(ctx: CanvasRenderingContext2D, input: FrameInput, from: number
   const { camera: cam, theme, seq, width: W } = input;
   ctx.strokeStyle = theme.muted;
   ctx.lineWidth = 1.5;
-  const edges: number[] = seq.circular ? [] : [-0.5, seq.bases.length - 0.5];
+  const n = seq.bases.length;
+  const lap = Math.floor(cam.centre / n) * n;
+  const edges: number[] = seq.linear ? [lap - 0.5, lap + n - 0.5] : [];
   // Where each part begins (where parts are wide enough to tell apart).
   for (const { part, start } of partsIn(seq, from - 1, to + 1)) {
     if (part.length * Math.abs(cam.pxPerBp) >= 3 && (seq.circular || start > 0)) edges.push(start - 0.5);

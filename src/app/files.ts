@@ -6,6 +6,7 @@
 import { fileKind, parseGenBank, parseGff } from '../core/annotation';
 import { parseSequenceFile, saysLinear } from '../core/fasta';
 import { looksLikeBed, parseBed, type Feature, type Overlay } from '../core/overlay';
+import { asCircle } from '../core/sequence';
 import type { Gene, Part, Sequence } from '../core/sequence';
 import { formatBp, formatInt } from '../core/ticks';
 
@@ -41,7 +42,7 @@ const shift = (g: Gene, by: number): Gene =>
 function assemble(fileName: string, recs: readonly Rec[]): Sequence {
   if (recs.length === 1) {
     const r = recs[0]!;
-    return { name: r.name, title: r.name, description: r.description, source: fileName, circular: r.circular, bases: r.bases, genes: r.genes };
+    return asCircle({ name: r.name, title: r.name, description: r.description, source: fileName, circular: r.circular, bases: r.bases, genes: r.genes });
   }
   const parts: Part[] = [];
   const genes: Gene[] = [];

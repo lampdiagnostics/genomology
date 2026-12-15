@@ -85,7 +85,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>The wheel</b> is a way to see the whole, not the molecule's shape.</li>
           <li><b>Stretched?</b> A line under the scale says so.</li>
           <li><b>PhiX174</b>: Illumina's reference; {PHIX_DIFFERENCES.length} bases differ from NC_001422.1 ({PHIX_DIFFERENCES.map((d) => `${d.pos} ${d.refseq}→${d.illumina}`).join(', ')}). Drawn double-stranded; the virus carries one strand.</li>
-          <li><b>Your files</b>: other letters become N; taken as a circle unless the file says linear (☰ More › A circle); reads are not assembled (first 5,000 shown).</li>
+          <li><b>Your files</b>: other letters become N; always shown as a circle: where a file says linear, the join of end and start is marked; reads are not assembled (first 5,000 shown).</li>
         </ul>
 
         <h3 id="about-beta">About this beta</h3>

@@ -85,3 +85,11 @@ The owner: "Right now, a genome is displayed at a time, selected from the list o
 - The words on the hand say that a genome at a branch's tip is the present state of one that has travelled through time along it, and that for now the tree is figurative.
 - How it is done: the hand and the canvas are scaled about one point in the window (`--fly-x`, `--fly-y`, measured from the leaf) by CSS transitions. The canvas's own picture is not drawn differently: a frame is still a function of the camera, the sequence, the theme and the window.
 - Not yet: a set (the Enterobacterales, say) is one leaf, not one leaf for each of its genomes; opened files have no leaf; the tree is not laid out from data.
+
+## Two views; always a circle; chromatids in pairs (15 December 2026, later still)
+
+The owner: "Remove the nucleosome/histone complexes from the view, just chromosome view and circular view. Always make the molecule circular in view, even when it is not circular in reality. The chimpanzee chromosomes have no pairs, is this on purpose?"
+
+- The beads-on-a-string diagram and the bare two-strand line at the deepest zoom of a model are removed (`drawBeads`, `drawBare`, `packing`). A model without sequence is a plain band on its circle at every zoom.
+- `asCircle` (core/sequence.ts): a sequence with two ends is closed for viewing and keeps `linear: true`. The join is marked on the rim and on the straightened stretch, its tick reads "end · 1", and the words say "linear, shown as a circle". The "A circle" tick box is removed.
+- The chimpanzee's chromosomes were single rods because the catalogue holds no centromere places for it, and only a chromosome with a centromere place was drawn as two chromatids. That was a gap, not a statement. Now `paired` marks a reference whose parts are chromosomes of a nucleus: each is drawn as two sister chromatids, with the pinch drawn only where the centromere's place is held (human, mouse). The caption says where centromeres are not marked.

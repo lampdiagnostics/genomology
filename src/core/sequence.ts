@@ -21,6 +21,9 @@ export interface Sequence {
   readonly description: string;
   readonly source: string;
   readonly circular: boolean;
+  /** It has two ends in reality, and is closed into a circle only for viewing (see `asCircle`):
+   * the place where its end meets its start is marked. */
+  readonly linear?: true;
   readonly bases: string;
   readonly genes: readonly Gene[];
   /** A file of several sequences (contigs, a chromosome and its plasmids) laid end to end
@@ -35,8 +38,8 @@ export interface Sequence {
   readonly chromosome?: { readonly centromere?: number };
   /** The catalogue entry it is a model of (app/references.ts), and which of that entry's parts, if one alone. */
   readonly reference?: { readonly id: string; readonly part?: number };
-  /** How its DNA is packed, for the deepest zoom of a model without sequence. */
-  readonly packing?: 'nucleosomes';
+  /** Its linear parts are chromosomes of a cell with a nucleus: in their condensed shape each is drawn as two sister chromatids. */
+  readonly paired?: true;
   /** Other labelling laid on it besides its genes, each drawn as a ring of its own (core/overlay.ts). */
   readonly overlays?: readonly Overlay[];
 }
@@ -303,4 +306,11 @@ export function parseSequence(json: unknown): Sequence {
     bases,
     genes,
   };
+}
+
+/** Every molecule is viewed as a circle. One that has two ends in reality is closed for
+ * viewing, end to start, and keeps the fact (`linear`), so that the join can be marked and
+ * the words can say so. */
+export function asCircle(seq: Sequence): Sequence {
+  return seq.circular ? seq : { ...seq, circular: true, linear: true };
 }
