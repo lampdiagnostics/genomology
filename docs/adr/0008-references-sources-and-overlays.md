@@ -67,3 +67,10 @@ The owner: "Don't repeat the kingdom's name in the text label. Bacteriophages an
 The owner: "the web is too spider-like, just delete, Also don't use the term emgees, just have bacteriophages and eventually other viruses hovering in the background in vicinity to the cells they use to replicate."
 
 The web above is withdrawn, and the word with it: the group is `Viruses` again. A virus's entry names the group whose cells it replicates in (`hosts`; the bacteriophages': Bacteria), and its leaf floats on no branch beside the tip of that group's limb (`BESIDE`: five places from the tip, then round again), a little smaller and fainter than the others, with a dashed rim, drifting a few pixels (still when pointed at, and with reduced motion). Its writing is its name alone.
+
+## Archaea through the thumb; a hand that looks like one (15 December 2026, later)
+
+The owner: "Archaea should run through the thumb as well. Make the hand slightly more realistic in shape, not just floating bubbles."
+
+- The Archaea's limb now runs from the wrist up through the thumb beside the Bacteria's and parts from it near the tip; its leaves hang above the thumb, the Bacteria's to its left.
+- The hand is one shape at one strength: a palm narrowing to the wrist, the ball of the thumb, and five digits of different widths, each a little wider toward its knuckle, with creases at the joints and two across the palm. Still the app's own plain drawing.

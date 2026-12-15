@@ -144,8 +144,10 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .tree-modal { max-width: min(940px, calc(100vw - 32px)); width: 940px; }
 .tree { position: relative; width: 100%; aspect-ratio: 900 / 640; margin-top: 4px; }
 .tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tree .palm { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
-.tree .digit { stroke: color-mix(in srgb, var(--ink) 8%, transparent); stroke-width: 58; stroke-linecap: round; }
+/* (One colour at one strength for the whole hand, so that where its parts overlap nothing shows.) */
+.tree .hand { opacity: 0.1; fill: var(--ink); stroke: var(--ink); stroke-linecap: round; }
+.tree .hand path, .tree .hand ellipse { stroke: none; }
+.tree .crease { fill: none; stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-width: 1; stroke-linecap: round; }
 .tree .branch { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.8; stroke-linecap: round; }
 .tree .twigline { stroke-width: 1.1; stroke: color-mix(in srgb, var(--ink) 40%, transparent); }
 .tree .bud { fill: var(--accent); }

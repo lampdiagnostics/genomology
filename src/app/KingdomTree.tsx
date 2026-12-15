@@ -39,18 +39,26 @@ const PALM: Point = [450, 505];
 const BASE: Point = [400, 585];
 
 /** The five digits as drawn: where each leaves the palm, and its tip. */
-const DIGITS: readonly (readonly [Point, Point])[] = [
-  [[345, 520], [205, 425]], // thumb
-  [[372, 440], [318, 250]], // index
-  [[432, 420], [428, 205]], // middle
-  [[494, 424], [538, 225]], // ring
-  [[548, 452], [650, 300]], // little
+/** The five digits as drawn: where each leaves the palm, its tip, and how wide it is at its tip. */
+const DIGITS: readonly (readonly [Point, Point, number])[] = [
+  [[352, 528], [205, 425], 46], // thumb
+  [[376, 446], [318, 250], 40], // index
+  [[434, 428], [428, 205], 42], // middle
+  [[492, 432], [538, 225], 39], // ring
+  [[544, 458], [650, 300], 33], // little
 ];
+/** A place part of the way along a digit, and `off` px to its left as it points. */
+const along = (digit: number, t: number, off = 0): Point => {
+  const [from, tip] = DIGITS[digit]!;
+  const len = Math.hypot(tip[0] - from[0], tip[1] - from[1]);
+  return [from[0] + (tip[0] - from[0]) * t + ((tip[1] - from[1]) / len) * off, from[1] + (tip[1] - from[1]) * t - ((tip[0] - from[0]) / len) * off];
+};
 
 const BOUGHS: readonly Bough[] = [
   // Prokaryotes: the base of the hand and the thumb.
-  { kingdom: 'Prokaryotae · Bacteria', groups: ['Bacteria'], limb: [ROOT, BASE, DIGITS[0]![0], DIGITS[0]![1]], first: [150, 365], step: [0, 30], side: 'left', label: [268, 500] },
-  { kingdom: 'Prokaryotae · Archaea', groups: ['Archaea'], limb: [ROOT, BASE, [330, 606]], first: [262, 612], step: [0, 30], side: 'left', label: [345, 634] },
+  // (Bacteria and Archaea both run up through the thumb, side by side, and part near its tip.)
+  { kingdom: 'Prokaryotae · Bacteria', groups: ['Bacteria'], limb: [ROOT, BASE, along(0, 0, 7), along(0, 0.62, 7), DIGITS[0]![1]], first: [140, 395], step: [0, 30], side: 'left', label: [262, 512] },
+  { kingdom: 'Prokaryotae · Archaea', groups: ['Archaea'], limb: [ROOT, BASE, along(0, 0, -7), along(0, 0.62, -7), along(0, 0.86, -12)], first: [206, 352], step: [0, -30], side: 'above', label: [318, 470] },
   // Protoctista: the middle of the palm and the index finger. The other kingdoms of nucleated cells fork from it in the palm.
   { kingdom: 'Protoctista', groups: ['Protoctists'], limb: [ROOT, PALM, DIGITS[1]![0], DIGITS[1]![1]], first: [270, 232], step: [0, -30], side: 'left', label: [450, 532] },
   { kingdom: 'Fungi', groups: ['Fungi'], limb: [PALM, DIGITS[2]![0], DIGITS[2]![1]], first: [428, 168], step: [0, -30], side: 'above', label: [430, 318] },
@@ -59,7 +67,7 @@ const BOUGHS: readonly Bough[] = [
 ];
 
 /** Where viruses float, from the tip of their hosts' limb: one place after another. */
-const BESIDE: readonly Point[] = [[52, -78], [96, -44], [18, -118], [128, -96], [70, -140]];
+const BESIDE: readonly Point[] = [[74, -38], [-22, -118], [104, -84], [-70, -150], [40, -150]];
 
 /** A smooth line through points (each corner rounded through the middle of its two sides). */
 function through(points: readonly Point[]): string {
@@ -92,9 +100,25 @@ export function KingdomTree({ onPick, onClose }: { onPick: (id: string) => void;
         <div className="tree">
           <svg viewBox="0 0 900 640" aria-hidden="true">
             {/* The hand. */}
-            <ellipse className="palm" cx="450" cy="520" rx="150" ry="104" />
-            <rect className="palm" x="372" y="590" width="156" height="60" rx="26" />
-            {DIGITS.map(([from, tip], k) => <line key={k} className="digit" x1={from[0]} y1={from[1]} x2={tip[0]} y2={tip[1]} />)}
+            {/* The hand, as one shape: a palm narrowing to the wrist, the ball of the thumb, and five
+                digits, each a little wider toward its knuckle. Then its creases. */}
+            <g className="hand">
+              <path d="M352 470 C350 440 372 428 400 430 L520 434 C552 436 574 452 578 480 C584 530 566 584 540 618 L536 660 L366 660 L362 618 C344 590 338 560 340 530 Z" />
+              <ellipse cx="378" cy="548" rx="56" ry="70" transform="rotate(-28 378 548)" />
+              {DIGITS.map(([from, tip, w], k) => (
+                <g key={k}>
+                  <line x1={from[0]} y1={from[1]} x2={along(k, 0.5)[0]} y2={along(k, 0.5)[1]} strokeWidth={w + 9} />
+                  <line x1={from[0]} y1={from[1]} x2={tip[0]} y2={tip[1]} strokeWidth={w} />
+                </g>
+              ))}
+            </g>
+            {DIGITS.flatMap(([, , w], k) => (k === 0 ? [0.5] : [0.36, 0.68]).map((t) => {
+              const a = along(k, t, w * 0.36);
+              const b = along(k, t, -w * 0.36);
+              return <path key={`${k}-${t}`} className="crease" d={`M${a[0].toFixed(1)} ${a[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)}`} />;
+            }))}
+            <path className="crease" d="M372 486 C420 470 480 476 556 500" />
+            <path className="crease" d="M392 600 C388 560 404 520 440 496" />
             {/* The tree: a limb for each kingdom, and a twig to each genome. */}
             {boughs.map((b) => (
               <g key={b.kingdom} className="bough">
