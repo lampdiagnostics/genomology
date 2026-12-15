@@ -150,9 +150,18 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .tree .twigline { stroke-width: 1.1; stroke: color-mix(in srgb, var(--ink) 40%, transparent); }
 .tree .dashed { stroke-dasharray: 4 4; }
 .tree .bud { fill: var(--accent); }
-.tree .kingdom { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: var(--ink); paint-order: stroke; stroke: var(--bg, #0b0d12); stroke-width: 3px; }
-.leaf { position: absolute; font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--panel, var(--bg, #0b0d12)); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.tree .reach { fill: none; stroke: transparent; stroke-width: 26; pointer-events: stroke; }
+.tree .kingdom { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; fill: var(--ink); paint-order: stroke; stroke: var(--bg, #0b0d12); stroke-width: 3px; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.tree .bough:hover .kingdom { opacity: 1; }
+.tree .bough:hover .branch { stroke: var(--accent); }
+.leaf { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent); background: var(--panel, var(--bg, #0b0d12)); color: var(--ink); cursor: pointer; }
 .leaf.left { transform: translate(-100%, -50%); }
 .leaf.right { transform: translate(0, -50%); }
 .leaf.above { transform: translate(-50%, -100%); }
-.leaf:hover, .leaf:focus-visible { border-color: var(--accent); color: var(--accent); }
+.leaf:hover, .leaf:focus-visible { border-color: var(--accent); color: var(--accent); z-index: 2; }
+/* Its name, and its kingdom under it, while pointed at or in focus. */
+.leaf::after { content: attr(data-name) "\A" attr(data-kingdom); white-space: pre; position: absolute; top: 50%; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--bg, #0b0d12); font-size: 12px; line-height: 1.35; text-align: left; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.leaf.left::after { right: calc(100% + 8px); transform: translateY(-50%); text-align: right; }
+.leaf.right::after, .leaf.above::after { left: calc(100% + 8px); transform: translateY(-50%); }
+.leaf:hover::after, .leaf:focus-visible::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tree .kingdom, .leaf::after { transition: none; } }

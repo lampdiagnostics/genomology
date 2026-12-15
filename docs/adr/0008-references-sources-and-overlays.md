@@ -47,3 +47,10 @@ The owner: "Make the hand an icon in the top right-hand corner, that expands to 
 - A hand button stands with Home, Open and More at the top right and opens the map (`HandIcon`; ☰ More's button opens it too).
 - The kingdoms are placed as the owner gives them, which settles the reading left open above: thumb and base Prokaryotae (a limb to the thumb for Bacteria, a short one at the base for Archaea), the middle of the palm and the index finger Protoctista, middle finger Fungi, ring finger Plantae, little finger Animalia.
 - Every reference is a leaf on a twig. One root at the wrist; the prokaryotes' limb and the Protoctista's leave it; Fungi, Plantae and Animalia fork from the Protoctista's limb in the palm. **The branches are illustrative only**: they file each genome under its kingdom; their shapes, lengths and order of forking are not from any measurement, and the line above the picture says so. Viruses hang off the hand on a dashed line.
+
+## Pictures for names on the map (15 December 2026)
+
+The owner: "Use icons instead of written labels, with writing appearing when hovering. Eventually, all remote genomes will be displayed on this tree."
+
+- Each leaf is a round button with a small picture of its organism (`src/app/GenomeIcons.tsx`, drawn for this app in the hand of the other icons). Its name, with its kingdom under it, is written while it is pointed at or has the keyboard's focus; a screen reader is given the name and assembly at all times. A kingdom's name is written while its branch is pointed at.
+- **For the genomes to come.** A reference with no picture of its own takes its group's, so a new catalogue entry appears on the map without further work. What is not yet done for many genomes: the leaves of a kingdom hang in a column, 30 units apart, which holds about ten on a digit; hundreds will need the leaves to fan out along the limbs, to gather under sub-branches (a genus, a set), and the map to be zoomed and moved about. Nothing is shown by pointing on a touch screen: there a first tap should write the name and a second open it.
