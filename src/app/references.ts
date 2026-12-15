@@ -236,7 +236,10 @@ export function openReferencePart(id: string, index: number): OpenedFile | null 
   const ref = REFERENCES.find((r) => r.id === id);
   const p = ref?.parts[index];
   if (!ref || !p) return null;
-  const scale = modelScale(ref);
+  // A small part of a large genome (a mitochondrial chromosome) on its own is modelled more
+  // finely, so that its circle has positions enough to be round.
+  let scale = modelScale(ref);
+  while (scale > 10 && p.bp / scale < 2000) scale /= 10;
   const title = `${ref.name} ${p.note ?? p.name} · ${ref.assembly} · ${bp(p.bp)} · model of sizes${scaleNote(scale)} · no sequence`;
   const seq: Sequence = {
     name: p.name, title, description: title, source: ref.lengthsFrom, circular: true, ...(p.circular === true ? {} : { linear: true as const }), bases: 'N'.repeat(Math.max(1, Math.round(p.bp / scale))), genes: [], scale,
