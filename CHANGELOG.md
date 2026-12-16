@@ -2,7 +2,7 @@
 
 Versions carry a leading zero until the public launch, which will be 1.0. Changes collect on the `dev` branch; a version ships to genomology.org when it is merged to `main` and tagged.
 
-## Unreleased (0.2.0, on `dev`)
+## Unreleased (0.2.0, on the local branch `beta-0.2.0`, off `dev`)
 
 - **Open your own sequence:** drop a FASTA or FASTQ file anywhere on the window, or press the open button (O). A bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read in your browser and sent nowhere.
 - **The whole sequence as a wheel:** zoom right out and the molecule curls into a wheel standing in the window, the position in the title at its top. Drag it round, or flick it and it spins on and slows to a stop. The rim is always closed. Genes ride inside it.
