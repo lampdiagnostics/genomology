@@ -6,6 +6,22 @@ import type { Overlay } from './overlay';
 export type Base = 'A' | 'C' | 'G' | 'T' | 'N';
 export const BASES: readonly Base[] = ['A', 'C', 'G', 'T', 'N'];
 
+/** The letters of a sequence, as far as drawing needs them. A string is one; so is `Unknown`. */
+export interface Bases {
+  readonly length: number;
+  charAt(i: number): string;
+  charCodeAt(i: number): number;
+}
+
+/** A sequence of a known length whose letters are not held: every base reads N. It costs no
+ * memory, so a model of a whole genome can be as long as the genome is (3,100,000,000 for the
+ * human) and be zoomed into like any other, down to its grey N pairs. */
+export class Unknown implements Bases {
+  constructor(readonly length: number) {}
+  charAt(): string { return 'N'; }
+  charCodeAt(): number { return 78; }
+}
+
 export interface Gene {
   readonly name: string;
   readonly product: string;
@@ -24,7 +40,7 @@ export interface Sequence {
   /** It has two ends in reality, and is closed into a circle only for viewing (see `asCircle`):
    * the place where its end meets its start is marked. */
   readonly linear?: true;
-  readonly bases: string;
+  readonly bases: Bases;
   readonly genes: readonly Gene[];
   /** A file of several sequences (contigs, a chromosome and its plasmids) laid end to end
    * as one: where each begins and how long it is. Absent for a single sequence. Bases and
@@ -32,8 +48,6 @@ export interface Sequence {
   readonly parts?: readonly Part[];
   /** The parts are chromosomes: at the widest view they are shown in their condensed shape, side by side. */
   readonly karyotype?: boolean;
-  /** A model without sequence: how many base pairs one position stands for (absent: one). */
-  readonly scale?: number;
   /** This sequence is one chromosome: its condensed shape is drawn beside it, with the place in view marked on it. */
   readonly chromosome?: { readonly centromere?: number };
   /** The catalogue entry it is a model of (app/references.ts), and which of that entry's parts, if one alone. */
@@ -209,7 +223,7 @@ function lanesAmong(spans: readonly Span[], n: number, circular: boolean): numbe
 export interface Composition {
   readonly length: number;
   readonly circular: boolean;
-  readonly bases: string;
+  readonly bases: Bases;
   /** marks[k·5 + b] = count of base b in [0, k·STRIDE). */
   readonly marks: Uint32Array;
 }
@@ -226,6 +240,8 @@ for (const [ch, k] of [['A', 0], ['C', 1], ['G', 2], ['T', 3]] as const) {
 export function buildComposition(seq: Sequence): Composition {
   const bases = seq.bases;
   const n = bases.length;
+  // (Nothing to count where every base is N: see prefixAt.)
+  if (bases instanceof Unknown) return { length: n, circular: seq.circular, bases, marks: new Uint32Array(0) };
   const marks = new Uint32Array((Math.floor(n / STRIDE) + 1) * 5);
   const run = [0, 0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
@@ -238,6 +254,11 @@ export function buildComposition(seq: Sequence): Composition {
 
 /** Counts in [0, i) for 0 ≤ i ≤ length, written into out. */
 function prefixAt(c: Composition, i: number, out: number[]): void {
+  if (c.marks.length === 0) {
+    out[0] = out[1] = out[2] = out[3] = 0;
+    out[4] = i;
+    return;
+  }
   const k = Math.floor(i / STRIDE);
   for (let b = 0; b < 5; b++) out[b] = c.marks[k * 5 + b]!;
   for (let j = k * STRIDE; j < i; j++) out[CODE[c.bases.charCodeAt(j) & 255]!]!++;

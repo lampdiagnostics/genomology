@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import phixJson from '../../content/sequences/phix-illumina.json';
 import {
-  baseAt, buildComposition, complement, countRange, geneLanes, geneSpan, genesAt, parseSequence, wrapIndex,
+  baseAt, buildComposition, complement, countRange, geneLanes, geneSpan, genesAt, parseSequence, Unknown, wrapIndex,
   type Sequence,
 } from './sequence';
 
@@ -70,7 +70,7 @@ describe('PhiX174 (the default sequence)', () => {
   it('is the 5,386-base circular genome with 44.7% GC', () => {
     expect(phix.bases.length).toBe(5386);
     expect(phix.circular).toBe(true);
-    const gc = (phix.bases.match(/[GC]/g)?.length ?? 0) / phix.bases.length;
+    const gc = (String(phix.bases).match(/[GC]/g)?.length ?? 0) / phix.bases.length;
     expect(gc).toBeCloseTo(0.447, 2);
   });
 
@@ -107,5 +107,20 @@ describe('PhiX174 (the default sequence)', () => {
     expect(geneLanes(two)).toEqual([0, 0, 1]);
     // All on one side, they are levelled together.
     expect(geneLanes(two, false)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('a sequence of unknown letters', () => {
+  const human: Sequence = { ...seq('A', true), bases: new Unknown(3_117_292_070) };
+  it('is as long as it says, reads N everywhere, and holds nothing', () => {
+    expect(human.bases.length).toBe(3_117_292_070);
+    expect(baseAt(human, 0)).toBe('N');
+    expect(baseAt(human, 3_000_000_000)).toBe('N');
+    expect(buildComposition(human).marks.length).toBe(0);
+  });
+  it('counts as all N over any stretch', () => {
+    const c = buildComposition(human);
+    expect(countRange(c, 1_000_000_000, 3_000_000_000)).toEqual([0, 0, 0, 0, 2_000_000_000]);
+    expect(countRange(c, 5, 5)).toEqual([0, 0, 0, 0, 0]);
   });
 });

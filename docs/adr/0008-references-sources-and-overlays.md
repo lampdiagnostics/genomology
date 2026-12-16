@@ -93,3 +93,12 @@ The owner: "Remove the nucleosome/histone complexes from the view, just chromoso
 - The beads-on-a-string diagram and the bare two-strand line at the deepest zoom of a model are removed (`drawBeads`, `drawBare`, `packing`). A model without sequence is a plain band on its circle at every zoom.
 - `asCircle` (core/sequence.ts): a sequence with two ends is closed for viewing and keeps `linear: true`. The join is marked on the rim and on the straightened stretch, its tick reads "end · 1", and the words say "linear, shown as a circle". The "A circle" tick box is removed.
 - The chimpanzee's chromosomes were single rods because the catalogue holds no centromere places for it, and only a chromosome with a centromere place was drawn as two chromatids. That was a gap, not a statement. Now `paired` marks a reference whose parts are chromosomes of a nucleus: each is drawn as two sister chromatids, with the pinch drawn only where the centromere's place is held (human, mouse). The caption says where centromeres are not marked.
+
+## Models at true length, of N (16 December 2026)
+
+The owner: "sub in actual Ns into all the mock genomes currently in place, so I can still zoom in. A grey molecule/bar/letter/region. The app needs to handle N's in imported genomes."
+
+- `Sequence.bases` is `Bases` (a length, `charAt`, `charCodeAt`): a string is one, and so is `Unknown(length)`, which holds no letters and reads N everywhere. A reference's model is `Unknown` at the genome's true length. `scale` (one position for 10, 100 or 1,000 bp) is gone, and with it the rule that a model stops at its band: every level of detail is drawn, in N's grey.
+- Composition of an `Unknown` is not counted or stored (`buildComposition`, `prefixAt`): all N.
+- An N pair as atoms is the existing stand-in: the atoms of an A·T pair in grey, without hydrogen bonds. Because that shape is not in the data, a line on screen says so whenever an N is in view as atoms.
+- This is the place the sequence source (above) plugs into: a `Bases` that answers from fetched windows and N elsewhere.

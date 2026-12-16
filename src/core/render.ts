@@ -234,10 +234,7 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
 export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): FrameInfo {
   const { width: W, height: H, camera: cam, theme, round, seq } = input;
   const p = cam.pxPerBp;
-  // A model without sequence has no double helix or atoms to show at its scale (one position
-  // is many base pairs): it is its circle, a plain band, at every zoom.
-  const lv0 = levels(p);
-  const lv = (seq.scale ?? 1) > 1 ? { ...lv0, ladder: 0, atoms: 0, blocks: 1 } : lv0;
+  const lv = levels(p);
   const n = seq.bases.length;
   const midY = H / 2;
   const pan = input.pan ?? { x: 0, y: 0 };
@@ -381,6 +378,23 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   ctx.translate(-pan.x, -pan.y);
   // (In the window's own co-ordinates: it stays in its corner as you fly about.)
   if (input.labels) drawWhere(ctx, input);
+  // An unknown base (N) has no atoms of its own to draw: where one is in view as atoms, say
+  // what its grey shape is.
+  if (input.labels && lv.atoms > 0.5) {
+    const a = Math.floor(xToBp(cam, -pan.x, W));
+    const b = Math.min(a + 400, Math.ceil(xToBp(cam, W - pan.x, W)));
+    let unknown = false;
+    for (let i = a; i <= b && !unknown; i++) unknown = baseAt(seq, i) === 'N';
+    if (unknown) {
+      ctx.font = '500 11.5px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.globalAlpha = Math.min(1, (lv.atoms - 0.5) * 2);
+      ctx.fillStyle = theme.gridLabel;
+      ctx.fillText('N: a base that is not known. Its grey shape stands in for it (the atoms of an A·T pair), with no bonds between the two.', W / 2, H - 92);
+      ctx.globalAlpha = 1;
+    }
+  }
   if (seq.parts && input.labels) partHits = [...drawPartBar(ctx, input, round, halfChord), ...partHits];
 
   ctx.restore();

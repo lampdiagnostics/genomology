@@ -6,6 +6,7 @@
 // To add one: add an entry below. `sequence` and `overlays` are where its files go once they
 // are hosted; nothing else in the app needs to change.
 
+import { Unknown } from '../core/sequence';
 import type { Part, Sequence } from '../core/sequence';
 import type { SourceSpec } from '../core/source';
 import type { OpenedFile } from './files';
@@ -193,42 +194,29 @@ export const REFERENCES: readonly Reference[] = [
   },
 ];
 
-/** How many base pairs one position of a reference's model stands for: 1 while the whole is
- * small enough to hold a position for every base pair, otherwise the smallest power of ten
- * that keeps the model under about three and a half million positions. */
-export function modelScale(ref: Reference): number {
-  const total = ref.parts.reduce((sum, p) => sum + p.bp, 0);
-  if (total <= 12_000_000) return 1;
-  let scale = 10;
-  while (total / scale > 3_500_000) scale *= 10;
-  return scale;
-}
-
 const bp = (n: number): string => `${n.toLocaleString('en-CA')} bp`;
-const scaleNote = (scale: number): string => (scale === 1 ? '' : ` · 1 position = ${scale.toLocaleString('en-CA')} bp`);
 const lengthsNote = (ref: Reference): string => (ref.checked ? `Lengths: ${ref.lengthsFrom}.` : `Lengths ${ref.lengthsFrom}.`);
 
-/** A reference as a model of sizes: its chromosomes (or genomes) end to end, every base N. */
+/** A reference as a model of sizes: its chromosomes (or genomes) end to end at their true
+ * lengths, every base N (`Unknown`: the letters are not held, so its length costs nothing). */
 export function openReference(id: string): OpenedFile | null {
   const ref = REFERENCES.find((r) => r.id === id);
   if (!ref) return null;
-  const scale = modelScale(ref);
   const parts: Part[] = [];
   let start = 0;
   for (const p of ref.parts) {
-    const length = Math.max(1, Math.round(p.bp / scale));
     parts.push({
-      name: p.name, description: [p.note, bp(p.bp)].filter(Boolean).join(' · '), start, length, circular: p.circular === true, bp: p.bp,
-      ...(p.centromere === undefined ? {} : { centromere: Math.round(p.centromere / scale) }),
+      name: p.name, description: [p.note, bp(p.bp)].filter(Boolean).join(' · '), start, length: p.bp, circular: p.circular === true, bp: p.bp,
+      ...(p.centromere === undefined ? {} : { centromere: p.centromere }),
     });
-    start += length;
+    start += p.bp;
   }
-  const title = `${ref.name} · ${ref.assembly} · model of sizes${scaleNote(scale)} · no sequence`;
+  const title = `${ref.name} · ${ref.assembly} · model of sizes · every base N`;
   const seq: Sequence = {
-    name: ref.name, title, description: title, source: ref.lengthsFrom, circular: true, bases: 'N'.repeat(start), genes: [], parts, karyotype: true, scale,
+    name: ref.name, title, description: title, source: ref.lengthsFrom, circular: true, bases: new Unknown(start), genes: [], parts, karyotype: true,
     reference: { id: ref.id }, ...(ref.paired ? { paired: true as const } : {}),
   };
-  return { fileName: `${ref.name} (model)`, seq, note: `${ref.name}, ${ref.assembly}: a model of sizes, with no sequence (every base is N). ${lengthsNote(ref)}` };
+  return { fileName: `${ref.name} (model)`, seq, note: `${ref.name}, ${ref.assembly}: a model of sizes. Its sequence is not held here: every base is N, drawn grey. ${lengthsNote(ref)}` };
 }
 
 /** One chromosome (or genome) of a reference on its own, as a single circle. */
@@ -236,15 +224,11 @@ export function openReferencePart(id: string, index: number): OpenedFile | null 
   const ref = REFERENCES.find((r) => r.id === id);
   const p = ref?.parts[index];
   if (!ref || !p) return null;
-  // A small part of a large genome (a mitochondrial chromosome) on its own is modelled more
-  // finely, so that its circle has positions enough to be round.
-  let scale = modelScale(ref);
-  while (scale > 10 && p.bp / scale < 2000) scale /= 10;
-  const title = `${ref.name} ${p.note ?? p.name} · ${ref.assembly} · ${bp(p.bp)} · model of sizes${scaleNote(scale)} · no sequence`;
+  const title = `${ref.name} ${p.note ?? p.name} · ${ref.assembly} · model of sizes · every base N`;
   const seq: Sequence = {
-    name: p.name, title, description: title, source: ref.lengthsFrom, circular: true, ...(p.circular === true ? {} : { linear: true as const }), bases: 'N'.repeat(Math.max(1, Math.round(p.bp / scale))), genes: [], scale,
-    reference: { id: ref.id, part: index }, chromosome: p.centromere === undefined ? {} : { centromere: Math.round(p.centromere / scale) },
+    name: p.name, title, description: title, source: ref.lengthsFrom, circular: true, ...(p.circular === true ? {} : { linear: true as const }), bases: new Unknown(p.bp), genes: [],
+    reference: { id: ref.id, part: index }, chromosome: p.centromere === undefined ? {} : { centromere: p.centromere },
     ...(ref.paired ? { paired: true as const } : {}),
   };
-  return { fileName: `${ref.name} ${p.name} (model)`, seq, note: `${p.note ?? p.name} of ${ref.name}, as one circle: ${bp(p.bp)}, no sequence. ${lengthsNote(ref)}` };
+  return { fileName: `${ref.name} ${p.name} (model)`, seq, note: `${p.note ?? p.name} of ${ref.name}, as one circle: ${bp(p.bp)}. Its sequence is not held here: every base is N, drawn grey. ${lengthsNote(ref)}` };
 }

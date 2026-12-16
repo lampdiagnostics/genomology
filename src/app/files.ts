@@ -155,10 +155,8 @@ const OVERLAY_FORMATS: readonly { name: string; looksLike: (head: string) => boo
 ];
 
 /** Lays features on the open sequence as one more overlay: by sequence name where it has
- * several (or by the name of the one), shifted to where that sequence lies, and brought to
- * the model's positions where one position stands for many base pairs. */
+ * several (or by the name of the one), shifted to where that sequence lies. */
 function layOver(current: Sequence, byName: Map<string, Feature[]>, fileName: string, scheme: string): { seq: Sequence; placed: number; missed: number } {
-  const scale = current.scale ?? 1;
   const where = new Map<string, { start: number; length: number }>();
   if (current.parts) for (const p of current.parts) where.set(p.name, { start: p.start, length: p.length });
   else where.set(current.name, { start: 0, length: current.bases.length });
@@ -167,8 +165,7 @@ function layOver(current: Sequence, byName: Map<string, Feature[]>, fileName: st
   for (const [name, list] of byName) {
     const at = where.get(name) ?? (!current.parts && byName.size === 1 ? { start: 0, length: current.bases.length } : undefined);
     for (const f of list) {
-      const start = Math.floor(f.start / scale);
-      const end = Math.max(start + 1, Math.ceil(f.end / scale));
+      const { start, end } = f;
       if (!at || end > at.length) missed++;
       else features.push({ ...f, start: at.start + start, end: at.start + end });
     }

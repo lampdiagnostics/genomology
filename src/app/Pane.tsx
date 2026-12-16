@@ -259,7 +259,7 @@ export function Pane(p: Props) {
           <div className="scale-corner">
             <button className="scale-btn" onClick={nextScale} aria-label="The scale: step to the next scale out" title="The next scale out">
               <span className="scale-bar" style={{ width: scalePx }} />
-              <span className="scale-text">{formatBp(scaleBp * (seq.scale ?? 1))} · {formatLength(scaleBp * (seq.scale ?? 1) * RISE)}</span>
+              <span className="scale-text">{formatBp(scaleBp)} · {formatLength(scaleBp * RISE)}</span>
             </button>
             {!trueNow && info && <span className="stretch-note">{stretchText(info.stretch)}</span>}
             {view.mag > 1 && (
