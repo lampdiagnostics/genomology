@@ -311,7 +311,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
-    if (input.labels) drawWhere(ctx, input, wh);
     // A genome of chromosomes: as the wheel comes to stand whole in the window it gives way to
     // the chromosomes in their condensed shape, side by side.
     if (seq.karyotype && seq.parts && wh.standing > 0.001) {
@@ -342,7 +341,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (seq.linear || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
       if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
     }
-    if (input.labels) drawWhere(ctx, input, wh);
     if (lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
       // atoms' own positions (turned about the axis and swung as they are), under the atoms,
@@ -381,6 +379,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
   ctx.translate(-pan.x, -pan.y);
+  // (In the window's own co-ordinates: it stays in its corner as you fly about.)
+  if (input.labels) drawWhere(ctx, input);
   if (seq.parts && input.labels) partHits = [...drawPartBar(ctx, input, round, halfChord), ...partHits];
 
   ctx.restore();
@@ -709,18 +709,17 @@ let top = base;
 }
 
 /** For a sequence that is one chromosome: its condensed shape, with the place in view marked
- * on it ("you are here"). It stands in the middle of the circle while the whole circle is in
- * the window, and at the left of the window once you have zoomed in past that. */
-function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel): void {
+ * on it ("you are here"): small, in the lower right of the window. */
+function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput): void {
   const { theme, seq, camera: cam, height: H } = input;
   if (!seq.chromosome) return;
   const n = seq.bases.length;
   const q: SequencePart = { name: seq.name, description: '', start: 0, length: n, circular: !seq.linear, ...(seq.chromosome.centromere === undefined ? {} : { centromere: seq.chromosome.centromere }) };
-  const inHub = wh.k > 0 && wh.standing > 0.5;
-  const x = inHub ? wh.cx : 64;
-  const h = inHub ? Math.min(wh.rho * 1.1, 300) : 240;
-  const base = inHub ? wh.cy + h / 2 : H / 2 + 130;
-  const w = inHub ? 15 : 11;
+  // Small, in the lower right of the window (above the scale), at every zoom.
+  const x = input.width - 58;
+  const h = Math.min(130, H * 0.22);
+  const base = H - 122;
+  const w = 7;
   const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
   const accent = parseColour(theme.accent);
   const frac = Math.min(Math.max(wrapIndex(cam.centre, n) / n, 0), 1);
@@ -728,7 +727,7 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   ctx.fillStyle = css(body, 0.9);
   ctx.strokeStyle = css(shade(body, 0.3));
   ctx.lineWidth = 1;
-  const ring = inHub ? Math.min(wh.rho * 0.45, 70) : 16;
+  const ring = 22;
   const top = drawChromosome(ctx, x, base, h, w, q, ring, seq.paired === true);
   // The mark: a bar across the chromosome at that place (on a ring, a dot that far round it).
   ctx.fillStyle = css(accent);
@@ -743,9 +742,9 @@ function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel):
   } else ctx.fillRect(x - w * 1.5, my - 1.5, w * 3, 3);
   ctx.fillStyle = css(parseColour(theme.ink), 0.8);
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  ctx.textAlign = 'left';
+  ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
-  ctx.fillText('you are here', mx + w * 1.5 + 8, my);
+  ctx.fillText('you are here', (q.circular ? x - ring : x - w * 1.5) - 8, my);
   ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
