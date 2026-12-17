@@ -53,7 +53,7 @@ Top left: the title (name, Beta, position, and what you choose in ☰ More › L
 
 ## Going live (0.2.0: the public beta)
 
-**Live since 17 December 2026.** 0.2.0 is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: confirming that CI runs now the repository is public; the check on a phone, in Safari and in Firefox; the announcement.
+**Live since 17 December 2026.** 0.2.0 is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: the check on a phone, in Safari and in Firefox; the announcement.
 
 Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**, with genomology.com, genomology.ai and genomology.io redirecting to it. The step-by-step list, with what was done at each, is in [docs/ROADMAP.md](docs/ROADMAP.md) ("Shipping 0.2.0"). The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
