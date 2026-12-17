@@ -39,7 +39,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | Hosting (16 Dec) | Unchanged plan (GitHub → Cloudflare Worker → genomology.org). On 17 Dec the owner says the domain is ready; to confirm before the domain step. As of 16 Dec the domain is at GoDaddy: change its nameservers to Cloudflare's first; transferring the registration (Cloudflare is cheaper) is "to resolve later". | README |
 
 **Open questions, carried forward**
-- Launch: hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; the remaining launch steps (Roadmap, "Shipping 0.2.0", from step 2); ? How to's "Open source" link points at a repository that is private for now.
+- Launch: hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; the remaining launch steps (Roadmap, "Shipping 0.2.0", from step 2) (? How to now says "Open source (coming soon) at: github.com/lampdiagnostics/genomology", the owner's wording, as plain text while the repository is private; make it a link again when it is opened).
 - Whether overlapping genes keep fixed heights or drift slowly (drifting needs frames to depend on time).
 - Barlow for gene names only, or for all the writing on the canvas.
 - The web of life (Roadmap): the lines in round brackets there are the Emissary's and are the owner's to keep or cut; RAD51, RAS and the shortlist for all life are from memory and to be checked before they are printed.

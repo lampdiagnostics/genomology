@@ -55,7 +55,7 @@ The first public beta.
 - **Shading round the atoms:** behind the balls, the space each nucleotide takes up is marked out in flat-sided shapes with a dark edge (its base as a plate, its sugar and phosphate beside it), lighter for one base pair and darker for the next, so the molecule's shape and the line between base pairs show. ☰ More › Look turns it off.
 - **Condensed controls, as in sp4cetime:** a small title pill (name, position), a row of round buttons (Home, open, ☰ More), a dock at the bottom (toward 5′, hold, toward 3′; press again for the next pace, up to 500,000 bp/s) and the scale at the bottom right, which is a button to the next scale out; a line under it says when the picture is stretched. Everything else is in ☰ More.
 - **You choose what is listed under the title:** ☰ More › Listed under the title (sequence, file, base pair, gene, showing, whole, pace, turn).
-- **About this beta** in ? How to (privacy, where to write, where the code is); the Beta mark opens it. The version is at the foot.
+- **About this beta** in ? How to (privacy, where to write, where the code will be: "Open source (coming soon)", while the repository is private); the Beta mark opens it. The version is at the foot.
 - A link preview image for genomology.org.
 - New keys: 0 Home, T true shape, J K L pace, M More, O open, ? How to.
 - Fixed: in the atom view the balls' sizes followed their place in a list instead of the zoom.
