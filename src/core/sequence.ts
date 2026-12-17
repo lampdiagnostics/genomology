@@ -46,14 +46,6 @@ export interface Sequence {
    * as one: where each begins and how long it is. Absent for a single sequence. Bases and
    * genes are in the joined positions. */
   readonly parts?: readonly Part[];
-  /** The parts are chromosomes: at the widest view they are shown in their condensed shape, side by side. */
-  readonly karyotype?: boolean;
-  /** This sequence is one chromosome: its condensed shape is drawn beside it, with the place in view marked on it. */
-  readonly chromosome?: { readonly centromere?: number };
-  /** The catalogue entry it is a model of (app/references.ts), and which of that entry's parts, if one alone. */
-  readonly reference?: { readonly id: string; readonly part?: number };
-  /** Its linear parts are chromosomes of a cell with a nucleus: in their condensed shape each is drawn as two sister chromatids. */
-  readonly paired?: true;
   /** Other labelling laid on it besides its genes, each drawn as a ring of its own (core/overlay.ts). */
   readonly overlays?: readonly Overlay[];
 }
@@ -67,10 +59,6 @@ export interface Part {
   /** Whether it is itself a circle (so its file says, or by default). Laid end to end, the
    * parts go round together as one wheel. */
   readonly circular: boolean;
-  /** Where its centromere is, counted from its start (for a chromosome drawn in its condensed shape). */
-  readonly centromere?: number;
-  /** Its true length in base pairs, where a position of the sequence stands for more than one. */
-  readonly bp?: number;
 }
 
 /** Which part holds index i (−1: none, or the sequence has no parts). Round a circle, any index. */

@@ -9,8 +9,8 @@
 //   Windows         what the drawing asks, at once and without waiting: the letters it has
 //                   for a stretch (N where they have not arrived), fetching what is missing.
 //
-// Nothing here is wired to the drawing yet: the references open as models of sizes. This is
-// the place the drawing is to ask, and `openSource` is where a new format is added.
+// Nothing here is wired to the drawing yet. This is the place the drawing is to ask, and
+// `openSource` is where a new format is added.
 
 /** The letters of a stretch [start, end) of one named sequence, upper case, N where unknown. */
 export interface SequenceSource {

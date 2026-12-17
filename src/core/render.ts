@@ -308,14 +308,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     }
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
-    // A genome of chromosomes: as the wheel comes to stand whole in the window it gives way to
-    // the chromosomes in their condensed shape, side by side.
-    if (seq.karyotype && seq.parts && wh.standing > 0.001) {
-      ctx.fillStyle = css(parseColour(theme.background), wh.standing);
-      ctx.fillRect(-Math.abs(pan.x) - 2, winTop - 2, reachW + 4, reachH + 4);
-      const hits = drawKaryotype(ctx, input, wh.standing);
-      partHits = wh.standing > 0.5 ? hits : partHits;
-    }
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
   } else {
     const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
@@ -376,8 +368,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
   ctx.translate(-pan.x, -pan.y);
-  // (In the window's own co-ordinates: it stays in its corner as you fly about.)
-  if (input.labels) drawWhere(ctx, input);
   // An unknown base (N) has no atoms of its own to draw: where one is in view as atoms, say
   // what its grey shape is.
   if (input.labels && lv.atoms > 0.5) {
@@ -663,167 +653,6 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
     ctx.fill();
   }
   ctx.restore();
-}
-
-/** One chromosome in its condensed shape, its foot at (x, base), h px tall and each chromatid
- * w px wide, in the fill and stroke already set; a circular one is a small ring. Returns its top. */
-function drawChromosome(ctx: CanvasRenderingContext2D, x: number, base: number, h: number, w: number, q: SequencePart, ring = 11, paired = false): number {
-let top = base;
-  if (q.circular) {
-    const r = ring;
-    top = base - 2 * r;
-    ctx.beginPath();
-    ctx.arc(x, base - r, r, 0, Math.PI * 2);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.stroke();
-  } else if (q.centromere === undefined && paired) {
-    // A chromosome whose centromere's place is not known here: its two sister chromatids
-    // side by side, with no pinch drawn.
-    top = base - h;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.roundRect(x + side * (w / 2 + 0.5) - w / 2, top, w, h, Math.min(w / 2, h / 2));
-      ctx.fill();
-      ctx.stroke();
-    }
-  } else if (q.centromere === undefined) {
-    // A genome that is not a chromosome of a nucleus: a plain rod.
-    top = base - h;
-    ctx.beginPath();
-    ctx.roundRect(x - w * 0.6, top, w * 1.2, h, Math.min(w * 0.6, h / 2));
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    const cen = base - h + (Math.min(Math.max(q.centromere, 0), q.length) / q.length) * h;
-    top = base - h;
-    // Two sister chromatids, each a short arm and a long arm, pinched together at the centromere.
-    for (const side of [-1, 1]) {
-      const cx = x + side * (w / 2 + 1);
-      const lean = side * w * 0.35; // the arms' ends stand a little apart
-      for (const [y0, y1] of [[top, cen - 1.5], [cen + 1.5, base]] as const) {
-        if (y1 - y0 < 1) continue;
-        const far = y0 === top ? y0 : y1; // the arm's free end
-        const near = y0 === top ? y1 : y0; // its end at the centromere
-        ctx.beginPath();
-        ctx.moveTo(cx - w / 2 + lean * 0, near);
-        ctx.lineTo(cx + lean - w / 2, far + (far < near ? w / 2 : -w / 2));
-        ctx.arc(cx + lean, far + (far < near ? w / 2 : -w / 2), w / 2, Math.PI, 0, far > near);
-        ctx.lineTo(cx + w / 2, near);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-    ctx.beginPath();
-    ctx.arc(x, cen, w * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return top;
-}
-
-/** For a sequence that is one chromosome: its condensed shape, with the place in view marked
- * on it ("you are here"): small, in the lower right of the window. */
-function drawWhere(ctx: CanvasRenderingContext2D, input: FrameInput): void {
-  const { theme, seq, camera: cam, height: H } = input;
-  if (!seq.chromosome) return;
-  const n = seq.bases.length;
-  const q: SequencePart = { name: seq.name, description: '', start: 0, length: n, circular: !seq.linear, ...(seq.chromosome.centromere === undefined ? {} : { centromere: seq.chromosome.centromere }) };
-  // Small, in the lower right of the window (above the scale), at every zoom.
-  const x = input.width - 58;
-  const h = Math.min(130, H * 0.22);
-  const base = H - 122;
-  const w = 7;
-  const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
-  const accent = parseColour(theme.accent);
-  const frac = Math.min(Math.max(wrapIndex(cam.centre, n) / n, 0), 1);
-  ctx.save();
-  ctx.fillStyle = css(body, 0.9);
-  ctx.strokeStyle = css(shade(body, 0.3));
-  ctx.lineWidth = 1;
-  const ring = 22;
-  const top = drawChromosome(ctx, x, base, h, w, q, ring, seq.paired === true);
-  // The mark: a bar across the chromosome at that place (on a ring, a dot that far round it).
-  ctx.fillStyle = css(accent);
-  let my = top + frac * (base - top);
-  let mx = x;
-  if (q.circular) {
-    mx = x + ring * Math.sin(frac * Math.PI * 2);
-    my = base - ring - ring * Math.cos(frac * Math.PI * 2);
-    ctx.beginPath();
-    ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else ctx.fillRect(x - w * 1.5, my - 1.5, w * 3, 3);
-  ctx.fillStyle = css(parseColour(theme.ink), 0.8);
-  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('you are here', (q.circular ? x - ring : x - w * 1.5) - 8, my);
-  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillText(seq.name, x, base + 8);
-  ctx.restore();
-}
-
-/** The chromosomes of a genome in the shape they are known by: condensed, as seen when a
- * cell divides, each two sister chromatids joined at the centromere, the short arm up. Their
- * lengths are to scale with each other; their widths are not to scale, and no banding is
- * drawn. A circular one (the mitochondrial chromosome) is a ring, drawn far larger than its
- * true size beside the others, and says so. Two rows, in the parts' order. */
-function drawKaryotype(ctx: CanvasRenderingContext2D, input: FrameInput, alpha: number): PartHit[] {
-  const { theme, seq, width: W, height: H, camera: cam } = input;
-  const parts = seq.parts ?? [];
-  const hits: PartHit[] = [];
-  const here = partIndexAt(seq, wrapIndex(Math.round(cam.centre), seq.bases.length));
-  const longest = parts.reduce((m, q) => Math.max(m, q.length), 1);
-  const rows = parts.length <= 10 ? 1 : 2;
-  const perRow = Math.ceil(parts.length / rows);
-  const slot = Math.min(rows === 1 ? 150 : 92, (W - 60) / perRow);
-  const rowH = (H - 250) / rows;
-  const tall = Math.max(40, Math.min(rowH - 46, 300));
-  const w = Math.max(5, Math.min(12, slot * 0.15));
-  // Where every one is a ring (a set of bacterial genomes, say) the rings are to scale with
-  // each other; a ring among rods (a mitochondrial chromosome) is far too small for that.
-  const allRings = parts.every((q) => q.circular);
-  const anyRod = parts.some((q) => !q.circular);
-  const body = mix(parseColour(theme.background), parseColour(theme.ink), 0.62);
-  const accent = parseColour(theme.accent);
-  const size = (bp: number): string => (bp >= 1e6 ? `${(bp / 1e6).toFixed(bp >= 1e8 ? 0 : 1)} Mb` : bp >= 1e3 ? `${(bp / 1e3).toFixed(bp >= 1e5 ? 0 : 1)} kb` : `${bp} bp`);
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  parts.forEach((q, k) => {
-    const row = k < perRow ? 0 : 1;
-    const inRow = row === 0 ? perRow : parts.length - perRow;
-    const j = row === 0 ? k : k - perRow;
-    const x = W / 2 + (j - (inRow - 1) / 2) * slot;
-    const base = (rows === 1 ? H / 2 + tall / 2 - 20 : 120 + (row + 1) * rowH + row * 10 - 40); // its foot
-    const c = k === here ? accent : body;
-    ctx.fillStyle = css(c, 0.9);
-    ctx.strokeStyle = css(shade(c, 0.3));
-    ctx.lineWidth = 1;
-    const ring = allRings ? Math.max(5, (Math.min(slot * 0.42, tall / 2) * q.length) / longest) : 11;
-    const top = drawChromosome(ctx, x, base, Math.max(8, (q.length / longest) * tall), w, q, ring, seq.paired === true);
-    ctx.fillStyle = k === here ? theme.ink : css(parseColour(theme.ink), 0.78);
-    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(q.name.replace(/^chr/, ''), x, base + 7);
-    ctx.fillStyle = css(parseColour(theme.ink), 0.5);
-    ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(size(q.bp ?? q.length) + (q.circular && !allRings ? ' · ring, not to scale' : ''), x, base + 22);
-    hits.push({ index: k, x0: x - slot / 2, y0: top - 6, x1: x + slot / 2, y1: base + 36, bar: true });
-  });
-  ctx.fillStyle = css(parseColour(theme.ink), 0.55);
-  ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-  const pinched = parts.some((q) => q.centromere !== undefined);
-  const what = allRings ? 'Circular chromosomes, their sizes to scale with each other.'
-    : pinched ? 'Condensed chromosomes, as at cell division: each two sister chromatids. Lengths to scale with each other; widths, and a ring among them, are not.'
-      : anyRod && seq.paired ? 'Condensed chromosomes, each two sister chromatids, lengths to scale. Centromeres are not marked: their places are not in this model.'
-        : 'Genomes side by side, lengths to scale with each other (rings are not).';
-  ctx.fillText(`${what} Click one to see it as a circle.`, W / 2, H - 92);
-  ctx.restore();
-  return hits;
 }
 
 /** The genes, as if thrown up from the molecule in light. Each floats a little way off the

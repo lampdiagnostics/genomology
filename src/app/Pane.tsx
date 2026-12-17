@@ -7,8 +7,6 @@
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
-import { REFERENCES } from './references';
-import { HAND_CLOSE, KingdomTree } from './KingdomTree';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
@@ -19,7 +17,7 @@ import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
 import type { OpenedFile } from './files';
 import { HelpDialog } from './HelpDialog';
-import { BackIcon, ForwardIcon, HandIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PauseIcon, PlayIcon } from './Icons';
+import { BackIcon, ForwardIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PauseIcon, PlayIcon } from './Icons';
 import type { ViewController } from './view';
 
 /** The lines that can be listed under the title, in the order they are shown. */
@@ -86,7 +84,6 @@ interface Props {
   opened: OpenedFile | null;
   pickPart: (index: number) => void;
   closeFile: () => void;
-  openRef: (id: string) => void;
   chooseFile: () => void;
   home: () => void;
 }
@@ -116,7 +113,6 @@ export function Pane(p: Props) {
   // The scale: a round length of sequence, as wide on screen as it is drawn.
   // "Review controls" is offered at the opening, and again whenever the list is put away, and
   // fades after a few seconds. (☰ More brings the list back at any time.)
-  const [tree, setTree] = useState(false);
   const [offer, setOffer] = useState(true);
   useEffect(() => {
     if (p.hints) return;
@@ -227,7 +223,6 @@ export function Pane(p: Props) {
           <nav className="watch-row" aria-label="Views and controls">
             <button className="wb" onClick={p.home} aria-label="Home: back to the opening screen" title="Home (0)"><HomeIcon /></button>
             <button className="wb" onClick={p.chooseFile} aria-label="Open a FASTA or FASTQ file" title="Open a file (O), or drop one on the window"><OpenIcon /></button>
-            <button className={`wb${tree ? ' on' : ''}`} onClick={() => (tree ? window.dispatchEvent(new Event(HAND_CLOSE)) : setTree(true))} aria-label={tree ? 'Back into the genome' : 'Out to the hand: all the genomes on their tree'} aria-pressed={tree} title={tree ? 'Back into the genome' : 'Out to the hand: all the genomes'}><HandIcon /></button>
             <button className="wb" onClick={() => p.setMore(!p.more)} aria-label="More" aria-expanded={p.more} aria-pressed={p.more} title="More (M)"><MoreIcon /></button>
           </nav>
 
@@ -277,8 +272,6 @@ export function Pane(p: Props) {
               <div className="row wrap">
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
-                {seq.reference?.part !== undefined && <button onClick={() => p.openRef(seq.reference!.id)}>All of {REFERENCES.find((r) => r.id === seq.reference!.id)?.name ?? 'it'}</button>}
-                <button onClick={() => setTree(true)} title="The reference genomes as a tree of the five kingdoms; each a model of sizes, without its sequence">Reference genomes…</button>
               </div>
               <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
               {parts && (
@@ -395,7 +388,6 @@ export function Pane(p: Props) {
       )}
 
       {p.help && <HelpDialog onClose={() => p.setHelp(null)} theme={theme} at={p.help} />}
-      {tree && <KingdomTree current={seq.reference?.id ?? (opened ? null : 'phages')} onPick={p.openRef} onClose={() => setTree(false)} />}
     </>
   );
 }

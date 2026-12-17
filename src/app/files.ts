@@ -100,7 +100,7 @@ async function openOne(file: File, current: OpenedFile | null): Promise<OpenedFi
   // (To accept another: a test of the file's start and a reader to features, as here.)
   for (const scheme of OVERLAY_FORMATS) {
     if (kind !== 'sequence' || !scheme.looksLike(head4k)) continue;
-    if (!current) throw new Error(`${file.name} is ${scheme.name} labelling without a sequence. Open the sequence (or a reference genome) first, then drop this file.`);
+    if (!current) throw new Error(`${file.name} is ${scheme.name} labelling without a sequence. Open the sequence first, then drop this file.`);
     const done = layOver(current.seq, scheme.read(latin1.decode(bytes)), file.name, scheme.name);
     notes.push(`${current.fileName} + ${file.name}`, `${formatInt(done.placed)} ${scheme.name} features as a ring`);
     if (done.missed > 0) notes.push(`${formatInt(done.missed)} did not fit a sequence that is open`);
