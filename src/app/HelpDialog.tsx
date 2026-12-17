@@ -32,19 +32,20 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Zoom</h3>
         <ul>
-          <li><b>Scroll or pinch</b>: closer or further (↑ ↓).</li>
+          <li><b>Scroll or pinch</b>: closer or further (↑ ↓, or hold W and S). From closest to widest: atoms, base pairs, sequence, genes, the whole molecule as a wheel.</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
           <li><b>Magnify</b>: hold <b>Z</b> to enlarge the picture just as it is, about the pointer; <b>X</b> to come back. Nothing else changes: not the view, not the level of detail.</li>
-          <li><b>Shift + scroll</b>, [ ]: height. <b>T</b>: true shape.</li>
+          <li><b>Shift + scroll</b>, [ ]: height alone (taller or lower). <b>T</b>: back to the true shape.</li>
         </ul>
 
         <h3>Turn the view (any zoom)</h3>
         <ul>
           <li><b>Fly, holding a key</b> (nothing turns): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Home brings you back.</li>
-          <li><b>Option + scroll or drag, sideways</b>: about the upright axis. A quarter turn is end-on.</li>
-          <li><b>Option + scroll or drag, up and down</b>: about the level axis (the molecule's own, when zoomed in).</li>
+          <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
+          <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
+          <li><b>On a touch screen</b>: two fingers moved together up or down turn it about the level axis; a pinch up and down changes the height.</li>
           <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way.</li>
-          <li><b>Home</b> (0), or Level in ☰ More: side-on and level again.</li>
+          <li><b>Home</b> (0): side-on and level again.</li>
           <li>At the atoms, end-on, base pairs appear or disappear one at a time as it moves.</li>
         </ul>
 

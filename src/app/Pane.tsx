@@ -3,7 +3,7 @@
 //   top right     a row of round buttons: Home · Open · ☰ (? How to is the first thing in ☰ More)
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
 //   bottom right  the scale (a button: the next scale out), with a line under it when the picture is stretched
-//   ☰ More        everything else: the sequence and its file, go to, width, height, turn, look,
+//   ☰ More        everything else: the sequence and its file, go to, look,
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
@@ -307,41 +307,6 @@ export function Pane(p: Props) {
                 </div>
               )}
               {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} />}
-
-              <h2>Width</h2>
-              <div className="row wrap">
-                {WIDTH_PRESETS.map((z) => (
-                  <button key={z.name} className={info?.level === z.name ? 'on' : ''} onClick={() => view.zoomTo(z.pxPerBp, presetPxPerAng(z.name, z.pxPerBp, view.height))}>{z.name}</button>
-                ))}
-                <button onClick={() => view.zoomTo(view.wholePx, presetPxPerAng('Whole', view.wholePx, view.height))} title="The whole sequence, as a wheel">Whole</button>
-              </div>
-              <h2>{wheel ? 'Thickness of the wheel' : 'Height'}</h2>
-              <div className="row">
-                <button onClick={() => view.zoomHeight(1 / 1.25)} aria-label={wheel ? 'Thinner' : 'Lower'}>−</button>
-                <button onClick={() => view.zoomHeight(1.25)} aria-label={wheel ? 'Thicker' : 'Taller'}>+</button>
-                {!wheel && <button onClick={() => view.trueShape()} disabled={trueNow}>True shape</button>}
-                <span className="muted">Shift + scroll</span>
-              </div>
-              <h2>{wheel ? 'Turn the wheel in space' : 'Turn the view'}</h2>
-              <div className="row wrap">
-                <button onClick={() => view.yawBy(-Math.PI / 12, true)} aria-label="Turn to the left about the upright axis">◀</button>
-                <button onClick={() => view.yawBy(Math.PI / 12, true)} aria-label="Turn to the right about the upright axis">▶</button>
-                <button onClick={() => view.rollBy(Math.PI / 12, true)} aria-label="Turn back about the level axis">▲</button>
-                <button onClick={() => view.rollBy(-Math.PI / 12, true)} aria-label="Turn forward about the level axis">▼</button>
-                <button onClick={() => view.resetRoll()} disabled={!view.turned}>{wheel ? 'Face-on' : 'Level'}</button>
-              </div>
-              <div className="row wrap">
-                <button onClick={() => view.yawTo(-Math.PI / 2)} title="A quarter turn about the upright axis: seen from the 3′ end, or the wheel from its edge">⤺ End-on</button>
-                <button onClick={() => view.yawTo(Math.PI / 2)} title="A quarter turn the other way: seen from the 5′ end, or the wheel from its other edge">End-on ⤻</button>
-                <span className="muted readout">{yawDeg}° round · {rollDeg}° over</span>
-              </div>
-              <div className="row"><span className="muted">Option + scroll or drag turns the view. (W A S D R F fly without turning: nearer, farther, left, right, up, down.) Zooming keeps the view.</span></div>
-              {wheel && (
-                <>
-                  <h2>Spin the wheel</h2>
-                  <div className="row"><span className="muted">With the pointer on the rim, swipe with two fingers the way you want it to go; or press an arrow key; or drag it, flick it, or ◀◀ ▶▶ below. Your view stays as it is. To zoom: scroll with the pointer off the rim (in the middle of the wheel, say), pinch, or hold W or S.</span></div>
-                </>
-              )}
 
               <h2>Look</h2>
               <div className="row wrap">
