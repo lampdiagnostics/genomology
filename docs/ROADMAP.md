@@ -19,7 +19,7 @@ Stream 1 is the 0.2.0 list below. Stream 3 is "The web of life" under "On the li
 - [x] Deploy files: `wrangler.jsonc`, `public/_headers`, `robots.txt`, favicon, CI.
 - [x] Tagged `v0.1.0` in `~/genomology` (not yet pushed).
 
-## 0.2.0 — to-do list: ends with the public beta on genomology.org
+## 0.2.0 — live on genomology.org (17 December 2026)
 
 0.2.0 is whatever we change on `dev` between now and the launch, then the steps below, in order. The version ends when genomology.org is live. The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
@@ -34,13 +34,13 @@ Stream 1 is the 0.2.0 list below. Stream 3 is "The web of life" under "On the li
 
 ### Shipping 0.2.0
 1. [x] **Release** (17 Dec 2026, local). Move Unreleased in CHANGELOG.md under 0.2.0; bump `package.json` to 0.2.0; merge `dev` into `main`; tag `v0.2.0`.
-2. [ ] **GitHub.** Create `lampdiagnostics/genomology` (**private** for now, the owner, 17 Dec 2026; empty); from the Mac: `git remote add origin https://github.com/lampdiagnostics/genomology.git`, `git push -u origin main dev`, `git push origin v0.1.0 v0.2.0`. Check CI passes. Optional: give Claude's GitHub app access to this repository only. Releases for v0.1.0 and v0.2.0 on the Releases page (seen only by those with access while the repository is private). The site at genomology.org is public either way; Cloudflare builds from a private repository once its GitHub app is given access to it. The repository is made public later, on the owner's word; before that, the history is looked through for anything that should not leave the Mac.
-3. [ ] **Cloudflare Worker.** Workers & Pages → Create → import `genomology`; production branch `main`; build `npm run build`, deploy `npx wrangler deploy`, variable `NODE_VERSION=22`. Check the temporary address genomology.lampdiagnostics.workers.dev. Decide on builds of `dev` (preview addresses only) or turn them off.
-4. [ ] **Domain.** Add genomology.org to Cloudflare (change its nameservers at the registrar if it is not there yet); attach `genomology.org` and `www.genomology.org` to the Worker as custom domains; HTTPS is automatic.
-5. [ ] **Other domains.** Add genomology.com and genomology.ai to Cloudflare and redirect them (and their `www`) permanently to `https://genomology.org`, keeping the path: a Redirect Rule per zone (or one Bulk Redirect list), status 301. Same as sp4cetime.com and .ai → sp4cetime.org.
-6. [ ] **Page counts.** Cloudflare Web Analytics on genomology.org (anonymous, no cookies), said so in About this beta.
-7. [ ] **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox (rule, destination, the DNS records, verify the inbox).
-8. [ ] **Check the live site** on genomology.org and through each redirect (.com, .ai, www), on a laptop and a phone.
+2. [x] **GitHub.** Create `lampdiagnostics/genomology` (**private** for now, the owner, 17 Dec 2026; empty); from the Mac: `git remote add origin https://github.com/lampdiagnostics/genomology.git`, `git push -u origin main dev`, `git push origin v0.1.0 v0.2.0`. Check CI passes. Optional: give Claude's GitHub app access to this repository only. Releases for v0.1.0 and v0.2.0 on the Releases page (seen only by those with access while the repository is private). The site at genomology.org is public either way; Cloudflare builds from a private repository once its GitHub app is given access to it. The repository is made public later, on the owner's word; before that, the history is looked through for anything that should not leave the Mac. **Done 17 Dec 2026: private; `main`, `dev`, `v0.1.0` and `v0.2.0` pushed. GitHub Actions is not enabled on the repository, so CI has not run there (the owner's call).**
+3. [x] **Cloudflare Worker.** Workers & Pages → Create → import `genomology`; production branch `main`; build `npm run build`, deploy `npx wrangler deploy`, variable `NODE_VERSION=22`. Check the temporary address genomology.lampdiagnostics.workers.dev. Decide on builds of `dev` (preview addresses only) or turn them off. **Done 17 Dec 2026: Worker `genomology`, production branch `main`, preview builds on (pushes to `dev` get a preview address only).**
+4. [x] **Domain.** Add genomology.org to Cloudflare (change its nameservers at the registrar if it is not there yet); attach `genomology.org` and `www.genomology.org` to the Worker as custom domains; HTTPS is automatic. **Done 17 Dec 2026: the domain was already on Cloudflare; `genomology.org` and `www` attached.**
+5. [x] **Other domains.** Add genomology.com and genomology.ai to Cloudflare and redirect them (and their `www`) permanently to `https://genomology.org`, keeping the path: a Redirect Rule per zone (or one Bulk Redirect list), status 301. Same as sp4cetime.com and .ai → sp4cetime.org. **Done 17 Dec 2026 for .com and .ai, and for genomology.io too (the owner: "might as well point genomology.io for now, although maybe I will remove it before I have to renew it"): one Redirect Rule in each zone, "Everything to genomology.org".**
+6. [x] **Page counts.** Cloudflare Web Analytics on genomology.org (anonymous, no cookies), said so in About this beta. **Done 17 Dec 2026: automatic setup, as sp4cetime.org.**
+7. [x] **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox (rule, destination, the DNS records, verify the inbox). **Done 17 Dec 2026: hello@genomology.org → lampdiagnostics@gmail.com.**
+8. [ ] **Check the live site** on genomology.org and through each redirect (.com, .ai, .io, www), on a laptop and a phone. (Checked in the Claude Browser on 17 Dec 2026: the site, `www`, and all three redirects with their paths. Still to do by the owner: a phone, Safari, Firefox; a test message to hello@genomology.org.)
 9. [ ] **Announce** to a small group alongside sp4cetime (link from sp4cetime's About, and the other way), with a short recording.
 
 ## 0.3.0 — your own sequences
