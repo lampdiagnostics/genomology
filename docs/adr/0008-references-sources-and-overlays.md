@@ -1,6 +1,6 @@
 # ADR 0008: Reference genomes, sequence sources, formats and overlays
 
-13 December 2026. Status: accepted (the owner's request, below); the catalogue, the readers and the overlay ring are built; no sequence is in the build and none is fetched yet.
+13 December 2026. Status: accepted (the owner's request, below); **amended 17 December 2026: the catalogue, the hand and the chromosome drawings are withdrawn from the app (see the foot of this page)**; the readers, the sequence source and the overlay ring are built and stand; no sequence is in the build and none is fetched yet.
 
 The owner: "Can you build this into genomology.org, including the publicly available reference sequences for other model organisms. Enterobacteriales pangenome, Streptococcus pangenome, S. cerevisiae, Nematode, Drosophila, Zebrafish, Mouse, Chimp? Leave the sequence out of the build for now, but make a place for them in the code for the website to access the sequence of visible stretches as needed, quickly. The website should be structured to easily accept multiple formats of sequence, labelling schemes, in ring format, on top of the standard overlays." And: "model Archaea, bacteriophage".
 
@@ -102,3 +102,13 @@ The owner: "sub in actual Ns into all the mock genomes currently in place, so I 
 - Composition of an `Unknown` is not counted or stored (`buildComposition`, `prefixAt`): all N.
 - An N pair as atoms is the existing stand-in: the atoms of an A·T pair in grey, without hydrogen bonds. Because that shape is not in the data, a line on screen says so whenever an N is in view as atoms.
 - This is the place the sequence source (above) plugs into: a `Bases` that answers from fetched windows and N elsewhere.
+
+## Withdrawn from the app: the catalogue, the hand and the chromosome drawings (17 December 2026)
+
+The owner: "I want to re-draw the hand from scratch, so remove the current illustration from the current app version, remove all the model organisms too, keep them as models in the Sand. We will hand a simpler app over to the Genomology builder, with the phiX placeholder, and the ability to drag in and visualize other genomes, with the "web of life" roadmap of the future included but not built yet." And, the same day: "Remove model organisms for now and chromosome drawings."
+
+- **Gone from the app:** the catalogue (`src/app/references.ts`), the hand (`KingdomTree.tsx`, `GenomeIcons.tsx`, `HandIcon`, the hand button and its styles), "Reference genomes…" and "All of …" in ☰ More, the chromosomes side by side (`drawKaryotype`, `drawChromosome`), the small chromosome with "you are here" (`drawWhere`), and the fields that served them: `karyotype`, `chromosome`, `reference` and `paired` on a sequence, `centromere` and `bp` on a part. Every section above that describes these is history.
+- **Kept in the Grove's Sand as models**, not in this repository: the files of the hand, the catalogue of seventeen model organisms and the chromosome drawings as they were at commit `c29aaea` (`~/grove-well-sand/sand/genomology/2026-12-16-genome-basemap-r20/models/`), beside the hand of clusters drafted there. In this repository they are in the history at `c29aaea`.
+- **To be drawn again.** Where the hand and a place for every public genome are going is "The web of life" in `docs/ROADMAP.md`. None of it is built.
+- **What stands:** "Where sequence will come from" (`core/source.ts`), "Formats" and "Overlays" above, unchanged; every molecule shown as a circle (`asCircle`, `linear`); `Bases` and `Unknown` (tested core: nothing in the app makes an `Unknown` sequence now, and it is kept for the collections to come); and the drawing of N in grey at every level, with its line on screen at the Atoms level, which files of the user's own need. A file of several contigs is not a set of chromosomes: its map along the top and its wheel are as they were.
+- **The human genome** (T2T-CHM13 as the reference, others as differences from it) stays a plan (`docs/ROADMAP.md`).

@@ -2,44 +2,48 @@
 
 What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 in progress (branch `beta-0.2.0`, off `dev`, 12 December 2026).
 
-## 0. Where it stands (16 December 2026)
+## 0. Where it stands (17 December 2026)
 
 **Read this first. Where a line further down disagrees, this section is the later decision.** The owner's words for each are quoted in the ADRs named.
 
-**State.** 0.2.0 is built and unreleased on the local branch `beta-0.2.0`, 56 commits ahead of `dev` (the last brought these documents up to date; the last change to the app is `1d4d80b`). `dev`, `main` and tag `v0.1.0` are untouched; `package.json` says 0.1.0. No GitHub remote. Nothing is served at genomology.org. On `dev` the owner's uncommitted port edit to `vite.config.ts` is stashed (it is the same as the first commit on the branch, and can be dropped after the merge). The work was drafted as fifty revisions in the Grove's Sand (`~/grove-well-sand/sand/genomology/2026-12-12-beta-launch-r1` to `-r50`); the draft has not been called final.
+**State.** 0.2.0 is built and unreleased on the local branch `beta-0.2.0`, 58 commits ahead of `dev` (the last brought these documents up to date; the last change to the app is `f3eaac6`, the simpler app). `dev`, `main` and tag `v0.1.0` are untouched; `package.json` says 0.1.0. No GitHub remote. Nothing is served at genomology.org. On `dev` the owner's uncommitted port edit to `vite.config.ts` is stashed (it is the same as the first commit on the branch, and can be dropped after the merge). The work was drafted as fifty revisions in the Grove's Sand (`~/grove-well-sand/sand/genomology/2026-12-12-beta-launch-r1` to `-r50`); that draft was never called final. The simpler app was drafted there as `2026-12-16-genome-basemap` (revisions 20 to 23), locked at `-r23` on 17 December 2026, and built from its handoff.
+
+**The simpler app goes first** (owner, 17 Dec 2026): "I want to re-draw the hand from scratch, so remove the current illustration from the current app version, remove all the model organisms too, keep them as models in the Sand. We will hand a simpler app over to the Genomology builder, with the phiX placeholder, and the ability to drag in and visualize other genomes, with the "web of life" roadmap of the future included but not built yet." And: "Remove model organisms for now and chromosome drawings." Rows below marked **withdrawn** describe what was taken out of the app that day; they are kept as history.
 
 **How this block was built** (owner, 12 Dec 2026, overriding the Grove's HTML-draft rule for this draft): "Give me the actual local version of the website to examine, rather than an .html in the sand." Each note is built on `beta-0.2.0` in a copy, checked, and pulled into `~/genomology`; nothing is pushed.
 
 | Decision (owner) | Detail | Record |
 | --- | --- | --- |
+| Three streams (17 Dec) | The work is in three streams. Stream 1, in public: post the current app to genomology.org and keep building in public. (Stream 2: views and functions grown on 2,500 *Streptococcus pneumoniae* genomes. Stream 3: the Hand – Thicket – Jewels model of the web of life, merged with the main app eventually.) | ROADMAP |
+| The simpler app (17 Dec) | The hand, the seventeen reference genomes and the chromosome drawings are out of the app, kept in the Grove's Sand as models (`sand/genomology/2026-12-16-genome-basemap-r20/models/`) and in this repository's history at `c29aaea`. The app is PhiX174 and opened files. No new feature. "The web of life" is in the Roadmap, not built. | 0008 (foot), ROADMAP |
+| The repository is private for now (17 Dec) | "'private' OK for now." `lampdiagnostics/genomology` is created private; genomology.org is public either way. Opened later on the owner's word, after the history is looked through. | ROADMAP |
 | Every molecule is a circle (15 Dec) | "Always make the molecule circular in view, even when it is not circular in reality." A linear one is closed for viewing (`asCircle`, `Sequence.linear`); the join is marked "end · 1"; the words say "linear, shown as a circle". The "A circle" tick box is gone. | 0008 |
-| Reference genomes (13 Dec on) | Seventeen, in `src/app/references.ts`, as models of sizes with no sequence in the build. Seven have lengths checked against UCSC (13 Dec); ten are from memory, `checked: false`. | 0008 |
-| Models are N at true length (16 Dec) | "sub in actual Ns into all the mock genomes ... A grey molecule/bar/letter/region." `Sequence.bases` is `Bases`; a model is `Unknown(length)`, as long as its genome, drawn in N's grey at every level. One position no longer stands for many base pairs. | 0008 |
+| Reference genomes (13 Dec on) | **Withdrawn 17 Dec 2026.** Seventeen, in `src/app/references.ts`, as models of sizes with no sequence in the build. Seven have lengths checked against UCSC (13 Dec); ten are from memory, `checked: false`. | 0008 |
+| Models are N at true length (16 Dec) | **Withdrawn 17 Dec 2026.** The models are gone; `Bases` and `Unknown` stay as tested core, and N's grey stays for files. As it was: "sub in actual Ns into all the mock genomes ... A grey molecule/bar/letter/region." `Sequence.bases` is `Bases`; a model is `Unknown(length)`, as long as its genome, drawn in N's grey at every level. One position no longer stands for many base pairs. | 0008 |
 | N in files | Lower-case and ambiguity letters are shown as N and counted on opening. An N pair as atoms is a stand-in (A·T's atoms, grey, no hydrogen bonds), said on screen. Open: whether a shape that claims less (backbone only) would be better. | 0008 |
-| Two views of a reference (15 Dec) | "Remove the nucleosome/histone complexes from the view, just chromosome view and circular view." Chromosomes side by side; one chromosome as a circle. The unwinding and the histone diagram were tried and withdrawn. | 0008 |
-| Chromatids in pairs (15 Dec) | Every chromosome of a cell with a nucleus is two sister chromatids (`paired`); the pinch is drawn only where the centromere's place is held (human, mouse). | 0008 |
-| "You are here" (15 Dec) | A chromosome opened on its own shows a small picture of itself in the lower right, at every zoom, with the place marked. Not in the middle of the circle. | 0008 |
+| Two views of a reference (15 Dec) | **Withdrawn 17 Dec 2026.** "Remove the nucleosome/histone complexes from the view, just chromosome view and circular view." Chromosomes side by side; one chromosome as a circle. The unwinding and the histone diagram were tried and withdrawn. | 0008 |
+| Chromatids in pairs (15 Dec) | **Withdrawn 17 Dec 2026.** Every chromosome of a cell with a nucleus is two sister chromatids (`paired`); the pinch is drawn only where the centromere's place is held (human, mouse). | 0008 |
+| "You are here" (15 Dec) | **Withdrawn 17 Dec 2026.** A chromosome opened on its own shows a small picture of itself in the lower right, at every zoom, with the place marked. Not in the middle of the circle. | 0008 |
 | The map at the top (15 Dec) | Every piece is marked: name at the size that fits, without a shared beginning ("chr"), cut short, or under the piece. | CHANGELOG |
-| The hand (14 to 15 Dec) | Margulis and Schwartz's five kingdoms on a hand: Bacteria and Archaea through the thumb, Protoctista palm and index, Fungi middle, Plantae ring, Animalia little finger. Icons, names on hover. Viruses float beside their hosts' limb. No web behind the hand, and the word "emgees" is not used (both tried and withdrawn). | 0008 |
-| The hand is the widest view (15 Dec) | Each genome is at the tip of its branch, "the current instance of the genome that has travelled through time". The hand button flies out of the genome in the viewer into its leaf; a click flies in; the hand button or Escape flies back. The tree is "purely figurative" for now, and says so. | 0008 |
-| The human genome (13 Dec) | Hold T2T-CHM13 as the reference, "with conversion to the more common standard" (GRCh38); other human genomes as differences from it. Sequence is fetched for the stretch in view (`core/source.ts`, built, not wired in). | 0008, ROADMAP |
+| The hand (14 to 15 Dec) | **Withdrawn 17 Dec 2026.** To be drawn again from scratch. As it was: Margulis and Schwartz's five kingdoms on a hand: Bacteria and Archaea through the thumb, Protoctista palm and index, Fungi middle, Plantae ring, Animalia little finger. Icons, names on hover. Viruses float beside their hosts' limb. No web behind the hand, and the word "emgees" is not used (both tried and withdrawn). | 0008 |
+| The hand is the widest view (15 Dec) | **Withdrawn 17 Dec 2026.** The wheel is the widest view. As it was: Each genome is at the tip of its branch, "the current instance of the genome that has travelled through time". The hand button flies out of the genome in the viewer into its leaf; a click flies in; the hand button or Escape flies back. The tree is "purely figurative" for now, and says so. | 0008 |
+| The human genome (13 Dec) | A plan; nothing of it is in the app. Hold T2T-CHM13 as the reference, "with conversion to the more common standard" (GRCh38); other human genomes as differences from it. Sequence is fetched for the stretch in view (`core/source.ts`, built, not wired in). | 0008, ROADMAP |
 | Genes as holograms (12 to 13 Dec) | See-through bars floating off the molecule on beams, forward strand outside the wheel, reverse inside (or all outside: ☰ More › Look › Genes); overlapping genes at different levels; names in Barlow Semi Condensed, on the bar or beside it. Not shown at Atoms or Base pairs. Blending overlaps was tried and withdrawn. | 0007 |
 | Colours (13 Dec) | "The colours of A C T G should be consistent, not by pair": each nucleotide wholly in its own letter's colour, at every level. | 0006 |
 | Atoms and base pairs fade (13 Dec) | The abrupt switch of 12 Dec is withdrawn: they cross-fade between 8 and 12 px a base pair and turn together. | 0003, 0006 |
 | Flying (13 Dec) | W and S zoom; A, D, R and F fly at the present zoom and turn nothing; Option turns; Z and X magnify the picture as it is. | 0006 |
 | Controls are not described on screen (13 Dec) | A "Review controls" button, bottom left, opens the list and fades after a few seconds. | 0006 |
 | The wheel's thickness (13 Dec) | Thinner by default; Shift + scroll stops well short of filling the circle. | 0007 |
-| Hosting (16 Dec) | Unchanged plan (GitHub → Cloudflare Worker → genomology.org). The domain is at GoDaddy: change its nameservers to Cloudflare's first; transferring the registration (Cloudflare is cheaper) is "to resolve later". | README |
+| Hosting (16 Dec) | Unchanged plan (GitHub → Cloudflare Worker → genomology.org). On 17 Dec the owner says the domain is ready; to confirm before the domain step. As of 16 Dec the domain is at GoDaddy: change its nameservers to Cloudflare's first; transferring the registration (Cloudflare is cheaper) is "to resolve later". | README |
 
 **Open questions, carried forward**
-- Launch: is the repository to be public as planned; hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; when to call the draft final and merge.
+- Launch: hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; when to merge `beta-0.2.0` into `dev` and release.
 - Whether overlapping genes keep fixed heights or drift slowly (drifting needs frames to depend on time).
 - Barlow for gene names only, or for all the writing on the canvas.
-- Verify the ten unchecked references; centromere places for the others.
-- The hand: a leaf for each genome of a set and for an opened file; a layout that holds many genomes; names on touch screens.
-- ? How to does not yet describe the hand or the references.
+- The web of life (Roadmap): the lines in round brackets there are the Emissary's and are the owner's to keep or cut; RAD51, RAS and the shortlist for all life are from memory and to be checked before they are printed.
+- The README's first line, "Any genome, from the tree of life down to its atoms": keep or reword now that the tree is out of the app.
 
-**Never checked:** the owner's Mac, Safari, Firefox, a real trackpad or touch screen, Bright and Colour for the newer views, narrow windows for the hand and the map, real .2bit files, a BED overlay on a true-length model.
+**Never checked:** the owner's Mac, Safari, Firefox, a real trackpad or touch screen, Bright and Colour for the newer views, narrow windows for the map, real .2bit files.
 
 ## 1. Product
 

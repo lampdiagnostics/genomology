@@ -8,9 +8,10 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
 - Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
 - It moves along the sequence at a chosen pace toward 5′ or 3′. Every molecule is shown as a circle and goes round for ever; one that is linear in reality carries `linear: true` and its join is marked.
-- Zooming out past Genes: the whole molecule is a wheel (`wheel.ts`); a reference of several chromosomes becomes its chromosomes side by side (`drawKaryotype`); widest of all is the hand (`KingdomTree.tsx`), every reference at the tip of a branch.
-- The seventeen reference genomes (`src/app/references.ts`) are models of sizes: `Unknown(length)`, every base N, no sequence in the build. Sequence fetched as needed is built (`source.ts`) but not wired to the drawing.
-- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 is built and unreleased on the local branch **`beta-0.2.0`** (off `dev`; no remote; nothing deployed). DECISIONS.md section 0 says where things stand. Default sequence PhiX174; FASTA, FASTQ, GenBank, GFF and BED files can be dropped on the window.
+- Zooming out past Genes: the whole molecule is a wheel (`wheel.ts`). That is the widest view.
+- The app shows PhiX174 and the files dropped on it, and nothing else. The hand, the seventeen reference genomes and the chromosome drawings were taken out on 17 December 2026 (the owner: a simpler app goes public first) and are kept in the Grove's Sand as models; where they are going is "The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md), not built. Do not bring any of it back without a locked draft.
+- Kept as tested core that nothing in the app uses yet: `Unknown(length)` (a sequence of N of any length, `sequence.ts`) and sequence fetched as needed (`source.ts`). N in a file of the user's own is drawn grey at every level.
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.1.0** (released); 0.2.0 is built and unreleased on the local branch **`beta-0.2.0`** (off `dev`; no remote; nothing deployed). DECISIONS.md section 0 says where things stand. The work is in three streams (the head of docs/ROADMAP.md): in public, the pneumococcal collection, the web of life. Default sequence PhiX174; FASTA, FASTQ, GenBank, GFF and BED files can be dropped on the window.
 
 ## Commands
 
@@ -36,7 +37,6 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | `src/core/render.ts` | `drawFrame(ctx, input)`: ruler, atoms (depth bins, sprites), ladder, blocks, genes, letters, 5′/3′ tags. Pure apart from the context and the sprite source passed in. |
 | `src/core/ticks.ts`, `colour.ts`, `theme.ts` | Ruler steps and labels; colour maths; `parseTheme`. |
 | `src/app/` | `App.tsx` (page, keys, opening files, hidden state), `Pane.tsx` (title pill, round buttons, dock, scale, ☰ More), `Icons.tsx`, `DnaCanvas.tsx` (frame loop, gestures, the stack, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `files.ts` (reading a dropped file), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`. |
-| `src/app/references.ts`, `KingdomTree.tsx`, `GenomeIcons.tsx` | The catalogue of reference genomes and how each opens (`openReference`, `openReferencePart`); the hand, the widest view; an icon for each reference. |
 | `content/themes/*.json`, `content/sequences/*.json` | Themes and sequences as data, validated on load. |
 
 ## Rules
@@ -44,7 +44,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 1. **`src/core/` is pure TypeScript.** No React, no DOM except the canvas context (and the `SpriteSource` interface) passed into `drawFrame`. Everything there is unit-testable in Node.
 2. **Every frame is a pure function of (camera, sequence, theme, window).** Motion is an anchor plus speed × elapsed clock time; flights and tweens are functions of time. No accumulated animation state in renderers.
 3. **The geometry is the model's.** Atom positions come only from `fiber.ts` through `helix.ts`. Never hand-place atoms or "fix" a look by moving them; change the look through colour, size, shading or level of detail.
-4. **Be honest.** Say on screen when the picture is stretched; say in How to that the helix is an ideal fiber model (10 bp a turn; ~10.5 in solution). Never draw something that is not in the data (no invented genes, no hydrogens we do not have). Where a stand-in or a schematic is drawn (an N pair's atoms, the chromosome shapes, the tree on the hand), say so on screen.
+4. **Be honest.** Say on screen when the picture is stretched; say in How to that the helix is an ideal fiber model (10 bp a turn; ~10.5 in solution). Never draw something that is not in the data (no invented genes, no hydrogens we do not have). Where a stand-in or a schematic is drawn (an N pair's atoms), say so on screen.
 5. **Themes are data.** A theme changes how things look, never where they are. Three themes (Dark, Bright, Colour) apply to everything.
 6. **Positions** are 0-based base-pair indices in code (unwrapped, any integer, so motion across a circular origin is smooth), shown 1-based. Convert with `bpToX`/`xToBp`, which subtract the camera centre first. Twist uses `i mod 10` so angles stay small.
 7. **Test the maths hardest.** New core code comes with tests; prefer property tests (fast-check). The helix tests check bond lengths, O3′–P links, H-bonds, handedness and periodicity: keep them passing.
