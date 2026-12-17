@@ -2,7 +2,13 @@
 
 Versions carry a leading zero until the public launch, which will be 1.0. Changes collect on the `dev` branch; a version ships to genomology.org when it is merged to `main` and tagged.
 
-## Unreleased (0.2.0, on the local branch `beta-0.2.0`, off `dev`)
+## Unreleased
+
+Nothing yet.
+
+## 0.2.0 — 2026-12-17
+
+The first public beta.
 
 - **A quiet opening, as in sp4cetime:** for the first five seconds there are no words and no controls, just the helix drifting by; then they fade in together. A key or a press brings them at once. (With reduced motion they appear without the fade.)
 - **A shorter ☰ More:** the Width, Height and Turn buttons are gone from it. Zooming, height and turning are done with scroll, pinch, drag and keys, and ? How to says how. ☰ More keeps the sequence and its file, Go to, Look, and what is listed under the title. The note on dropping files is in How to only, and How to now says how the pace is changed.

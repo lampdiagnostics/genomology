@@ -1,12 +1,12 @@
 # Decisions
 
-What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 in progress (branch `beta-0.2.0`, off `dev`, 12 December 2026).
+What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 released locally, 17 December 2026 (not yet on genomology.org).
 
 ## 0. Where it stands (17 December 2026)
 
 **Read this first. Where a line further down disagrees, this section is the later decision.** The owner's words for each are quoted in the ADRs named.
 
-**State.** 0.2.0 is built and unreleased on the local branch `beta-0.2.0`, 62 commits ahead of `dev` (the last brought these documents up to date; the last changes to the app are `f3eaac6`, the simpler app, and `dda3524`, the quiet opening). `dev`, `main` and tag `v0.1.0` are untouched; `package.json` says 0.1.0. No GitHub remote. Nothing is served at genomology.org. On `dev` the owner's uncommitted port edit to `vite.config.ts` is stashed (it is the same as the first commit on the branch, and can be dropped after the merge). The work was drafted as fifty revisions in the Grove's Sand (`~/grove-well-sand/sand/genomology/2026-12-12-beta-launch-r1` to `-r50`); that draft was never called final. The simpler app was drafted there as `2026-12-16-genome-basemap` (revisions 20 to 23), locked at `-r23` on 17 December 2026, and built from its handoff.
+**State.** 0.2.0 was released locally on 17 December 2026 on the owner's word ("Do 1"): `beta-0.2.0` was merged into `dev` and `dev` into `main` (both fast-forward), `package.json` says 0.2.0, and the release commit is tagged `v0.2.0`. `beta-0.2.0` is kept at the same commit. Nothing is pushed yet. No GitHub remote. Nothing is served at genomology.org. On `dev` the owner's uncommitted port edit to `vite.config.ts` is stashed (it is the same as the first commit on the branch, and can be dropped after the merge). The work was drafted as fifty revisions in the Grove's Sand (`~/grove-well-sand/sand/genomology/2026-12-12-beta-launch-r1` to `-r50`); that draft was never called final. The simpler app was drafted there as `2026-12-16-genome-basemap` (revisions 20 to 23), locked at `-r23` on 17 December 2026, and built from its handoff.
 
 **The simpler app goes first** (owner, 17 Dec 2026): "I want to re-draw the hand from scratch, so remove the current illustration from the current app version, remove all the model organisms too, keep them as models in the Sand. We will hand a simpler app over to the Genomology builder, with the phiX placeholder, and the ability to drag in and visualize other genomes, with the "web of life" roadmap of the future included but not built yet." And: "Remove model organisms for now and chromosome drawings." Rows below marked **withdrawn** describe what was taken out of the app that day; they are kept as history.
 
@@ -39,7 +39,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 | Hosting (16 Dec) | Unchanged plan (GitHub → Cloudflare Worker → genomology.org). On 17 Dec the owner says the domain is ready; to confirm before the domain step. As of 16 Dec the domain is at GoDaddy: change its nameservers to Cloudflare's first; transferring the registration (Cloudflare is cheaper) is "to resolve later". | README |
 
 **Open questions, carried forward**
-- Launch: hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; when to merge `beta-0.2.0` into `dev` and release.
+- Launch: hello@genomology.org; the .com and .ai redirects; a new `og.png`; the About wording; the remaining launch steps (Roadmap, "Shipping 0.2.0", from step 2); ? How to's "Open source" link points at a repository that is private for now.
 - Whether overlapping genes keep fixed heights or drift slowly (drifting needs frames to depend on time).
 - Barlow for gene names only, or for all the writing on the canvas.
 - The web of life (Roadmap): the lines in round brackets there are the Emissary's and are the owner's to keep or cut; RAD51, RAS and the shortlist for all life are from memory and to be checked before they are printed.

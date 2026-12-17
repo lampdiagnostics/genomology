@@ -6,7 +6,7 @@ Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same b
 
 It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, is built and unreleased on the local branch `beta-0.2.0` (62 commits ahead of `dev`; `package.json` still says 0.1.0). On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). There is no GitHub remote yet and nothing is served at genomology.org. Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). There is no GitHub remote yet and nothing is served at genomology.org. Solo, part-time project (Lamp Diagnostics) with AI help.
 
 ## Using it
 
@@ -53,7 +53,7 @@ Top left: the title (name, Beta, position, and what you choose in ☰ More › L
 
 ## Going live (0.2.0: the public beta)
 
-**Not started.** As of 17 December 2026: no GitHub remote; the owner says genomology.org is ready (on 16 December it was registered at GoDaddy with its nameservers still to be pointed at Cloudflare: to confirm before the domain step); the simpler app is on `beta-0.2.0`, not yet merged or released.
+**Not started.** As of 17 December 2026: no GitHub remote; the owner says genomology.org is ready (on 16 December it was registered at GoDaddy with its nameservers still to be pointed at Cloudflare: to confirm before the domain step); 0.2.0 is released and tagged on the Mac, not yet pushed.
 
 Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**, with genomology.com and genomology.ai redirecting to it. The public beta is the end of 0.2.0; the step-by-step list is in [docs/ROADMAP.md](docs/ROADMAP.md) ("Shipping 0.2.0"). The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
@@ -63,7 +63,7 @@ Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**,
 4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.
 5. **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox.
 
-**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.2.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.org.
+**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.org.
 
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 
