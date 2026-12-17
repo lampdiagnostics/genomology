@@ -4,7 +4,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 ## Unreleased
 
-Nothing yet.
+- **The source is open:** github.com/lampdiagnostics/genomology is public (17 December 2026), and ? How to › About this beta links to it again (it said "coming soon" for the few hours the repository was private).
 
 ## 0.2.0 — 2026-12-17
 

@@ -6,7 +6,7 @@ Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same b
 
 It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, private for now → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
 
 ## Using it
 
@@ -53,11 +53,11 @@ Top left: the title (name, Beta, position, and what you choose in ☰ More › L
 
 ## Going live (0.2.0: the public beta)
 
-**Live since 17 December 2026.** 0.2.0 is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: GitHub Actions is not enabled on the repository, so CI does not run there; the check on a phone, in Safari and in Firefox; the announcement.
+**Live since 17 December 2026.** 0.2.0 is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: confirming that CI runs now the repository is public; the check on a phone, in Safari and in Firefox; the announcement.
 
 Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**, with genomology.com, genomology.ai and genomology.io redirecting to it. The step-by-step list, with what was done at each, is in [docs/ROADMAP.md](docs/ROADMAP.md) ("Shipping 0.2.0"). The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
-1. **GitHub.** `lampdiagnostics/genomology`, **private for now** (the owner, 17 December 2026; the site is public either way, and the source is opened later on the owner's word); CI (typecheck, tests, build, bundle budget) runs on every push.
+1. **GitHub.** `lampdiagnostics/genomology`, **public** (created private on 17 December 2026 and opened the same day on the owner's word); CI (typecheck, tests, build, bundle budget) runs on every push.
 2. **Cloudflare Workers.** A Worker `genomology` builds from GitHub on every push to `main` (build `npm run build`, deploy `npx wrangler deploy`, `NODE_VERSION=22`; `wrangler.jsonc` serves `dist` as a single-page app, `public/_headers` sets caching and safety headers). Temporary address: genomology.lampdiagnostics.workers.dev.
 3. **Domain.** `genomology.org` and `www.genomology.org` attached as custom domains, HTTPS automatic; genomology.com and genomology.ai (and `www`) redirect permanently to genomology.org.
 4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.

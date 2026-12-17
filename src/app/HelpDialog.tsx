@@ -95,7 +95,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>First public version.</b> It works, it is not finished, it will change.</li>
           <li><b>Privacy</b>: no cookies, no accounts, nothing stored. Page views are counted without identifying anyone (Cloudflare Web Analytics).</li>
           <li><b>Write to us</b>: <a href="mailto:hello@genomology.org">hello@genomology.org</a>.</li>
-          <li><b>Open source (coming soon) at</b>: github.com/lampdiagnostics/genomology.</li>
+          <li><b>Open source</b>: <a href="https://github.com/lampdiagnostics/genomology" target="_blank" rel="noreferrer">github.com/lampdiagnostics/genomology</a>.</li>
         </ul>
 
         <h3>More keys</h3>
