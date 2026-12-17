@@ -25,7 +25,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <h3>Move</h3>
         <ul>
           <li><b>Drag or swipe</b>: travel along the sequence (← →).</li>
-          <li><b>◀◀ ▶▶</b> (J, L): move toward 5′ or 3′. Press again to go faster.</li>
+          <li><b>◀◀ ▶▶</b> (J, L): move toward 5′ or 3′.</li>
+          <li><b>Speed</b>: press the same one again for the next pace up, from 0.5 to 500,000 base pairs a second; after the fastest it starts again at the slowest. The other one turns back at the same pace. The pace is written beside the buttons.</li>
           <li><b>Space</b> (K): hold still or move.</li>
           <li><b>Home</b> (0): back to the start.</li>
         </ul>
@@ -62,7 +63,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <h3 id="about-files">Your files</h3>
         <ul>
           <li><b>Drop</b> FASTA, FASTQ, GenBank or GFF on the window (O to browse). .gz works.</li>
-          <li><b>GFF alone</b>: adds genes to the open sequence. Drop it with its FASTA, or after.</li>
+          <li><b>GFF alone</b>: adds genes to the open sequence. Drop it with its FASTA, or after. A <b>BED</b> file adds a ring of its own.</li>
           <li><b>Several sequences</b> lie end to end. Click one in the map at the top, or Page Up / Page Down.</li>
           <li><b>Private</b>: files are read in your browser and sent nowhere.</li>
         </ul>

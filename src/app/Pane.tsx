@@ -276,7 +276,6 @@ export function Pane(p: Props) {
                 <button onClick={p.chooseFile}>Open a file…</button>
                 {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
               </div>
-              <p className="hint">Or drop files anywhere on the window: FASTA or FASTQ for the sequence; GenBank (.gbk) or GFF for the sequence with its genes; a GFF alone adds genes to what is open. Read here, sent nowhere.</p>
               {parts && (
                 <div className="row">
                   <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => p.pickPart(Number(e.target.value))}>
