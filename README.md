@@ -6,9 +6,11 @@ Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same b
 
 It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, is built and unreleased on the local branch `beta-0.2.0` (58 commits ahead of `dev`; `package.json` still says 0.1.0). On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). There is no GitHub remote yet and nothing is served at genomology.org. Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, is built and unreleased on the local branch `beta-0.2.0` (60 commits ahead of `dev`; `package.json` still says 0.1.0). On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). There is no GitHub remote yet and nothing is served at genomology.org. Solo, part-time project (Lamp Diagnostics) with AI help.
 
 ## Using it
+
+It opens quietly: five seconds of the helix drifting by with no words and no controls, then they fade in (a key or a press brings them at once).
 
 **The views, from widest to closest**
 
