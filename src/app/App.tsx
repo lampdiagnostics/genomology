@@ -8,7 +8,7 @@ import { levelName, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
-import { DnaCanvas } from './DnaCanvas';
+import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { ViewController } from './view';
@@ -22,6 +22,12 @@ const FLY_SPEED = 520;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
 export type Hidden = 0 | 1 | 2;
+
+/** The opening (the owner, 17 Dec 2026, as in sp4cetime): the helix alone, drifting by, no words and no
+ * controls, for this long; then they fade in together. */
+const QUIET_OPENING_MS = 5000;
+/** A link that opens on something of its own is not given the quiet opening (as in sp4cetime). */
+const plainOpening = (): boolean => typeof window !== 'undefined' && !window.location.search;
 /** Where ? How to opens. */
 export type HelpAt = 'top' | 'beta' | 'files';
 
@@ -41,7 +47,12 @@ export function App() {
   const [hints, setHints] = useState(false);
   const [geneSides, setGeneSides] = useState<'strand' | 'outside'>('strand');
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
-  const [hidden, setHidden] = useState<Hidden>(0);
+  const [hidden, setHidden] = useState<Hidden>(() => (plainOpening() ? 2 : 0));
+  /** The quiet opening: true until the controls and the words have begun to fade in. */
+  const [quiet, setQuiet] = useState<boolean>(plainOpening);
+  /** When they began to fade in, by the frame clock (null: no fade, they are simply there). */
+  const [revealedAt, setRevealedAt] = useState<number | null>(null);
+  const revealedBy = useRef(0);
   const [more, setMore] = useState(false);
   const [help, setHelp] = useState<HelpAt | null>(null);
   const [info, setInfo] = useState<FrameInfo | null>(null);
@@ -168,8 +179,40 @@ export function App() {
     };
   }, [open]);
 
-  const cycleHidden = useCallback(() => setHidden((h) => ((h + 1) % 3) as Hidden), []);
+  // The opening: for five seconds the picture alone; then the controls and the words fade in
+  // together. A key or a press brings them at once (and does nothing else to what is hidden).
+  const revealRef = useRef<() => void>(() => {});
+  revealRef.current = () => {
+    if (!quiet) return;
+    const now = performance.now();
+    revealedBy.current = now;
+    setQuiet(false);
+    setHidden(0);
+    setRevealedAt(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? null : now);
+  };
+  useEffect(() => {
+    if (!plainOpening()) return;
+    const reveal = (): void => revealRef.current();
+    const t = window.setTimeout(reveal, QUIET_OPENING_MS);
+    window.addEventListener('keydown', reveal, true);
+    window.addEventListener('pointerdown', reveal, true);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', reveal, true);
+      window.removeEventListener('pointerdown', reveal, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (revealedAt === null) return;
+    const t = window.setTimeout(() => setRevealedAt(null), REVEAL_MS + 100);
+    return () => window.clearTimeout(t);
+  }, [revealedAt]);
+  /** The key or the tap that ended the quiet opening does not also hide what it brought. */
+  const justRevealed = (): boolean => performance.now() - revealedBy.current < 700;
+
+  const cycleHidden = useCallback(() => { if (!justRevealed()) setHidden((h) => ((h + 1) % 3) as Hidden); }, []);
   const onTap = useCallback(() => {
+    if (justRevealed()) return;
     if (more) setMore(false);
     else setHidden((h) => (h === 0 ? 1 : 0));
   }, [more]);
@@ -322,17 +365,17 @@ export function App() {
   } as React.CSSProperties;
 
   return (
-    <div className={`page theme-${theme.id}${phone ? ' phone' : ''}`} style={style}>
+    <div className={`page theme-${theme.id}${phone ? ' phone' : ''}${revealedAt !== null ? ' revealing' : ''}`} style={style}>
       <DnaCanvas
         view={view} seq={seq} comp={comp} theme={theme}
-        round={round} labels={hidden < 2} atomSize={atomSize} shading={shading} geneSides={geneSides}
+        round={round} labels={hidden < 2} labelsFrom={revealedAt} atomSize={atomSize} shading={shading} geneSides={geneSides}
         onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
-        hidden={hidden} more={more} setMore={setMore} help={help} setHelp={setHelp}
+        hidden={hidden} quiet={quiet} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />

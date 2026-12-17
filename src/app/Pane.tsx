@@ -77,6 +77,8 @@ interface Props {
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
+  /** The quiet opening is still on: nothing is on screen yet. */
+  quiet: boolean;
   more: boolean;
   setMore: (m: boolean) => void;
   help: HelpAt | null;
@@ -114,12 +116,13 @@ export function Pane(p: Props) {
   // "Review controls" is offered at the opening, and again whenever the list is put away, and
   // fades after a few seconds. (☰ More brings the list back at any time.)
   const [offer, setOffer] = useState(true);
+  // (Its few seconds are counted from when the controls come on screen, after the quiet opening.)
   useEffect(() => {
-    if (p.hints) return;
+    if (p.hints || p.quiet) return;
     setOffer(true);
     const t = window.setTimeout(() => setOffer(false), 6000);
     return () => window.clearTimeout(t);
-  }, [p.hints]);
+  }, [p.hints, p.quiet]);
   const scaleBp = niceStep(view.pxPerBp * view.mag, 64);
   // (Under the magnifier the same stretch is that many times longer on the screen.)
   const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag);

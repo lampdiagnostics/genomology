@@ -23,6 +23,8 @@ interface Props {
   theme: Theme;
   round: boolean;
   labels: boolean;
+  /** The labels are fading in: when that began, by the frame clock (null: they are simply there, or not). */
+  labelsFrom: number | null;
   atomSize: number;
   shading: boolean;
   geneSides: 'strand' | 'outside';
@@ -31,6 +33,9 @@ interface Props {
   onInfo: (info: FrameInfo) => void;
   onTap: () => void;
 }
+
+/** How long the words on the canvas (and the controls: styles.css, `reveal`) take to fade in after the quiet opening. */
+export const REVEAL_MS = 1200;
 
 type Lock = 'none' | 'pan' | 'spin' | 'turn' | 'width' | 'height';
 
@@ -55,6 +60,8 @@ export function DnaCanvas(props: Props) {
     let dprCap = Math.min(2, window.devicePixelRatio || 1);
     let slow = 0;
     let lastInfo = 0;
+    // For the fade-in of the labels after the quiet opening: the same frame without them.
+    let bare: HTMLCanvasElement | null = null;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       const t0 = performance.now();
@@ -84,6 +91,32 @@ export function DnaCanvas(props: Props) {
       }
       // Adaptive resolution: draw fewer pixels while frames are slow.
       const dt = performance.now() - t0;
+      // The labels fading in: the same frame drawn without them is laid over this one, and thins
+      // as the clock runs. (A function of the time since they were called for; nothing is kept.)
+      const fade = p.labels && p.labelsFrom !== null ? Math.min(Math.max((t0 - p.labelsFrom) / REVEAL_MS, 0), 1) : 1;
+      if (fade < 1) {
+        bare ??= document.createElement('canvas');
+        if (bare.width !== canvas.width || bare.height !== canvas.height) {
+          bare.width = canvas.width;
+          bare.height = canvas.height;
+        }
+        const bctx = bare.getContext('2d');
+        if (bctx) {
+          bctx.setTransform(1, 0, 0, 1, 0, 0);
+          bctx.clearRect(0, 0, bare.width, bare.height);
+          bctx.setTransform(dpr * view.mag, 0, 0, dpr * view.mag, dpr * view.magX, dpr * view.magY);
+          drawFrame(bctx, {
+            width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY },
+          });
+          const ease = fade * fade * (3 - 2 * fade);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1 - ease;
+          ctx.drawImage(bare, 0, 0);
+          ctx.restore();
+        }
+      } else bare = null;
       slow = dt > 28 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 20 && dprCap > 1) {
         dprCap = Math.max(1, dprCap - 0.5);

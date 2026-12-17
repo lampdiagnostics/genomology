@@ -139,3 +139,9 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .phone .scale-btn { padding: 6px 4px; }
 .phone .scale-corner { right: 8px; }
 .phone .top-line { top: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 2; width: calc(100% - 32px); }
+
+/* The opening: after five seconds of the helix alone, the controls fade in (the words on the
+   canvas fade in with them: DnaCanvas). */
+@keyframes reveal { from { opacity: 0; } }
+.page.revealing > :not(.dna-canvas) { animation: reveal 1.2s ease both; }
+@media (prefers-reduced-motion: reduce) { .page.revealing > :not(.dna-canvas) { animation: none; } }

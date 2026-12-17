@@ -4,6 +4,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 ## Unreleased (0.2.0, on the local branch `beta-0.2.0`, off `dev`)
 
+- **A quiet opening, as in sp4cetime:** for the first five seconds there are no words and no controls, just the helix drifting by; then they fade in together. A key or a press brings them at once. (With reduced motion they appear without the fade.)
 - **Open your own sequence:** drop a FASTA or FASTQ file anywhere on the window, or press the open button (O). A bacterial genome of 10 MB opens in a fraction of a second; .gz files open too. The file is read in your browser and sent nowhere.
 - **The whole sequence as a wheel:** zoom right out and the molecule curls into a wheel standing in the window, the position in the title at its top. Drag it round, or flick it and it spins on and slows to a stop. The rim is always closed. Genes ride inside it.
 - **Tilt the wheel:** Option + scroll or drag on the standing wheel turns it in space, sideways about its upright axis and up and down about its level one, as far as edge-on and right round. Tilted, it is a hoop with a face, a back and a tread, and it still spins under a drag or a flick.
