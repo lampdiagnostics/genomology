@@ -15,6 +15,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 - **Flying on the wheel:** W forward toward the middle of the window, S back; A D left and right, R F up and down.
 - **The arrows, at every zoom:** ↑ and ↓, held, spin the wheel, or carry you along the straight molecule (↑ toward 3′; Shift: faster); ← and → set the pace, a step a press, as ◀◀ and ▶▶ do. The arrows no longer zoom (+ and −, W and S, scroll and pinch do) or step along the sequence.
 - **Flying has a little weight:** whatever a held key does (W S, A D, R F, ↑ ↓, and Z X) picks up quickly and, when the key is let go, comes slowly to a stop over about a second and a half. With reduced motion it stops at once, as before.
+- **No "stretched ×… across" line under the scale.** Whether the picture is in its true shape is still said under the title when ☰ More › Listed under the title › Showing is ticked.
 - **One ladder of paces:** ▶▶ (L) slows a move toward 5′, pace by pace, down to a hold, and then speeds up toward 3′; ◀◀ (J) the same the other way. It stops at the fastest (it used to start again at the slowest), and the other button no longer turns back at the same pace.
 - **Backing away past the whole wheel:** at the widest view, going farther back (S, scrolling out, pinch, −) draws the whole picture smaller, to an eighth; coming forward undoes that first. The scale bar reads true all the way.
 

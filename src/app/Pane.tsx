@@ -2,7 +2,7 @@
 //   top left      the title pill: name, position, and the lines chosen in ☰ More
 //   top right     a row of round buttons: Home · Open · ☰ (? How to is the first thing in ☰ More)
 //   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
-//   bottom right  the scale (a button: the next scale out), with a line under it when the picture is stretched
+//   bottom right  the scale (a button: the next scale out), with a line under it while the picture is magnified (whether it is stretched is said under the title, when Showing is listed)
 //   ☰ More        everything else: the sequence and its file, go to, look,
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
@@ -111,7 +111,6 @@ export function Pane(p: Props) {
   const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
   // The whole sequence standing as a wheel: the controls then mean other things, and say so.
   const wheel = (info?.wheel?.standing ?? 0) > 0.5;
-  const trueNow = !info || Math.abs(info.stretch - 1) < 0.02;
   // Laid end to end, positions are read out within the sequence the middle of the window is in.
   const parts = seq.parts;
   const partIndex = partIndexAt(seq, pos);
@@ -275,7 +274,6 @@ export function Pane(p: Props) {
               <span className="scale-bar" style={{ width: scalePx }} />
               <span className="scale-text">{formatBp(scaleBp)} · {formatLength(scaleBp * RISE)}</span>
             </button>
-            {!trueNow && info && <span className="stretch-note">{stretchText(info.stretch)}</span>}
             {view.mag > 1 && (
               <button className="stretch-note mag-note" onClick={() => view.magnifyReset()} title="Back to 1:1 (X, or Home)">
                 magnified ×{view.mag < 10 ? view.mag.toFixed(1) : Math.round(view.mag)} · back to 1:1
