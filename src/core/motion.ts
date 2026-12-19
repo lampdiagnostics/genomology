@@ -93,3 +93,23 @@ export function ease(t: number): number {
   const x = Math.min(1, Math.max(0, t));
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
+
+/** The paces, base pairs a second. */
+export const PACES: readonly number[] = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000, 50_000, 500_000];
+
+/** One press of ▶▶ (direction 1) or ◀◀ (−1) (the owner, 18 Dec 2026). The paces are one ladder:
+ * from the fastest toward 5′, down through holding still, up to the fastest toward 3′. A press
+ * goes one step along it: against the way it is moving it slows, pace by pace, to a hold; from
+ * a hold, or with the way it is moving, it goes the next pace faster. `speed` is signed (toward
+ * 3′ positive); held still is `playing: false`. The result's speed is never 0, so that the
+ * direction last moved in is kept while it is held. */
+export function stepPace(speed: number, playing: boolean, direction: 1 | -1): { speed: number; playing: boolean } {
+  const pace = playing ? Math.abs(speed) : 0;
+  const way = speed < 0 ? -1 : 1;
+  if (pace > 0 && way !== direction) {
+    const slower = [...PACES].reverse().find((p) => p < pace / 1.001);
+    return slower === undefined ? { speed: way * PACES[0]!, playing: false } : { speed: way * slower, playing: true };
+  }
+  const faster = PACES.find((p) => p > pace * 1.001) ?? PACES[PACES.length - 1]!;
+  return { speed: direction * faster, playing: true };
+}

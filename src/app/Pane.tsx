@@ -10,6 +10,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
+import { stepPace as nextPace } from '../core/motion';
 import { ATOM_SIZE_MIN, type FrameInfo } from '../core/render';
 import { baseAt, complement, countRange, geneSpan, genesAt, partIndexAt, wrapIndex, type Composition, type Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
@@ -34,16 +35,20 @@ export const INFO_ITEMS: readonly { key: InfoKey; label: string; hint: string }[
 ];
 export const DEFAULT_LISTED: ReadonlySet<InfoKey> = new Set<InfoKey>(['sequence']);
 
-const PACES = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000, 50_000, 500_000];
 const paceText = (v: number): string => `${v < 1 ? String(v) : formatInt(v)} bp/s`;
 
-/** ◀◀ and ▶▶ (J and L): set it moving that way; pressed again while it is, the next pace up. */
+/** ◀◀ and ▶▶ (J and L; ← and → on the wheel): one step along the paces (core stepPace). ▶▶ slows
+ * a move toward 5′, pace by pace, to a hold, and then goes faster and faster toward 3′; ◀◀ the other way. */
 export function stepPace(view: ViewController, direction: 1 | -1): void {
   const m = view.motion;
-  if (m.playing && Math.sign(m.speed) === direction) {
-    const next = PACES.find((p) => p > Math.abs(m.speed) * 1.001) ?? PACES[0]!;
-    view.setSpeed(direction * next);
-  } else view.go(direction);
+  const next = nextPace(m.speed, m.playing, direction);
+  if (!next.playing) view.setPlaying(false);
+  else if (m.playing) view.setSpeed(next.speed);
+  else {
+    // From a hold: set the pace, then set it moving (a line at its end starts again from the other).
+    view.setSpeed(next.speed);
+    view.go(direction);
+  }
 }
 
 /** How long that much DNA really is (3.38 Å a base pair). */
@@ -232,11 +237,11 @@ export function Pane(p: Props) {
           </nav>
 
           <div className="dock" role="group" aria-label="Moving along the sequence">
-            <button className={`wb${m.playing && m.speed < 0 ? ' on' : ''}`} onClick={() => stepPace(view, -1)} aria-label="Toward the 5′ end; again for the next pace" title="Toward 5′ (J)"><BackIcon /></button>
+            <button className={`wb${m.playing && m.speed < 0 ? ' on' : ''}`} onClick={() => stepPace(view, -1)} aria-label="Toward the 5′ end: slower toward 3′, down to a hold, then faster toward 5′" title="Toward 5′ (J)"><BackIcon /></button>
             <button className="wb" onClick={() => view.setPlaying(!m.playing)} aria-label={m.playing ? 'Hold still' : 'Move'} title="Space">
               {m.playing ? <PauseIcon /> : <PlayIcon />}
             </button>
-            <button className={`wb${m.playing && m.speed > 0 ? ' on' : ''}`} onClick={() => stepPace(view, 1)} aria-label="Toward the 3′ end; again for the next pace" title="Toward 3′ (L)"><ForwardIcon /></button>
+            <button className={`wb${m.playing && m.speed > 0 ? ' on' : ''}`} onClick={() => stepPace(view, 1)} aria-label="Toward the 3′ end: slower toward 5′, down to a hold, then faster toward 3′" title="Toward 3′ (L)"><ForwardIcon /></button>
             <span className="pace" aria-live="off">{m.playing ? paceText(Math.abs(m.speed)) : 'held'}</span>
           </div>
 
@@ -253,9 +258,10 @@ export function Pane(p: Props) {
               <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
               {wheel ? (
                 <>
-                  <div><dt>W S (or ↑ ↓), held</dt><dd>fly forward and back: into the wheel, and out past the whole of it</dd></div>
+                  <div><dt>W S, held</dt><dd>fly forward and back: into the wheel, and out past the whole of it</dd></div>
                   <div><dt>A D · R F, held</dt><dd>slide left and right · up and down</dd></div>
-                  <div><dt>← →, held</dt><dd>fly round the wheel</dd></div>
+                  <div><dt>↑ ↓, held</dt><dd>spin the wheel</dd></div>
+                  <div><dt>← →</dt><dd>its pace: a step toward 5′ or 3′, through a hold</dd></div>
                 </>
               ) : (
                 <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { centreAt, flight, type Motion } from './motion';
+import { centreAt, flight, PACES, stepPace, type Motion } from './motion';
 
 describe('motion', () => {
   const m: Motion = { anchor: 100, anchorMs: 0, speed: 20, playing: true };
@@ -39,5 +39,37 @@ describe('flights (van Wijk–Nuij)', () => {
     );
     const far = flight({ centre: 0, span: 50 }, { centre: 5000, span: 50 });
     expect(far.at(0.5).span).toBeGreaterThan(500);
+  });
+});
+
+describe('the paces', () => {
+  /** Where a state is on the ladder: 0 held, +k the k-th pace toward 3′, −k toward 5′. */
+  const rung = (s: { speed: number; playing: boolean }): number => (s.playing ? Math.sign(s.speed) * (PACES.indexOf(Math.abs(s.speed)) + 1) : 0);
+
+  it('▶▶ from the fastest toward 5′ slows to a hold and then speeds up toward 3′, a pace a press; ◀◀ back again', () => {
+    let s = { speed: -PACES[PACES.length - 1]!, playing: true };
+    const up: number[] = [rung(s)];
+    for (let k = 0; k < 2 * PACES.length; k++) up.push(rung((s = stepPace(s.speed, s.playing, 1))));
+    expect(up).toEqual(Array.from({ length: 2 * PACES.length + 1 }, (_, k) => k - PACES.length));
+    const down: number[] = [rung(s)];
+    for (let k = 0; k < 2 * PACES.length; k++) down.push(rung((s = stepPace(s.speed, s.playing, -1))));
+    expect(down).toEqual(up.slice().reverse());
+  });
+
+  it('stops at the fastest, and from a hold starts at the slowest whatever it was doing before', () => {
+    const top = PACES[PACES.length - 1]!;
+    expect(stepPace(top, true, 1)).toEqual({ speed: top, playing: true });
+    expect(stepPace(-top, true, -1)).toEqual({ speed: -top, playing: true });
+    expect(stepPace(-500, false, 1)).toEqual({ speed: PACES[0], playing: true });
+    expect(stepPace(500, false, -1)).toEqual({ speed: -PACES[0]!, playing: true });
+  });
+
+  it('a press one way and a press the other bring it back (property)', () => {
+    fc.assert(fc.property(fc.integer({ min: -PACES.length + 1, max: PACES.length - 1 }), fc.constantFrom<1 | -1>(1, -1), (r, d) => {
+      const s = r === 0 ? { speed: PACES[0]!, playing: false } : { speed: Math.sign(r) * PACES[Math.abs(r) - 1]!, playing: true };
+      const there = stepPace(s.speed, s.playing, d);
+      const back = stepPace(there.speed, there.playing, d === 1 ? -1 : 1);
+      expect(rung(back)).toBe(rung(s));
+    }));
   });
 });

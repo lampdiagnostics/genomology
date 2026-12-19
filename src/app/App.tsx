@@ -17,10 +17,11 @@ import { ViewController } from './view';
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
 /** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
 const MAGNIFY_RATE = 1.3;
-/** On the wheel (the owner, 17 and 18 Dec 2026): W and S, or ↑ and ↓, fly forward and back; A and
- * D, R and F slide the viewer sideways and up and down; ← → carry you round the wheel this fast (radians a second). */
-const ROUND_RATE = Math.PI / 3;
-const ARROWS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+/** On the wheel (the owner, 17 and 18 Dec 2026): W and S fly forward and back; A and D, R and F
+ * slide the viewer sideways and up and down. ↑ and ↓, held, spin the wheel, this many px of its
+ * rim a second (↑ toward 3′, as ▶▶ goes); ← and → set its pace, as ◀◀ and ▶▶ do. */
+const SPIN_RATE = 300;
+const SPIN_KEYS = ['arrowup', 'arrowdown'];
 const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
 const FLY_SPEED = 520;
 
@@ -243,10 +244,10 @@ export function App() {
       const dt = Math.min(0.05, (now - last) / 1000) * (fast ? 3 : 1);
       last = now;
       const wheel = onWheel() ? infoRef.current?.wheel ?? null : null;
-      // Round the wheel: the arrows too. ← → carry you round it; ↑ ↓ are forward and back, as W and S.
-      const about = wheel ? (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0) : 0;
-      if (about) view.yawBy(about * ROUND_RATE * dt);
-      const toward = (held.has('w') || (wheel && held.has('arrowup')) ? 1 : 0) - (held.has('s') || (wheel && held.has('arrowdown')) ? 1 : 0);
+      // On the wheel ↑ and ↓ spin it: the sequence goes round under the viewer, whose view stays put.
+      const spin = wheel ? (held.has('arrowup') ? 1 : 0) - (held.has('arrowdown') ? 1 : 0) : 0;
+      if (spin) view.panBy((spin * SPIN_RATE * dt) / view.pxPerBp);
+      const toward = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0);
       const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
       const up = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0);
       // Forward and back. On the wheel you go toward what is in the middle of the window, and
@@ -273,7 +274,7 @@ export function App() {
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
-      if (!(FLY_KEYS.includes(k) || (ARROWS.includes(k) && onWheel())) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (!(FLY_KEYS.includes(k) || (SPIN_KEYS.includes(k) && onWheel())) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
       fast = e.shiftKey;
       held.add(k);
@@ -323,10 +324,13 @@ export function App() {
         return;
       }
       const step = Math.max(1, Math.round(24 / view.pxPerBp)) * fast;
-      // On the wheel the arrows, held, fly: ← → round it, ↑ ↓ forward and back (the flying loop above has them).
+      // On the wheel ↑ ↓, held, spin it (the flying loop above has them), and ← → set its pace,
+      // one step a press, as ◀◀ and ▶▶ do (a key held down is one press).
       const w = infoRef.current?.wheel;
       if (w && w.rho <= 1.5 * Math.max(view.width, view.height)) {
         if (e.key.startsWith('Arrow')) {
+          if (!e.repeat && e.key === 'ArrowRight') stepPace(view, 1);
+          if (!e.repeat && e.key === 'ArrowLeft') stepPace(view, -1);
           e.preventDefault();
           return;
         }
