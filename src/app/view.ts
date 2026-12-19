@@ -14,6 +14,9 @@ const reducedMotion = (): boolean =>
 /** The most the magnifier enlarges. */
 export const MAX_MAG = 12;
 
+/** The farthest the viewer can back away: the whole wheel an eighth of its size in the widest view. */
+export const MOST_AWAY = 8;
+
 export class ViewController {
   motion: Motion;
   pxPerBp: number;
@@ -44,6 +47,8 @@ export class ViewController {
   pointer: [number, number] | null = null;
   magX = 0;
   magY = 0;
+  /** How many times farther off than the widest view the viewer has backed away (1: not at all). */
+  away = 1;
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
   private rollTw: Tween | null = null;
@@ -86,6 +91,22 @@ export class ViewController {
     this.panY = clamp(this.panY - dy, -1.2 * this.height, 1.2 * this.height);
     this.changed();
   }
+  /** Fly forward (factor above 1) or back, on the wheel: the width zoom, with the picture moved
+   * so that what is in the middle of the window stays there as nearly as may be, and you go
+   * toward what you face and back away from it. `held`: the place in the picture that the wheel
+   * is held still by (it grows and shrinks about that place: its hub, or its top when it is
+   * larger than the window). Backing away ends at the whole wheel, standing in the window. */
+  flyAlong(factor: number, held: readonly [number, number]): void {
+    const before = this.pxPerBp;
+    // (toPicture takes a point of the window in its own px: its middle is half the picture's size times the fit.)
+    const [px, py] = this.toPicture((this.width * this.fit) / 2, (this.height * this.fit) / 2);
+    this.zoomWidthAbout(factor, this.width / 2);
+    const grew = this.pxPerBp / before;
+    if (grew === 1) return;
+    this.panX = clamp(this.panX - (grew - 1) * (px - held[0]), -1.5 * this.width, 1.5 * this.width);
+    this.panY = clamp(this.panY - (grew - 1) * (py - held[1]), -1.2 * this.height, 1.2 * this.height);
+    this.changed();
+  }
   magnifyReset(): void {
     this.mag = 1;
     this.magX = 0;
@@ -94,7 +115,12 @@ export class ViewController {
   }
   /** The place in the picture as drawn at 1:1 that is under window point (x, y). */
   toPicture(x: number, y: number): [number, number] {
-    return [(x / this.fit - this.magX) / this.mag - this.panX, (y / this.fit - this.magY) / this.mag - this.panY];
+    // (The picture is drawn `fit` times its size, into a window that many times smaller; backed
+    // away, it is drawn `away` times smaller about the middle of that window.)
+    return [
+      this.width / 2 + ((x / this.fit - this.magX) / this.mag - this.panX - this.width / 2) * this.away,
+      this.height / 2 + ((y / this.fit - this.magY) / this.mag - this.panY - this.height / 2) * this.away,
+    ];
   }
 
   /** The widest view: the whole sequence as a wheel standing in the window. */
@@ -180,6 +206,22 @@ export class ViewController {
   }
 
   zoomWidthAbout(factor: number, x: number): void {
+    // Past the widest view there is no more to zoom out to: the viewer backs away, and the
+    // whole picture grows smaller (as far as MOST_AWAY times). Coming back, that is undone first.
+    if (factor < 1 && this.pxPerBp <= this.minPx * 1.0001) {
+      this.away = clamp(this.away / factor, 1, MOST_AWAY);
+      this.changed();
+      return;
+    }
+    if (factor > 1 && this.away > 1) {
+      const still = this.away / factor;
+      this.away = Math.max(1, still);
+      if (still >= 1) {
+        this.changed();
+        return;
+      }
+      factor = 1 / still;
+    }
     const c = this.land();
     const anchor = c + (x - this.width / 2) / this.pxPerBp;
     this.pxPerBp = clamp(this.pxPerBp * factor, this.minPx, MAX_PX_PER_BP);
@@ -272,6 +314,7 @@ export class ViewController {
   }
 
   flyTo(centre: number, pxPerBp = this.pxPerBp): void {
+    this.away = 1; // (a flight to a place or a scale starts from the widest view at the farthest)
     this.land();
     const cam = this.camera();
     const toPx = clamp(pxPerBp, this.minPx, MAX_PX_PER_BP);
@@ -302,6 +345,7 @@ export class ViewController {
   home(pxPerBp: number): void {
     this.motion = { ...this.motion, speed: 2, playing: true };
     this.magnifyReset();
+    this.away = 1;
     this.panX = 0;
     this.panY = 0;
     this.flyToStart(pxPerBp);

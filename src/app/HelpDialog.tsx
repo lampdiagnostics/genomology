@@ -41,7 +41,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Turn the view (any zoom)</h3>
         <ul>
-          <li><b>Fly, holding a key</b> (nothing turns): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Home brings you back.</li>
+          <li><b>Fly, holding a key</b> (nothing turns; along the straight molecule): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Home brings you back. Round the wheel they fly the same way, toward what you face: see below.</li>
           <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
           <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
           <li><b>On a touch screen</b>: two fingers moved together up or down turn it about the level axis; a pinch up and down changes the height.</li>
@@ -52,11 +52,12 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Two-finger swipe on the rim, or an arrow key</b>: spin it the way you swipe or point. Your view stays where you set it.</li>
+          <li><b>Fly, holding a key.</b> <b>W</b> (or ↑) forward, toward whatever is in the middle of the window; <b>S</b> (or ↓) back: out of the wheel, and on past the whole of it, which grows smaller as you back away (to an eighth). Scrolling out does the same. <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. <b>← →</b> carry you round the wheel. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>
+          <li><b>Two-finger swipe on the rim</b>: spin it the way you swipe. Your view stays where you set it.</li>
           <li><b>Drag, flick</b>, or ◀◀ ▶▶: spin it too.</li>
-          <li><b>Zoom</b>: scroll with the pointer off the rim (inside the wheel, say), pinch, W and S, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
+          <li><b>Zoom</b> (to the next level of detail, and back to the straight molecule): scroll with the pointer off the rim (inside the wheel, say), pinch, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Genes</b>: see-through bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Genes that overlap float at different heights, each whole, each with its name.</li>
+          <li><b>Genes</b>: slim solid bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Seen from the wheel's edge they float beside it instead, so that they do not stand between you and the rim. Genes that overlap float at different heights, each with its name on the side nearest you. Turned, a bar hides what is behind it.</li>
         </ul>
         <p className="credits">Review controls, at the bottom left when the page opens and in ☰ More, lists what the controls do in the view you are in.</p>
 

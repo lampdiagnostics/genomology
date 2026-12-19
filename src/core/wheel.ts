@@ -96,7 +96,7 @@ let kept = { yaw: 0, pitch: 0, cy: 1, sy: 0, cp: 1, sp: 0 };
 
 /** How much larger a thing `z` px nearer than the reference depth is drawn. */
 function nearer(z: number, w: Pick<Wheel, 'eye' | 'z0'>): number {
-  return w.eye / Math.max(w.eye - (z - w.z0), w.eye * 0.15);
+  return w.eye / Math.max(w.eye - (z - w.z0), w.eye * (1 - PAST_GONE));
 }
 
 /** A point given in the wheel's own frame (see turnPoint) as it is seen: screen x and y, and depth. */
@@ -182,6 +182,96 @@ export function rimRange(w: Wheel, cam: Camera, length: number, circular: boolea
   }
   const reach = (Math.asin(Math.min(1, (width / 2 + 80) / (w.rho * across))) * w.rho) / cam.pxPerBp;
   return [cam.centre - reach, cam.centre + reach];
+}
+
+// ---------------------------------------------------------------------------------------
+// Looking along the rim. Swung round, a wheel larger than the window (or the straight molecule)
+// comes toward the viewer and goes past them. What is near is drawn large, as near things are,
+// and is not thinned for being near (the owner, 17 Dec 2026): only what has gone past the
+// viewer is not drawn. That is the one break there is in the circle. A wheel that is all in
+// front of the viewer is whole from every side, its forward edge in front.
+//
+// The far side is never stopped short: it goes on until it leaves the window or is lost in
+// the distance (farFade).
+
+/** How nearly the view runs along the molecule at the title's position: 0 side-on, 1 head-on. */
+export function headOn(yaw: number, pitch: number): number {
+  return Math.abs(Math.sin(yaw) * Math.cos(pitch));
+}
+
+/** How nearly the wheel's face is turned to the viewer: 1 face-on, 0 edge-on. */
+export function faceOn(yaw: number, pitch: number): number {
+  return Math.abs(Math.cos(yaw) * Math.cos(pitch));
+}
+
+/** Where the genes float (the owner, 17 Dec 2026): off the rim's outer and inner edges while the
+ * wheel's face can be seen (0), and off its two faces, beside it, once it is seen from the edge
+ * (1), where bars over the rim would stand between the viewer and the rim. They swing round
+ * from the one to the other between 50° and 65° from face-on, and back as soon as the view
+ * comes back: a function of the view alone. */
+export function genesBeside(yaw: number, pitch: number): number {
+  return 1 - smoothstep(Math.cos((65 * Math.PI) / 180), Math.cos((50 * Math.PI) / 180), faceOn(yaw, pitch));
+}
+
+/** Going past the viewer. A thing is drawn larger the nearer it is, without limit as it
+ * reaches where the viewer stands; `nearer` stops at NEAR_MOST times its size, which is
+ * 1 − 1/NEAR_MOST of the way there. Over the last of that way (from PAST_FROM of it) a thing
+ * thins, and at PAST_GONE and beyond, level with the viewer or behind them, it is not drawn. */
+export const PAST_FROM = 0.78;
+export const PAST_GONE = 0.85;
+
+/** How much of what is `z` px nearer than the reference depth is drawn: 1 in front of the viewer, 0 once it has gone past them. */
+export function notPast(z: number, w: Pick<Wheel, 'eye' | 'z0'>): number {
+  return 1 - smoothstep(PAST_FROM, PAST_GONE, (z - w.z0) / w.eye);
+}
+
+/** How much of what is at index i is drawn (notPast): 1 everywhere, seen face-on. */
+export function rimInFront(w: Wheel, cam: Camera, i: number): number {
+  if (w.yaw === 0 && w.pitch === 0) return 1;
+  return notPast(rimPlace(w, cam, i, 0, 0)[2], w);
+}
+
+/** Lost in the distance: a thing drawn at under FAR_FADE of its size thins, and under FAR_GONE
+ * of it is not drawn, so a long straight molecule going away closes on a point and is gone
+ * there, with no end to be seen. */
+export const FAR_FADE = 0.1;
+export const FAR_GONE = 0.03;
+export function farFade(scale: number): number {
+  return smoothstep(FAR_GONE, FAR_FADE, scale);
+}
+
+/** How large what is at index i is drawn, for its distance: 1 at the title's position when the
+ * wheel is held by its top (and everywhere, seen face-on). */
+export function rimScale(w: Wheel, cam: Camera, i: number): number {
+  if (w.yaw === 0 && w.pitch === 0) return 1;
+  return nearer(rimPlace(w, cam, i, 0, 0)[2], w);
+}
+
+/** Which way along the sequence, from the title's position, goes away from the viewer: rising indices (1) or falling (−1). */
+export function awayAlong(w: Pick<Wheel, 'yaw' | 'pitch'>): 1 | -1 {
+  return Math.sin(w.yaw) * Math.cos(w.pitch) < 0 ? -1 : 1;
+}
+
+/** How far along the sequence (base pairs from the title's position, on the side going away
+ * from the viewer) the rim can be seen: to where it leaves the window (x0 … x1, y0 … y1, with
+ * room for what floats off it) for the last time, or is lost in the distance; round a wheel, to
+ * its foot at the most. Found by stepping along it, in steps that lengthen with the distance. */
+export function rimFarReach(w: Wheel, cam: Camera, x0: number, y0: number, x1: number, y1: number): number {
+  if (w.yaw === 0 && w.pitch === 0) return 0;
+  const p = Math.abs(cam.pxPerBp);
+  const away = awayAlong(w);
+  const most = w.k > 0 ? Math.PI * w.rho : 120_000;
+  const room = 120;
+  let last = 0;
+  let s = 0;
+  for (let n = 0; n < 2000 && s <= most; n++) {
+    const [x, y, z] = rimPlace(w, cam, cam.centre + (away * s) / p, 0, 0);
+    const scale = nearer(z, w);
+    if (scale >= FAR_GONE && x > x0 - room && x < x1 + room && y > y0 - room && y < y1 + room) last = s;
+    else if (w.k === 0 && scale < FAR_GONE) break;
+    s += Math.max(12, 0.03 * s);
+  }
+  return Math.min(most, last + Math.max(12, 0.03 * last)) / p;
 }
 
 /** What is needed to find a place on the wheel as it is drawn. */

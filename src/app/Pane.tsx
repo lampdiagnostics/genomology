@@ -125,9 +125,9 @@ export function Pane(p: Props) {
     const t = window.setTimeout(() => setOffer(false), 6000);
     return () => window.clearTimeout(t);
   }, [p.hints, p.quiet]);
-  const scaleBp = niceStep(view.pxPerBp * view.mag * view.fit, 64);
+  const scaleBp = niceStep((view.pxPerBp * view.mag * view.fit) / view.away, 64);
   // (Under the magnifier the same stretch is that many times longer on the screen.)
-  const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag * view.fit);
+  const scalePx = Math.min(180, (scaleBp * view.pxPerBp * view.mag * view.fit) / view.away);
   const nextScale = (): void => {
     const whole = view.wholePx;
     const stops = WIDTH_PRESETS.filter((z) => z.pxPerBp > whole * 1.25).map((z) => ({ name: z.name as LevelName | 'Whole', px: z.pxPerBp }));
@@ -251,8 +251,16 @@ export function Pane(p: Props) {
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
               <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
               <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
-              <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>
-              <div><dt>{wheel ? 'Swipe on the rim, arrows' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or drag, or flick)' : 'travel along the sequence'}</dd></div>
+              {wheel ? (
+                <>
+                  <div><dt>W S (or ↑ ↓), held</dt><dd>fly forward and back: into the wheel, and out past the whole of it</dd></div>
+                  <div><dt>A D · R F, held</dt><dd>slide left and right · up and down</dd></div>
+                  <div><dt>← →, held</dt><dd>fly round the wheel</dd></div>
+                </>
+              ) : (
+                <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>
+              )}
+              <div><dt>{wheel ? 'Swipe on the rim, drag' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or flick)' : 'travel along the sequence'}</dd></div>
             </dl>
           )}
 

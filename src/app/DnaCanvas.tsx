@@ -110,7 +110,7 @@ export function DnaCanvas(props: Props) {
       ctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
       const info = drawFrame(ctx, {
         width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, ...fitted,
+        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;
@@ -137,7 +137,7 @@ export function DnaCanvas(props: Props) {
           bctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
           drawFrame(bctx, {
             width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, ...fitted,
+            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
           });
           const ease = fade * fade * (3 - 2 * fade);
           ctx.save();

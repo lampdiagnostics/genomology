@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
-import { rimTangent, turnFor, wheelPxPerBp } from '../core/wheel';
+import { wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
@@ -17,6 +17,10 @@ import { ViewController } from './view';
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
 /** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
 const MAGNIFY_RATE = 1.3;
+/** On the wheel (the owner, 17 and 18 Dec 2026): W and S, or ↑ and ↓, fly forward and back; A and
+ * D, R and F slide the viewer sideways and up and down; ← → carry you round the wheel this fast (radians a second). */
+const ROUND_RATE = Math.PI / 3;
+const ARROWS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
 const FLY_SPEED = 520;
 
@@ -230,13 +234,27 @@ export function App() {
     let last = 0;
     const typing = (t: EventTarget | null): boolean =>
       t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
+    // The wheel in the window, enough of it to be a wheel: there the keys fly round it.
+    const onWheel = (): boolean => {
+      const w = infoRef.current?.wheel;
+      return !!w && w.rho <= 1.5 * Math.max(view.width, view.height);
+    };
     const fly = (now: number): void => {
       const dt = Math.min(0.05, (now - last) / 1000) * (fast ? 3 : 1);
       last = now;
-      const toward = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0);
+      const wheel = onWheel() ? infoRef.current?.wheel ?? null : null;
+      // Round the wheel: the arrows too. ← → carry you round it; ↑ ↓ are forward and back, as W and S.
+      const about = wheel ? (held.has('arrowright') ? 1 : 0) - (held.has('arrowleft') ? 1 : 0) : 0;
+      if (about) view.yawBy(about * ROUND_RATE * dt);
+      const toward = (held.has('w') || (wheel && held.has('arrowup')) ? 1 : 0) - (held.has('s') || (wheel && held.has('arrowdown')) ? 1 : 0);
       const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
       const up = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0);
-      if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
+      // Forward and back. On the wheel you go toward what is in the middle of the window, and
+      // back away from it, as far as the whole wheel standing in the window.
+      // (Wherever the molecule is curved, not only where the wheel can be taken hold of.)
+      const curved = infoRef.current?.wheel ?? null;
+      if (toward && curved) view.flyAlong(Math.exp(FLY_ZOOM * toward * dt), [curved.ox, curved.oy]);
+      else if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
       // Sideways and up or down the viewer moves, and the picture the other way; nothing turns.
       // Along the straight molecule, sideways is travelling along it (which has no end).
       const px = (FLY_SPEED * dt) / view.mag;
@@ -255,7 +273,7 @@ export function App() {
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
-      if (!FLY_KEYS.includes(k) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (!(FLY_KEYS.includes(k) || (ARROWS.includes(k) && onWheel())) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
       fast = e.shiftKey;
       held.add(k);
@@ -305,20 +323,13 @@ export function App() {
         return;
       }
       const step = Math.max(1, Math.round(24 / view.pxPerBp)) * fast;
-      // On the wheel, an arrow spins it the way the arrow points: the part of the rim nearest
-      // you (its top, face-on) goes that way, and your view stays where it is. An arrow across
-      // the rim there does what it does elsewhere (↑ ↓ zoom).
+      // On the wheel the arrows, held, fly: ← → round it, ↑ ↓ forward and back (the flying loop above has them).
       const w = infoRef.current?.wheel;
-      const arrow = e.key === 'ArrowRight' ? [1, 0] : e.key === 'ArrowLeft' ? [-1, 0] : e.key === 'ArrowUp' ? [0, -1] : e.key === 'ArrowDown' ? [0, 1] : null;
-      if (arrow && w && w.rho <= 1.5 * Math.max(view.width, view.height)) {
-        const t = rimTangent(w);
-        const along = (arrow[0]! * t.tx + arrow[1]! * t.ty) / Math.hypot(t.tx, t.ty);
-        if (Math.abs(along) > 0.5) {
-          view.panBy((-turnFor(t, arrow[0]! * 24 * fast, arrow[1]! * 24 * fast) * w.rho) / view.pxPerBp);
+      if (w && w.rho <= 1.5 * Math.max(view.width, view.height)) {
+        if (e.key.startsWith('Arrow')) {
           e.preventDefault();
           return;
         }
-        if (arrow[0] !== 0) return;
       }
       switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
         case 'ArrowRight': view.panBy(step); break;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Camera } from './camera';
-import { onRim, rimAngle, rimDepth, rimPoint, rimRange, rimTangent, spinAt, turnFor, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
+import { FAR_GONE, PAST_FROM, PAST_GONE, awayAlong, faceOn, farFade, genesBeside, headOn, notPast, onRim, rimAngle, rimDepth, rimFarReach, rimInFront, rimPoint, rimRange, rimScale, rimTangent, spinAt, turnFor, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
 
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
@@ -132,5 +132,131 @@ describe('the wheel', () => {
         expect(Math.abs(q.centre)).toBeLessThanOrEqual(Math.abs(v) / 0.8 + 1e-6);
       }),
     );
+  });
+});
+
+describe('looking along the rim: only what has gone past the viewer is not drawn', () => {
+  const N = 5386;
+  const view = (px: number, yaw: number, roll = 0, centre = 300): { c: Camera; w: ReturnType<typeof wheelFor> } => {
+    const c: Camera = { centre, pxPerBp: px, pxPerAng: 2, roll, yaw };
+    return { c, w: wheelFor(c, N, 1400, 800, 1400, 400) };
+  };
+  it('draws all of what is in front of the viewer, however near, and nothing that is level with them or behind', () => {
+    const w = { eye: 1000, z0: 0 };
+    for (const z of [-5000, 0, 300, 700, PAST_FROM * 1000]) expect(notPast(z, w)).toBe(1);
+    for (const z of [PAST_GONE * 1000, 1000, 5000]) expect(notPast(z, w)).toBe(0);
+    let last = 1;
+    for (let z = 700; z <= 900; z += 5) {
+      expect(notPast(z, w)).toBeLessThanOrEqual(last);
+      last = notPast(z, w);
+    }
+    // Face-on nothing is past the viewer, at any zoom.
+    for (const px of [6.5, 1, 0.3]) for (const d of [-2000, -50, 0, 50, 2000]) expect(rimInFront(view(px, 0).w, view(px, 0).c, 300 + d)).toBe(1);
+  });
+  it('a wheel that is all in front of the viewer is whole from every side', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -7, max: 7, noNaN: true }), fc.double({ min: -7, max: 7, noNaN: true }), fc.double({ min: 1, max: 1.15, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (yaw, roll, times, round) => {
+        // The widest view, and a little closer: every point of the rim is drawn.
+        const { c, w } = view(wheelPxPerBp(N, 1400, 800) * times, yaw, roll);
+        expect(rimInFront(w, c, c.centre + round * N)).toBe(1);
+      }),
+    );
+    // Swung without a tip, it is whole up to three times as close as the widest view.
+    for (const deg of [45, 70, 90, -90]) for (const times of [2, 3]) {
+      const { c, w } = view(wheelPxPerBp(N, 1400, 800) * times, (deg * Math.PI) / 180);
+      for (let k = 0; k < 40; k++) expect(rimInFront(w, c, c.centre + (k / 40) * N)).toBe(1);
+    }
+  });
+  it('swung round, a wheel far larger than the window (or the straight molecule) goes past the viewer on one side only', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(6.5, 3, 1), fc.double({ min: 0.6, max: 2.5, noNaN: true }), fc.boolean(), (px, swing, left) => {
+        const { c, w } = view(px, left ? -swing : swing);
+        const away = awayAlong(w);
+        const step = Math.min(1.2 * w.eye / Math.abs(Math.sin(swing)) / px, w.k > 0 ? (0.45 * Math.PI) / (px * w.k) : Infinity);
+        // The title's position, and all of the side going away, are drawn.
+        expect(rimInFront(w, c, c.centre)).toBe(1);
+        for (let k = 1; k <= 10; k++) expect(rimInFront(w, c, c.centre + (away * step * k) / 10)).toBe(1);
+        // The other side comes toward the viewer: nearer and nearer, drawn whole while it is in
+        // front of them, and never again once it is past.
+        let z = rimDepth(w, c, c.centre, 0);
+        let last = 1;
+        for (let k = 1; k <= 40; k++) {
+          const i = c.centre - (away * step * k) / 40;
+          expect(rimDepth(w, c, i, 0)).toBeGreaterThan(z);
+          z = rimDepth(w, c, i, 0);
+          const front = rimInFront(w, c, i);
+          expect(front).toBeLessThanOrEqual(last);
+          if ((z - w.z0) / w.eye < PAST_FROM) expect(front).toBe(1);
+          last = front;
+        }
+      }),
+    );
+  });
+  it('follows the far side until it leaves the window or is lost in the distance, and no farther', () => {
+    const win = [0, 0, 1400, 800] as const;
+    expect(farFade(1)).toBe(1);
+    expect(farFade(FAR_GONE)).toBe(0);
+    // Face-on there is nothing to follow.
+    expect(rimFarReach(view(6.5, 0).w, view(6.5, 0).c, ...win)).toBe(0);
+    fc.assert(
+      fc.property(fc.constantFrom(8, 6.5, 5.2), fc.double({ min: 1.2, max: 1.94, noNaN: true }), fc.boolean(), (px, swing, left) => {
+        // Straight, and swung nearly head-on: the molecule goes away to a point, inside the window.
+        const { c, w } = view(px, left ? -swing : swing);
+        const far = rimFarReach(w, c, ...win);
+        const end = c.centre + awayAlong(w) * far;
+        // Where it stops it is lost in the distance (drawn at under a twentieth of its size) …
+        expect(rimScale(w, c, end)).toBeLessThan(FAR_GONE * 1.05);
+        expect(farFade(rimScale(w, c, end))).toBeLessThan(0.01);
+        // … and it grows smaller all the way there.
+        let last = Infinity;
+        for (let k = 0; k <= 20; k++) {
+          const scale = rimScale(w, c, c.centre + (awayAlong(w) * far * k) / 20);
+          expect(scale).toBeLessThan(last);
+          last = scale;
+        }
+      }),
+    );
+    fc.assert(
+      fc.property(fc.constantFrom(3, 2, 1), fc.double({ min: 0.9, max: 2.2, noNaN: true }), fc.boolean(), (px, swing, left) => {
+        // Curved and larger than the window: followed to where it leaves the window, or is lost, and not past its foot.
+        const { c, w } = view(px, left ? -swing : swing);
+        const far = rimFarReach(w, c, ...win);
+        const half = Math.PI / (px * w.k);
+        expect(far).toBeGreaterThan(0);
+        expect(far).toBeLessThanOrEqual(half + 1e-6);
+        const end = c.centre + awayAlong(w) * far;
+        const [x, y] = rimPoint(w, c, end, 0);
+        const out = x < 0 || x > 1400 || y < 0 || y > 800;
+        expect(out || rimScale(w, c, end) < FAR_GONE * 1.05 || far > half - 1e-6).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('where the genes float', () => {
+  const deg = (d: number): number => (d * Math.PI) / 180;
+  it('over the rim while the wheel\'s face is seen, beside it from the edge, and back as soon as the view is', () => {
+    for (const d of [0, 20, 45, 50, 130, 180, 310]) expect(genesBeside(deg(d), 0)).toBe(0);
+    for (const d of [65.01, 80, 90, 100, 114.9, 270]) expect(genesBeside(deg(d), 0)).toBeCloseTo(1, 9);
+    // Tipped over is edge-on too.
+    expect(genesBeside(0, deg(90))).toBeCloseTo(1, 9);
+    expect(genesBeside(0, deg(30))).toBe(0);
+    // It depends on the view alone, the same from either side, and goes over evenly between.
+    fc.assert(
+      fc.property(fc.double({ min: -7, max: 7, noNaN: true }), fc.double({ min: -7, max: 7, noNaN: true }), (yaw, pitch) => {
+        const g = genesBeside(yaw, pitch);
+        expect(g).toBeGreaterThanOrEqual(0);
+        expect(g).toBeLessThanOrEqual(1);
+        expect(genesBeside(-yaw, pitch)).toBeCloseTo(g, 9);
+        expect(genesBeside(yaw + Math.PI, -pitch)).toBeCloseTo(g, 9);
+        expect(faceOn(yaw, pitch) ** 2 + headOn(yaw, pitch) ** 2).toBeLessThanOrEqual(1 + 1e-9);
+      }),
+    );
+    let last = 0;
+    for (let d = 50; d <= 65; d += 0.5) {
+      const g = genesBeside(deg(d), 0);
+      expect(g).toBeGreaterThanOrEqual(last);
+      last = g;
+    }
   });
 });

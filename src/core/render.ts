@@ -16,7 +16,7 @@ import {
 import { codingPieces, codonAt, frameNumber, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { bendFor, RIM_MAX, rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
+import { FAR_GONE, awayAlong, bendFor, farFade, genesBeside, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -57,6 +57,10 @@ export interface FrameInput {
   /** How far the viewer has flown sideways and up or down from the middle: the picture is
    * moved this many px across the window (and what comes into the window is drawn). */
   readonly pan?: { readonly x: number; readonly y: number };
+  /** How many times farther off than the widest view the viewer has backed away (1: not at
+   * all): the whole picture is drawn that many times smaller, about the middle of the window.
+   * (The owner, 18 Dec 2026: other wheels, joined to this one, are to come into view out there.) */
+  readonly away?: number;
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -105,7 +109,8 @@ const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
 /** The gap left at the middle of a base pair's two bars, as a share of the pair's length each side. */
 const RUNG_GAP = 0.035;
-const GENE_LANE = 18;
+/** A gene's bar is this thick, px (and as deep, turned): slim, so that the genes do not crowd the molecule (the owner, 17 Dec 2026; it was 18). */
+const GENE_LANE = 13;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between levels. */
 const GENE_LIFT = 46;
 const GENE_LEVEL_GAP = 4;
@@ -143,6 +148,8 @@ interface Piece {
   readonly label?: BarLabel;
   /** A line from (a, o0, k0) to (b, o0, k0), in place of a patch. */
   readonly line?: boolean;
+  /** A patch across the rim at position a (b is not used), from (o0, k0) to (o1, k1): the end of a bar. */
+  readonly cap?: boolean;
 }
 
 /** The typeface of the genes' names: a narrow, even-stroked one that stays readable small,
@@ -153,9 +160,11 @@ const geneFont = (size: number): string => `600 ${size}px ${GENE_FONT}`;
 /** A name on a bar is set at up to LABEL_MAX px, shrunk to fit down to LABEL_MIN, and must
  * be seen at least LABEL_SEEN px tall and not squeezed along to under half its width;
  * otherwise it is written beside the bar instead. */
-const LABEL_MAX = 13;
-const LABEL_MIN = 9.5;
-const LABEL_SEEN = 8;
+const LABEL_MAX = 10.5;
+const LABEL_MIN = 8;
+/** On a turned bar a name is shrunk to fit down to this. */
+const LABEL_LEAST = 7;
+const LABEL_SEEN = 7;
 const LABEL_BESIDE = 12;
 
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
@@ -185,9 +194,11 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
 }
 
 /** The first of `texts` that can be set on a bar with `room` px along it, and the size to set it at. */
-function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room: number, at: { along: number; tall: number }): { text: string; size: number } | null {
-  if (at.along < 0.5 || at.tall <= 0) return null;
-  const least = Math.max(LABEL_MIN, LABEL_SEEN / at.tall);
+function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room: number, at: { along: number; tall: number }, always = false): { text: string; size: number } | null {
+  // (`always`: on a turned bar the name is written on the side nearest the viewer however that
+  // side is seen, thin or slanted, so long as the bar is long enough to hold it.)
+  if (always ? at.along <= 0 : at.along < 0.5 || at.tall <= 0) return null;
+  const least = always ? LABEL_LEAST : Math.max(LABEL_MIN, LABEL_SEEN / at.tall);
   if (least > LABEL_MAX) return null;
   ctx.font = geneFont(LABEL_MAX);
   for (const text of texts) {
@@ -223,7 +234,7 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
 }
 
 /** A name to be written beside its bar. */
-interface Beside { readonly arc: number; readonly mid: number; readonly o: number; readonly text: string; readonly colour: RGBA }
+interface Beside { readonly arc: number; readonly mid: number; readonly o: number; readonly k: number; readonly text: string; readonly colour: RGBA }
 
 
 function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, pieces: readonly Piece[], pick: (q: Piece) => boolean): void {
@@ -237,6 +248,15 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
       continue;
     }
     ctx.beginPath();
+    if (q.cap) {
+      ctx.moveTo(...rimPoint(wh, cam, q.a, q.o0, q.k0));
+      ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k0));
+      ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k1));
+      ctx.lineTo(...rimPoint(wh, cam, q.a, q.o0, q.k1));
+      ctx.closePath();
+      ctx.fill();
+      continue;
+    }
     ctx.moveTo(...rimPoint(wh, cam, q.a, q.o0, q.k0));
     ctx.lineTo(...rimPoint(wh, cam, q.b, q.o0, q.k0));
     if (q.line) {
@@ -384,10 +404,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   const midY = reachUp + reachDown <= room ? safeTop + reachUp + (room - reachUp - reachDown) / 2 : safeTop + (room * reachUp) / (reachUp + reachDown);
   const pan = input.pan ?? { x: 0, y: 0 };
   // The window's edges in the picture's own co-ordinates, and how much of the picture may be in it.
-  const winTop = -pan.y;
-  const winBottom = H - pan.y;
-  const reachW = W + 2 * Math.abs(pan.x);
-  const reachH = H + 2 * Math.abs(pan.y);
+  const away = Math.max(1, input.away ?? 1);
+  const winTop = H / 2 + (-pan.y - H / 2) * away;
+  const winBottom = H / 2 + (H - pan.y - H / 2) * away;
+  const winLeft = W / 2 + (-pan.x - W / 2) * away;
+  const reachW = (W + 2 * Math.abs(pan.x)) * away;
+  const reachH = (H + 2 * Math.abs(pan.y)) * away;
 
   // Window: the round window clips to a circle (a full window uses the whole canvas).
   ctx.save();
@@ -402,6 +424,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     ctx.clip();
   }
   ctx.translate(pan.x, pan.y);
+  if (away > 1) {
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(1 / away, 1 / away);
+    ctx.translate(-W / 2, -H / 2);
+  }
   const halfChord = (y: number): number =>
     round ? Math.sqrt(Math.max(0, radius * radius - (y - H / 2) * (y - H / 2))) : W / 2;
 
@@ -434,9 +461,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     : null;
 
   if (lv.atoms <= 0) {
-    const [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
+    let [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
     const Rb = Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax);
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
+    // Swung round, what has gone past the viewer is not drawn (wheel.ts, notPast), and the far
+    // side is followed until it leaves the window or is lost in the distance.
+    if (turned && !(seq.circular && wh.k > 0 && to - from >= n - 1e-6)) {
+      const far = rimFarReach(wh, cam, winLeft, winTop, winLeft + W * away, winBottom);
+      if (awayAlong(wh) < 0) from = Math.min(from, cam.centre - far);
+      else to = Math.max(to, cam.centre + far);
+    }
     // (The ruler's numbers stand outside the amino acids' rows while those are there.)
     const Rr = Math.max(Rb, lv.ladder * R);
     drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), false);
@@ -452,17 +486,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null, true, rows);
     } else {
-      // Turned, the rim's pieces are painted from the farthest to the nearest, and then the
-      // genes' in the same order over them: the genes are light, and the rim does not hide them,
-      // so that every gene and its name can be seen from every side.
+      // Turned, the rim's pieces and the genes' are painted together from the farthest to the
+      // nearest: the genes' bars are solid (the owner, 17 Dec 2026), so a bar hides what is
+      // behind it, rim or gene, and the rim hides a bar behind it.
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces, true, rows);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
-      paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
       if (ladder) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      paintPieces(ctx, wh, cam, pieces, (q) => q.gene);
+      paintPieces(ctx, wh, cam, pieces, () => true);
     }
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
@@ -537,6 +570,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
+  if (away > 1) {
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(away, away);
+    ctx.translate(-W / 2, -H / 2);
+  }
   ctx.translate(-pan.x, -pan.y);
   // An unknown base (N) has no atoms of its own to draw: where one is in view as atoms, say
   // what its grey shape is.
@@ -590,24 +628,63 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     return rimPlace(wh, cam, bp + t.s / RISE, t.r * Math.sin(ang) * sy, -t.r * Math.cos(ang) * sy);
   });
   // Every stroke with its depth and colour slot (0–4 a nucleotide's bar, 5 backbone).
-  const segs: number[] = []; // x0, y0, x1, y1, z, slot
+  const segs: number[] = []; // x0, y0, x1, y1, z, slot, set
   let zMin = Infinity;
   let zMax = -Infinity;
-  const add = (a: [number, number, number], b: [number, number, number], slot: number): void => {
+  // Going away, the molecule is drawn smaller, finer, fainter and in less detail, and at last
+  // thins to nothing (wheel.ts, farFade), so that a long one closes on a point. Its strokes are
+  // sorted into sets by how large they are drawn: 1 what is at its own size or larger (drawn as
+  // it always was), then smaller and smaller, and last PASSING sets for what is going past the
+  // viewer (thinning; wheel.ts, notPast). 0: not drawn.
+  const FAR_SCALES = [1, 0.8, 0.64, 0.5, 0.4, 0.3, 0.22, 0.15, 0.1, 0.06, 0.04];
+  const PASSING = 3;
+  const SETS = FAR_SCALES.length + PASSING;
+  const far = !placeAtom && (wh.yaw !== 0 || wh.pitch !== 0);
+  const scaleAt = (i: number): number => (far ? rimScale(wh, cam, i) : 1);
+  // (Each set is sorted by depth within itself when there is more than the first: far sets lie wholly behind near ones.)
+  const zLow = new Float64Array(SETS + 1).fill(Infinity);
+  const zHigh = new Float64Array(SETS + 1).fill(-Infinity);
+  const shadeOf = (i: number, scale: number): number => {
+    if (!far || (scale >= 0.9 && scale < 2)) return 1;
+    if (scale >= 2) {
+      const front = rimInFront(wh, cam, i);
+      return front >= 0.999 ? 1 : front < 0.05 ? 0 : FAR_SCALES.length + 1 + Math.min(PASSING - 1, Math.floor((1 - front) * PASSING));
+    }
+    if (scale < FAR_GONE) return 0;
+    let set = 1;
+    while (set < FAR_SCALES.length && scale < (FAR_SCALES[set - 1]! + FAR_SCALES[set]!) / 2) set++;
+    return set;
+  };
+  const add = (a: [number, number, number], b: [number, number, number], slot: number, shadeIn: number): void => {
+    if (shadeIn <= 0) return;
     const z = (a[2] + b[2]) / 2;
     if (z < zMin) zMin = z;
     if (z > zMax) zMax = z;
-    segs.push(a[0], a[1], b[0], b[1], z, slot);
+    if (z < zLow[shadeIn]!) zLow[shadeIn] = z;
+    if (z > zHigh[shadeIn]!) zHigh[shadeIn] = z;
+    segs.push(a[0], a[1], b[0], b[1], z, slot, shadeIn);
   };
   // The two backbones are smooth cords through the phosphates: enough points that no bend shows.
   const steps = Math.max(3, Math.min(8, Math.ceil(p / 1.5)));
+  // (Far off, a base pair is a pixel or less: fewer points to a turn of the cords there, and not every rung.)
+  const scales = new Float32Array(hi - lo + 3);
+  for (let i = lo - 1; i <= hi + 1; i++) scales[i - lo + 1] = scaleAt(i);
   for (const strand of [1, 2] as Strand[]) {
     const P = template('A', strand).atoms[0]!;
     let prev = at(P, lo - 1);
-    for (let k = (lo - 1) * steps + 1; k <= (hi + 1) * steps; k++) {
-      const cur = at(P, k / steps);
-      add(prev, cur, 5);
-      prev = cur;
+    for (let i = lo - 1; i <= hi; i++) {
+      const scale = scales[i - lo + 1]!;
+      const shadeIn = shadeOf(i + 0.5, scale);
+      const fine = scale > 0.5 ? steps : scale > 0.2 ? Math.min(steps, 3) : Math.min(steps, 2);
+      if (shadeIn <= 0) {
+        prev = at(P, i + 1);
+        continue;
+      }
+      for (let k = 1; k <= fine; k++) {
+        const cur = at(P, i + k / fine);
+        add(prev, cur, 5, shadeIn);
+        prev = cur;
+      }
     }
   }
   const c1 = (strand: Strand): TemplateAtom => template('A', strand).atoms[template('A', strand).index["C1'"]!]!;
@@ -616,24 +693,33 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   for (let i = lo; i <= hi; i++) {
     const b = baseAt(seq, i);
     if (b === null) continue;
+    const scale = scales[i - lo + 1]!;
+    const shadeIn = shadeOf(i, scale);
+    if (shadeIn <= 0 || (scale < 0.3 && wrapIndex(i, scale < 0.12 ? 4 : 2) !== 0)) continue;
     const a = at(c1a, i);
     const c = at(c1b, i);
     // The pair: two rounded bars, one for each base in its colour, from its sugar's C1′ almost
     // to the middle, where a small gap is left for the hydrogen bonds between them.
     const part = (t: number): [number, number, number] => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
-    add(a, part(0.5 - RUNG_GAP), NT_INDEX[b]);
-    add(part(0.5 + RUNG_GAP), c, NT_INDEX[complement(b)]);
+    add(a, part(0.5 - RUNG_GAP), NT_INDEX[b], shadeIn);
+    add(part(0.5 + RUNG_GAP), c, NT_INDEX[complement(b)], shadeIn);
   }
-  const paths: Path2D[][] = Array.from({ length: BINS }, () => Array.from({ length: 6 }, () => new Path2D()));
-  const span = Math.max(1e-6, zMax - zMin);
-  for (let k = 0; k < segs.length; k += 6) {
-    const bin = Math.min(BINS - 1, Math.floor(((segs[k + 4]! - zMin) / span) * BINS));
-    const path = paths[bin]![segs[k + 5]!]!;
+  // (A set of paths for each: what is whole, what is being lost in the distance, what is going past.)
+  const sets = SETS;
+  const paths: Path2D[][] = Array.from({ length: BINS * sets }, () => Array.from({ length: 6 }, () => new Path2D()));
+  const used = new Uint8Array(sets);
+  let several = false;
+  for (let k = 6; k < segs.length && !several; k += 7) several = segs[k] !== 1;
+  for (let k = 0; k < segs.length; k += 7) {
+    const lowest = several ? zLow[segs[k + 6]!]! : zMin;
+    const span = Math.max(1e-6, (several ? zHigh[segs[k + 6]!]! : zMax) - lowest);
+    const bin = Math.min(BINS - 1, Math.floor(((segs[k + 4]! - lowest) / span) * BINS));
+    used[segs[k + 6]! - 1] = 1;
+    const path = paths[bin + BINS * (segs[k + 6]! - 1)]![segs[k + 5]!]!;
     path.moveTo(segs[k]!, segs[k + 1]!);
     path.lineTo(segs[k + 2]!, segs[k + 3]!);
   }
   ctx.save();
-  ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const rungWidth = Math.max(1.8, Math.min(p * 0.72, 4 * sy));
@@ -642,21 +728,29 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   const colours = [...(['A', 'C', 'G', 'T', 'N'] as Base[]).map((x) => parseColour(theme.nucleotides[x])), backbone];
   // From the back to the front; nearer pieces are a little thicker. Each piece is drawn as a
   // rounded rod: a darker body, its colour, and a thin light along it.
-  for (let bin = 0; bin < BINS; bin++) {
+  // The farthest set first, and what is going past the viewer (the nearest) last.
+  for (const set of [...Array.from({ length: FAR_SCALES.length }, (_, k) => FAR_SCALES.length - 1 - k), ...Array.from({ length: PASSING }, (_, k) => FAR_SCALES.length + k)]) for (let bin = 0; bin < BINS && used[set]; bin++) {
     const near = 0.78 + (0.44 * (bin + 0.5)) / BINS;
+    // (What is far off is drawn as much finer as it is smaller, and dimmer as it goes.)
+    const passing = set >= FAR_SCALES.length ? set - FAR_SCALES.length + 1 : 0;
+    const small = passing ? 1 : FAR_SCALES[set]!;
+    // (The mist thickens with the distance, evenly from one set to the next.)
+    const misted = !several ? bin : passing ? BINS - 1 : set === 0 ? BINS / 2 + bin / 2 : (BINS / 2) * small - 0.5;
+    ctx.globalAlpha = alpha * (passing ? 1 - (passing - 0.5) / PASSING : farFade(small) * (0.2 + 0.8 * smoothstep(0.07, 0.62, small)));
     for (const slot of [0, 1, 2, 3, 4, 5]) {
-      const path = paths[bin]![slot]!;
-      const w = (slot === 5 ? bbWidth : rungWidth) * near;
+      const path = paths[bin + BINS * set]![slot]!;
+      const w = Math.max(0.5, (slot === 5 ? bbWidth : rungWidth) * near * small);
       const c = colours[slot]!;
       ctx.lineWidth = w;
-      ctx.strokeStyle = css(fogged(theme, shade(c, -0.38), bin));
+      // (A stroke too fine for its three layers is drawn in its own colour; at its full size, as it was.)
+      ctx.strokeStyle = css(fogged(theme, small < 1 && w < 2.2 ? c : shade(c, -0.38), misted));
       ctx.stroke(path);
       if (w < 2.2) continue;
       ctx.lineWidth = w * 0.64;
-      ctx.strokeStyle = css(fogged(theme, c, bin));
+      ctx.strokeStyle = css(fogged(theme, c, misted));
       ctx.stroke(path);
       ctx.lineWidth = Math.max(0.6, w * 0.2);
-      ctx.strokeStyle = css(fogged(theme, shade(c, 0.4), bin));
+      ctx.strokeStyle = css(fogged(theme, shade(c, 0.4), misted));
       ctx.stroke(path);
     }
   }
@@ -700,6 +794,11 @@ function rulerTicks(input: FrameInput, from: number, to: number, step: number, r
   return all;
 }
 
+/** How much of a mark or a number (which is written at one size, however far off) is drawn at index i: all of it down to half size, none under a quarter. */
+function marksAt(wh: Wheel, cam: Camera, i: number): number {
+  return smoothstep(0.25, 0.5, rimScale(wh, cam, i));
+}
+
 function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, inward: boolean): void {
   const { camera: cam, theme, seq } = input;
   const step = niceStep(cam.pxPerBp, 90);
@@ -709,6 +808,10 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   ctx.textBaseline = 'middle';
   for (const t of rulerTicks(input, from, to, step, 70)) {
     const i = t.origin ? t.index - 0.5 : t.index;
+    // (A mark that has gone past the viewer is not drawn; far off, where the numbers would crowd on each other, they thin and go.)
+    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i);
+    if (seenHere < 0.02) continue;
+    ctx.globalAlpha = seenHere;
     const d = inward ? -1 : 1; // which side of the rim the marks and numbers are on
     const [x0, y0] = rimPoint(wh, cam, i, t.origin ? -d * (Rb + 8) : d * (Rb + 3));
     const [x1, y1] = rimPoint(wh, cam, i, d * (Rb + 11));
@@ -743,6 +846,9 @@ function drawEndsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel
   ctx.strokeStyle = theme.muted;
   ctx.lineWidth = 1.5;
   for (const edge of edges) {
+    const seenHere = rimInFront(wh, cam, edge) * farFade(rimScale(wh, cam, edge));
+    if (seenHere < 0.02) continue;
+    ctx.globalAlpha = seenHere;
     const [x0, y0] = rimPoint(wh, cam, edge, -Rb * 1.35 - 3);
     const [x1, y1] = rimPoint(wh, cam, edge, Rb * 1.35 + 3);
     ctx.beginPath();
@@ -780,21 +886,30 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   const thick = 2 * Rb;
   ctx.save();
   ctx.globalAlpha = alpha;
-  for (let k = Math.floor(lo / N); k <= Math.ceil(hi / N); k++) {
-    const a = Math.max(k * N, lo);
-    const b = Math.min(k * N + N, hi);
-    if (b <= a) continue;
+  // Turned, a block far off is drawn small: there the blocks are of more base pairs each, so
+  // that none is under a few px long as seen, however far the rim is followed; and at last
+  // they thin and are lost in the distance (wheel.ts, farFade).
+  for (let a = lo, guard = 0; a < hi && guard < 200_000; guard++) {
+    const scale = sink ? rimScale(wh, cam, a + N / 2) : 1;
+    const size = scale >= 1 ? N : Math.max(N, niceStep(p * scale, 2.4)); // (the same blocks down to about two thirds of their size)
+    const b = Math.min((Math.floor(a / size + 1e-9) + 1) * size, hi);
+    // (And what has gone past the viewer is not drawn.)
+    const fade = sink ? farFade(scale) * rimInFront(wh, cam, (a + b) / 2 - 0.5) : 1;
+    if (b > a && fade >= 0.02) drawBlock(a, b, fade);
+    a = Math.max(b, a + 1e-6);
+  }
+  function drawBlock(a: number, b: number, fade: number): void {
     const [cA, cC, cG, cT, cN] = countRange(comp, a, b) as [number, number, number, number, number];
     const upper = weighted(nts, [cA, cC, cG, cT, cN]);
     const lower = weighted(nts, [cT, cG, cC, cA, cN]); // the complement, on the hub's side
     if (!sink) {
       slab(a, b, 0, 0, Rb, 0, css(upper));
       slab(a, b, -Rb, 0, 0, 0, css(lower));
-      continue;
+      return;
     }
     const mid = (a + b) / 2 - 0.5;
     const add = (o0: number, k0: number, o1: number, k1: number, c: RGBA): void => {
-      sink.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), gene: false, alpha, colour: css(c), a: a - 0.5, b: b - 0.5 + lap, o0, k0, o1, k1 });
+      sink.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), gene: false, alpha: alpha * fade, colour: css(c), a: a - 0.5, b: b - 0.5 + lap, o0, k0, o1, k1 });
     };
     add(0, 0, Rb, 0, upper);
     add(-Rb, 0, 0, 0, lower);
@@ -864,7 +979,7 @@ function geneRowAt(seq: Sequence, k: number, i: number): 0 | 1 | 2 | null {
  * alike it is a bar of square section, so that it shows from every side. Seen flat they are
  * painted here (arrows, pointing the way each gene is read); turned, their pieces go to `sink`.
  *
- * Names. A name is written on its bar, on whichever side is turned more toward the viewer,
+ * Names. A name is written on its bar, on whichever of its sides is nearest the viewer,
  * following the rim and lying in that side, shrunk to fit: the gene's name and what it makes,
  * or its name alone. Where it cannot be read there (the bar too short, too thin as seen, or
  * too slanted) it is written level beside the bar instead, with a line to it. What is returned
@@ -877,15 +992,23 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const byStrand = input.geneSides === 'strand';
   const lanes = lanesOf(seq, byStrand);
   const palette = theme.genes.map((c) => parseColour(c));
+  // A bar is solid, and hides what is behind it; its colour is the gene's, quietened toward the
+  // background (as it looked when it was see-through over it), so the molecule stays the brighter thing.
+  const ground = parseColour(theme.background);
+  const solid = (c: RGBA, share: number): string => css(mix(ground, c, share));
   const half = GENE_LANE / 2;
   // Turned, a bar stands off the edge of the rim that is nearer the viewer: level with the
   // wheel's front face or with its back one, whichever is turned toward them (it changes over
   // as the viewer passes the wheel's edge). Which of the bar's own two faces is seen goes with that.
   const frontNear = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2] >= 0;
-  const kFront = !sink ? 0 : frontNear ? 0 : 2 * Rb - GENE_LANE;
-  const kBack = !sink ? 0 : kFront + GENE_LANE;
-  const kMid = (kFront + kBack) / 2;
-  const kNear = frontNear ? kFront : kBack;
+  const kOver = !sink ? 0 : (frontNear ? 0 : 2 * Rb - GENE_LANE) + GENE_LANE / 2; // (the middle of a bar that floats over the rim's edge)
+  const deep = sink ? GENE_LANE / 2 : 0;
+  // Seen from the wheel's edge, bars over the rim would stand between the viewer and the rim:
+  // there they float beside it instead, off its two faces (wheel.ts, genesBeside), swung round
+  // the rim a quarter turn: those of the outer edge off the front face, those of the inner off the back.
+  const round = sink ? (genesBeside(wh.yaw, wh.pitch) * Math.PI) / 2 : 0;
+  const cosR = Math.cos(round);
+  const sinR = Math.sin(round);
   // Straight and level, with the molecule taller than the window, the genes stay in the
   // window, near its top and bottom (over the molecule), three levels deep.
   const pan = input.pan ?? { x: 0, y: 0 };
@@ -960,63 +1083,83 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   for (const it of items) {
     const { a, b, colour, side } = it;
     const g = it.thing;
-    const oc = outOf(side, it.lane);
+    const over = outOf(side, it.lane); // (where it floats over the rim's edge)
+    const off = Math.abs(over) - Rb; // (how far the bar's middle is from the rim's surface)
+    const oc = over * cosR;
+    const kMid = kOver + ((side > 0 ? -off : 2 * Rb + off) - kOver) * sinR;
+    const kFront = kMid - deep;
+    const kBack = kMid + deep;
+    const kNear = frontNear ? kFront : kBack;
     const oLo = oc - half;
     const oHi = oc + half;
-    // The molecule's surface, where the beam starts (no beam when the gene is over the molecule).
-    // While the amino acids' rows are there, it starts instead from the row the gene is read in.
-    const surface = side * Math.min(Rb, Math.abs(oc) - half);
-    let foot = surface;
+    // The beam runs from the molecule's surface (no beam when the gene is over the molecule) to
+    // the side of the bar toward it. While the amino acids' rows are there, it starts instead
+    // from the row the gene is read in. (Seen from the edge, bar and beam swing round the rim together.)
+    const surface = side * Math.min(Rb, Math.abs(over) - half);
+    let footOver = surface;
     if (rows && g && g.gene !== undefined && g.strand === side) {
       const row = geneRowAt(seq, g.gene, (a + b) / 2);
       if (row !== null) {
-        const from0 = side * Math.min((side > 0 ? rows.top : rows.bottom) + AMINO_ROW_OFF + (row + 1) * AMINO_ROW + (AMINO_ROW - 3) / 2, Math.abs(oc) - half);
-        foot = surface + (from0 - surface) * rows.w;
+        const from0 = side * Math.min((side > 0 ? rows.top : rows.bottom) + AMINO_ROW_OFF + (row + 1) * AMINO_ROW + (AMINO_ROW - 3) / 2, Math.abs(over) - half);
+        footOver = surface + (from0 - surface) * rows.w;
       }
     }
-    const inner = side > 0 ? oLo : oHi; // the side of the bar toward the molecule
+    const foot = footOver * cosR;
+    const footK = kOver + ((side > 0 ? 0 : 2 * Rb) - kOver) * sinR;
+    const inner = oc - side * half * cosR;
+    const innerK = kMid + side * deep * sinR;
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
-    const names = !g || !g.name || !input.labels ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
+    // (What is far off and small keeps no name.)
+    const names = !g || !g.name || !input.labels || (sink && rimScale(wh, cam, (a + b) / 2 - 0.5) < 0.3) ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
     // On the bar if it can be read there; otherwise beside it.
     const write = (mid: number, room: number, sides: readonly Surface[]): BarLabel | null => {
       if (names.length === 0) return null;
-      let best: { on: Surface; at: { along: number; tall: number } } | null = null;
+      // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
+      // always on that one, and on the bar, not beside it, wherever the bar is long enough for it.
+      let best: { on: Surface; at: { along: number; tall: number }; z: number } | null = null;
       for (const on of sides) {
-        const at = surfaceAt(wh, cam, mid, on, ppi);
-        if (!best || at.tall > best.at.tall) best = { on, at };
+        const z = rimDepth(wh, cam, mid, on.o, on.k);
+        if (!best || z > best.z) best = { on, at: surfaceAt(wh, cam, mid, on, ppi), z };
       }
-      const fit = best && room >= 14 ? fitOnBar(ctx, names, room, best.at) : null;
+      const fit = best && room >= 14 ? fitOnBar(ctx, names, room, best.at, !!sink) : null;
       if (fit && best) {
         written.add(fit.text);
         return { text: fit.text, size: fit.size, mid, on: best.on, ppi };
       }
-      beside.push({ arc, mid, o: oc, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
+      beside.push({ arc, mid, o: oc, k: kMid, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
       return null;
     };
     if (sink) {
-      const steps = arc < 3 ? 1 : Math.min(40, Math.ceil(arc / 8));
+      const steps = arc < 3 ? 1 : Math.min(96, Math.ceil(arc / 8));
       const len = Math.max(b - a, 1 / p);
       let nearest = -Infinity;
       for (let s = 0; s < steps; s++) {
         const i0 = a - 0.5 + (len * s) / steps;
         const i1 = a - 0.5 + (len * (s + 1)) / steps + (steps > 1 && s < steps - 1 ? 0.2 / p : 0);
         const mid = (i0 + i1) / 2;
+        // (Going away, the bar thins with the rim and is lost in the distance with it.)
+        const fade = farFade(rimScale(wh, cam, mid)) * rimInFront(wh, cam, mid);
+        if (fade < 0.02) continue;
         // The beam, from the molecule's surface up to the bar.
-        if (beam) sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, kMid), gene: true, alpha: alpha * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: kMid, o1: inner, k1: kMid });
+        if (beam) sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
         // Of each pair of the bar's opposite sides, the nearer.
         const zHi = rimDepth(wh, cam, mid, oHi, kMid);
         const zLo = rimDepth(wh, cam, mid, oLo, kMid);
         const o = zHi > zLo ? oHi : oLo;
         const zFace = rimDepth(wh, cam, mid, oc, kNear);
         nearest = Math.max(nearest, zFace, zHi, zLo);
-        sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * 0.3, colour: css(colour), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
-        sink.push({ z: zFace, gene: true, alpha: alpha * 0.4, colour: css(colour), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
+        sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * fade, colour: solid(colour, 0.34), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
+        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.48), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
+        // Its two ends, closed.
+        for (const end of s === 0 ? (steps === 1 ? [i0, i1] : [i0]) : s === steps - 1 ? [i1] : []) {
+          sink.push({ z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.4), a: end, b: end, o0: oLo, k0: kFront, o1: oHi, k1: kBack, cap: true });
+        }
         if (g) {
           // Its bright edges.
           const edge = css(shade(colour, 0.25));
-          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * 0.95, colour: edge, a: i0, b: i1, o0: oLo, k0: kNear, o1: oLo, k1: kNear, line: true });
-          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * 0.95, colour: edge, a: i0, b: i1, o0: oHi, k0: kNear, o1: oHi, k1: kNear, line: true });
+          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: oLo, k0: kNear, o1: oLo, k1: kNear, line: true });
+          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: oHi, k0: kNear, o1: oHi, k1: kNear, line: true });
         }
       }
       if (g) {
@@ -1047,7 +1190,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.fill();
     }
     if (arc < 3 || !g) {
-      ctx.fillStyle = css(colour, 0.55);
+      ctx.fillStyle = solid(colour, 0.6);
       ctx.beginPath();
       along(a, b, oHi, true);
       along(b, a, oLo, false);
@@ -1088,7 +1231,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     along(bodyB, bodyA, oLo, false);
     if (headAtStart) ctx.lineTo(...rimPoint(wh, cam, a - 0.5, oc));
     ctx.closePath();
-    ctx.fillStyle = css(colour, 0.26);
+    ctx.fillStyle = solid(colour, 0.4);
     ctx.fill();
     if (glow) {
       ctx.shadowColor = css(colour, 0.9);
@@ -1120,7 +1263,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     for (const l of beside) {
       if (placed.length >= 48 || tried++ >= 400) break;
       if (written.has(l.text) || [...written].some((t) => t.startsWith(`${l.text} · `))) continue;
-      const [px, py] = rimPoint(wh, cam, l.mid, l.o, kMid);
+      const [px, py] = rimPoint(wh, cam, l.mid, l.o, l.k);
       if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
       const [qx, qy] = rimPoint(wh, cam, l.mid, 0, sink ? Rb : 0);
       const far = Math.hypot(px - qx, py - qy);
@@ -1189,6 +1332,9 @@ function drawPartsRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const text = ctx.measureText(full).width <= arc - 12 ? full : ctx.measureText(part.name).width <= arc - 12 ? part.name : '';
     if (!text) continue;
     const mid = (a + b) / 2 - 0.5;
+    const seenHere = rimInFront(wh, cam, mid) * marksAt(wh, cam, mid);
+    if (seenHere < 0.02) continue;
+    ctx.globalAlpha = seenHere;
     const side = Math.sin(rimAngle(wh, cam, mid));
     const [x, y] = rimPoint(wh, cam, mid, Rb + 42 + deepOut);
     ctx.textAlign = side > 0.3 ? 'left' : side < -0.3 ? 'right' : 'center';
