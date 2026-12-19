@@ -113,3 +113,18 @@ export function stepPace(speed: number, playing: boolean, direction: 1 | -1): { 
   const faster = PACES.find((p) => p > pace * 1.001) ?? PACES[PACES.length - 1]!;
   return { speed: direction * faster, playing: true };
 }
+
+/** Flying by a held key has a little weight (the owner, 18 Dec 2026): it picks up quickly when a
+ * key goes down and comes slowly to a stop when it is let go. How long each takes to cover all
+ * but 1/e of the way, in seconds. */
+export const GLIDE_UP = 0.12;
+export const GLIDE_DOWN = 0.4;
+/** The speed `dt` seconds on, heading from `v` toward `target`: an exponential approach, so the
+ * same whatever the frame rate (two half steps are one whole one). Under a fiftieth of full
+ * speed, and wanted still, it is still. `weight` 0 (reduced motion): there at once. */
+export function glide(v: number, target: number, dt: number, weight = 1): number {
+  if (weight <= 0) return target;
+  const tau = (Math.abs(target) > Math.abs(v) || target * v < 0 ? GLIDE_UP : GLIDE_DOWN) * weight;
+  const next = target + (v - target) * Math.exp(-dt / tau);
+  return target === 0 && Math.abs(next) < 0.02 ? 0 : next;
+}

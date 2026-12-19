@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { centreAt, flight, PACES, stepPace, type Motion } from './motion';
+import { centreAt, flight, glide, GLIDE_DOWN, PACES, stepPace, type Motion } from './motion';
 
 describe('motion', () => {
   const m: Motion = { anchor: 100, anchorMs: 0, speed: 20, playing: true };
@@ -71,5 +71,41 @@ describe('the paces', () => {
       const back = stepPace(there.speed, there.playing, d === 1 ? -1 : 1);
       expect(rung(back)).toBe(rung(s));
     }));
+  });
+});
+
+describe('the glide of a held key', () => {
+  it('is the same whatever the frame rate: two half steps are one whole one (property)', () => {
+    fc.assert(fc.property(fc.double({ min: 0, max: 3, noNaN: true }), fc.double({ min: 0.001, max: 0.05, noNaN: true }), (v, dt) => {
+      // (Slowing to a stop from v, above where it is rounded to still.)
+      fc.pre(v * Math.exp(-dt / GLIDE_DOWN) >= 0.02);
+      expect(glide(glide(v, 0, dt / 2), 0, dt / 2)).toBeCloseTo(glide(v, 0, dt), 10);
+    }));
+  });
+
+  it('picks up toward the key held without passing it, and let go slows all the way to a stop', () => {
+    let v = 0;
+    for (let k = 0; k < 60; k++) {
+      const next = glide(v, 1, 1 / 60);
+      expect(next).toBeGreaterThan(v);
+      expect(next).toBeLessThanOrEqual(1);
+      v = next;
+    }
+    expect(v).toBeGreaterThan(0.99);
+    let frames = 0;
+    while (v !== 0 && frames < 600) {
+      const next = glide(v, 0, 1 / 60);
+      expect(next).toBeLessThan(v);
+      v = next;
+      frames++;
+    }
+    // (Still moving a second after it is let go; stopped within two.)
+    expect(frames).toBeGreaterThan(60);
+    expect(frames).toBeLessThan(120);
+  });
+
+  it('with reduced motion there is no glide', () => {
+    expect(glide(1, 0, 1 / 60, 0)).toBe(0);
+    expect(glide(0, -3, 1 / 60, 0)).toBe(-3);
   });
 });

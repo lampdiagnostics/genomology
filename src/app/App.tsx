@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
 import { wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
+import { glide } from '../core/motion';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
 import { DEFAULT_SEQUENCE, THEMES } from './data';
@@ -236,16 +237,23 @@ export function App() {
     let last = 0;
     const typing = (t: EventTarget | null): boolean =>
       t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
+    // Each way of flying has a speed of its own (1: full speed; 3 with Shift), which picks up
+    // quickly while its key is held and comes slowly to a stop when it is let go (core glide).
+    const vel = { spin: 0, toward: 0, round: 0, up: 0, glass: 0 };
+    const weight = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     const fly = (now: number): void => {
-      const dt = Math.min(0.05, (now - last) / 1000) * (fast ? 3 : 1);
+      const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const want = (plus: string, minus: string): number => ((held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0)) * (fast ? 3 : 1);
+      vel.spin = glide(vel.spin, want('arrowup', 'arrowdown'), dt, weight);
+      vel.toward = glide(vel.toward, want('w', 's'), dt, weight);
+      vel.round = glide(vel.round, want('a', 'd'), dt, weight);
+      vel.up = glide(vel.up, want('r', 'f'), dt, weight);
+      vel.glass = glide(vel.glass, (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0), dt, weight);
       // ↑ and ↓ spin the wheel: the sequence goes round under the viewer, whose view stays put.
       // Along the straight molecule the same keys carry you along it.
-      const spin = (held.has('arrowup') ? 1 : 0) - (held.has('arrowdown') ? 1 : 0);
+      const { spin, toward, round, up, glass } = vel;
       if (spin) view.panBy((spin * SPIN_RATE * dt) / view.pxPerBp);
-      const toward = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0);
-      const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
-      const up = (held.has('r') ? 1 : 0) - (held.has('f') ? 1 : 0);
       // Forward and back. On the wheel you go toward what is in the middle of the window, and
       // back away from it, as far as the whole wheel standing in the window.
       // (Wherever the molecule is curved, not only where the wheel can be taken hold of.)
@@ -264,9 +272,8 @@ export function App() {
       }
       if (up) view.flyBy(0, -up * px);
       // The magnifier: the picture as it is, larger or smaller about the pointer.
-      const glass = (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0);
       if (glass) view.magnifyAbout(Math.exp(MAGNIFY_RATE * glass * dt), ...(view.pointer ?? [view.width / 2, view.height / 2]));
-      frame = held.size > 0 ? requestAnimationFrame(fly) : 0;
+      frame = held.size > 0 || spin || toward || round || up || glass ? requestAnimationFrame(fly) : 0;
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();

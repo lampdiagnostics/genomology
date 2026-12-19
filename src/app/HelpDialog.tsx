@@ -41,7 +41,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Turn the view (any zoom)</h3>
         <ul>
-          <li><b>Fly, holding a key</b> (nothing turns; along the straight molecule): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Home brings you back. Round the wheel they fly the same way, toward what you face: see below.</li>
+          <li><b>Fly, holding a key</b> (nothing turns; along the straight molecule): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Let go and it glides to a stop. Home brings you back. Round the wheel they fly the same way, toward what you face: see below.</li>
           <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
           <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
           <li><b>On a touch screen</b>: two fingers moved together up or down turn it about the level axis; a pinch up and down changes the height.</li>
