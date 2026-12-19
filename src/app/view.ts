@@ -23,6 +23,14 @@ export class ViewController {
   height = 800;
   /** Width of the part of the window that shows the molecule (the round window's diameter). */
   visibleWidth = 1000;
+  /** The picture's scale in the window (1 or less): the whole of it drawn that much smaller where
+   * it would not otherwise fit (core fitFor). width and height above are the picture's own, the
+   * window's divided by this. Set by the canvas each frame. */
+  fit = 1;
+  /** The standing wheel's radius in the picture, where it has been made smaller to fit (null: the usual share of the window). Set by the canvas each frame. */
+  wheelRadius: number | null = null;
+  /** Opened as a whole wheel: the canvas sets the widest view once it knows the wheel's size. */
+  wholeAtStart = false;
   /** The magnifier: the whole picture drawn `mag` times larger, as through a glass, moved by
    * (magX, magY) px so that the part wanted is in the window. It changes nothing about what
    * is drawn (the level of detail, the view, the position): only how large it is shown. */
@@ -86,12 +94,12 @@ export class ViewController {
   }
   /** The place in the picture as drawn at 1:1 that is under window point (x, y). */
   toPicture(x: number, y: number): [number, number] {
-    return [(x - this.magX) / this.mag - this.panX, (y - this.magY) / this.mag - this.panY];
+    return [(x / this.fit - this.magX) / this.mag - this.panX, (y / this.fit - this.magY) / this.mag - this.panY];
   }
 
   /** The widest view: the whole sequence as a wheel standing in the window. */
   get minPx(): number {
-    return wheelPxPerBp(this.length, this.visibleWidth, this.height);
+    return this.wheelRadius !== null ? (2 * Math.PI * this.wheelRadius) / Math.max(1, this.length) : wheelPxPerBp(this.length, this.visibleWidth, this.height);
   }
 
   /** The camera now, advancing any flight or tween. */

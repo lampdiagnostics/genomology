@@ -107,10 +107,17 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
 }
 
 /** The wheel for this camera. `midY` is where the axis lies when drawn straight. */
-export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number): Wheel {
-  const R = wheelRadius(visibleWidth, height);
-  const full = Math.max(BEND_FULL, 1.25 * wheelPxPerBp(length, visibleWidth, height));
-  const bend = 1 - smoothstep(0, BEND_OCTAVES, Math.log(Math.max(cam.pxPerBp, 1e-9) / full));
+/** How far the rim has bent at a width zoom (0 straight … 1 a true circle), for a standing wheel of that radius. */
+export function bendFor(pxPerBp: number, length: number, radius: number): number {
+  const full = Math.max(BEND_FULL, (1.25 * 2 * Math.PI * radius) / rimLength(length));
+  return 1 - smoothstep(0, BEND_OCTAVES, Math.log(Math.max(pxPerBp, 1e-9) / full));
+}
+
+/** `radius`: the standing wheel's, where it is not the window's usual share (a wheel made smaller
+ * to fit). `homeY`: where its hub stands, where that is not the middle of the window. */
+export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number, radius?: number, homeY?: number): Wheel {
+  const R = radius ?? wheelRadius(visibleWidth, height);
+  const bend = bendFor(cam.pxPerBp, length, R);
   const yaw = cam.yaw ?? 0;
   const pitch = cam.roll;
   const eye = EYE * R;
@@ -120,7 +127,7 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   // The top of the rim rises from the middle of the window as the wheel comes into view, so
   // that the standing wheel is centred.
   const lift = Math.min(1, R * k);
-  const y0 = midY + (height / 2 - midY) * bend;
+  const y0 = midY + ((homeY ?? height / 2) - midY) * bend;
   const axisY = y0 - R * lift;
   const standing = smoothstep(0.5, 0.85, lift);
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the

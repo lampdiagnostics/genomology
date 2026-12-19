@@ -8,7 +8,7 @@
 
 import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
-import { drawFrame, GENE_FONT, type FrameInfo, type PartHit } from '../core/render';
+import { drawFrame, fitFor, GENE_FONT, SAFE_BOTTOM, SAFE_TOP, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
 import { P_RADIUS } from '../core/helix';
 import { onRim, rimTangent, turnFor } from '../core/wheel';
@@ -27,6 +27,7 @@ interface Props {
   labelsFrom: number | null;
   atomSize: number;
   shading: boolean;
+  aminoAcids: boolean;
   geneSides: 'strand' | 'outside';
   /** A click on one of a file's sequences, when zoomed out far enough to tell them apart. */
   onPick: (index: number) => void;
@@ -35,6 +36,11 @@ interface Props {
 }
 
 /** How long the words on the canvas (and the controls: styles.css, `reveal`) take to fade in after the quiet opening. */
+/** How fast the width zooms with a scroll and with a pinch, per pixel of the gesture. (A quarter
+ * slower than they were, 0.0018 and 0.01: the levels of detail pass less quickly.) */
+const SCROLL_ZOOM = 0.00135;
+const PINCH_ZOOM = 0.0075;
+
 export const REVEAL_MS = 1200;
 
 type Lock = 'none' | 'pan' | 'spin' | 'turn' | 'width' | 'height';
@@ -62,6 +68,9 @@ export function DnaCanvas(props: Props) {
     let lastInfo = 0;
     // For the fade-in of the labels after the quiet opening: the same frame without them.
     let bare: HTMLCanvasElement | null = null;
+    let measured = -1e9;
+    let safeTop = SAFE_TOP;
+    let safeBottom = SAFE_BOTTOM;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       const t0 = performance.now();
@@ -72,15 +81,36 @@ export function DnaCanvas(props: Props) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
       }
-      view.width = w;
-      view.height = h;
       const p = live.current;
-      view.visibleWidth = p.round ? Math.min(w, h) - 12 : w;
+      // The free space, top to bottom: from under the title (however many lines it has) to over
+      // the dock. Measured a few times a second while they are on screen; kept while they are hidden.
+      if (t0 - measured > 200) {
+        measured = t0;
+        const box = canvas.getBoundingClientRect();
+        const title = canvas.parentElement?.querySelector('.title-pill')?.getBoundingClientRect();
+        const dock = canvas.parentElement?.querySelector('.dock')?.getBoundingClientRect();
+        if (title) safeTop = Math.max(0, title.bottom - box.top) + 10;
+        if (dock) safeBottom = Math.max(0, box.bottom - dock.top) + 10;
+      }
+      // Fitting: the picture is drawn smaller, as into a larger window, where it would not
+      // otherwise fit; the wheel is made smaller where its genes would not fit round it.
+      const fit = fitFor({ width: w, height: h, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, safeTop, safeBottom });
+      const f = fit.scale;
+      view.fit = f;
+      view.width = w / f;
+      view.height = h / f;
+      view.visibleWidth = (p.round ? Math.min(w, h) - 12 : w) / f;
+      view.wheelRadius = fit.wheelRadius;
+      if (view.wholeAtStart) {
+        view.wholeAtStart = false;
+        view.pxPerBp = view.minPx;
+      }
+      const fitted = { safeTop: safeTop / f, safeBottom: safeBottom / f, wheelRadius: fit.wheelRadius };
       // (The magnifier enlarges the finished picture; nothing about what is drawn changes.)
-      ctx.setTransform(dpr * view.mag, 0, 0, dpr * view.mag, dpr * view.magX, dpr * view.magY);
+      ctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
       const info = drawFrame(ctx, {
-        width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY },
+        width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, ...fitted,
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;
@@ -104,10 +134,10 @@ export function DnaCanvas(props: Props) {
         if (bctx) {
           bctx.setTransform(1, 0, 0, 1, 0, 0);
           bctx.clearRect(0, 0, bare.width, bare.height);
-          bctx.setTransform(dpr * view.mag, 0, 0, dpr * view.mag, dpr * view.magX, dpr * view.magY);
+          bctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
           drawFrame(bctx, {
-            width: w, height: h, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY },
+            width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, ...fitted,
           });
           const ease = fade * fade * (3 - 2 * fade);
           ctx.save();
@@ -191,7 +221,7 @@ export function DnaCanvas(props: Props) {
     };
     const move = (e: PointerEvent): void => {
       const r = canvas.getBoundingClientRect();
-      view.pointer = [e.clientX - r.left, e.clientY - r.top]; // (where the magnifier magnifies about)
+      view.pointer = [(e.clientX - r.left) / view.fit, (e.clientY - r.top) / view.fit]; // (where the magnifier magnifies about)
       const [x, y] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
       if (!pointers.has(e.pointerId)) {
         const over = hitAt(x, y);
@@ -331,7 +361,7 @@ export function DnaCanvas(props: Props) {
       }
       if (wheelLock === 'pan') view.panBy(dx / view.pxPerBp);
       // On the wheel the zoom is about its top, where the title's position is read.
-      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0018)), wheelRef.current ? view.width / 2 : x);
+      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? PINCH_ZOOM : SCROLL_ZOOM)), wheelRef.current ? view.width / 2 : x);
       if (wheelLock === 'height') view.zoomHeight(Math.exp(-d * 0.0018));
     };
     const menu = (e: Event): void => e.preventDefault(); // the right button turns

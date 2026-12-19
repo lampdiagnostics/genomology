@@ -70,6 +70,8 @@ interface Props {
   setAtomSize: (a: number) => void;
   shading: boolean;
   setShading: (s: boolean) => void;
+  aminoAcids: boolean;
+  setAminoAcids: (a: boolean) => void;
   hints: boolean;
   setHints: (h: boolean) => void;
   geneSides: 'strand' | 'outside';
@@ -123,9 +125,9 @@ export function Pane(p: Props) {
     const t = window.setTimeout(() => setOffer(false), 6000);
     return () => window.clearTimeout(t);
   }, [p.hints, p.quiet]);
-  const scaleBp = niceStep(view.pxPerBp * view.mag, 64);
+  const scaleBp = niceStep(view.pxPerBp * view.mag * view.fit, 64);
   // (Under the magnifier the same stretch is that many times longer on the screen.)
-  const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag);
+  const scalePx = Math.min(180, scaleBp * view.pxPerBp * view.mag * view.fit);
   const nextScale = (): void => {
     const whole = view.wholePx;
     const stops = WIDTH_PRESETS.filter((z) => z.pxPerBp > whole * 1.25).map((z) => ({ name: z.name as LevelName | 'Whole', px: z.pxPerBp }));
@@ -325,6 +327,9 @@ export function Pane(p: Props) {
               </label>
               <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
                 <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
+              </label>
+              <label className="check" title="At the atoms, beside the sequence's letters: what each three bases would make, in the three frames of each strand">
+                <input type="checkbox" checked={p.aminoAcids} onChange={(e) => p.setAminoAcids(e.target.checked)} /> Amino acids in six frames
               </label>
 
               {seq.genes.length > 0 && (

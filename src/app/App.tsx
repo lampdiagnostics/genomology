@@ -17,7 +17,7 @@ import { ViewController } from './view';
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
 /** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
 const MAGNIFY_RATE = 1.3;
-const FLY_ZOOM = 1.1;
+const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
 const FLY_SPEED = 520;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
@@ -44,6 +44,7 @@ export function App() {
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [shading, setShading] = useState(true);
+  const [aminoAcids, setAminoAcids] = useState(false);
   const [hints, setHints] = useState(false);
   const [geneSides, setGeneSides] = useState<'strand' | 'outside'>('strand');
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
@@ -82,6 +83,7 @@ export function App() {
       pxPerAng: whole ? presetPxPerAng('Whole', pxPerBp, h) : prev ? prev.view.pxPerAng : trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, h),
       speed: prev ? prev.view.motion.speed : 2,
     });
+    v.wholeAtStart = whole;
     if (prev) {
       v.roll = prev.view.roll;
       v.motion = { ...v.motion, playing: whole ? false : prev.view.motion.playing };
@@ -368,13 +370,13 @@ export function App() {
     <div className={`page theme-${theme.id}${phone ? ' phone' : ''}${revealedAt !== null ? ' revealing' : ''}`} style={style}>
       <DnaCanvas
         view={view} seq={seq} comp={comp} theme={theme}
-        round={round} labels={hidden < 2} labelsFrom={revealedAt} atomSize={atomSize} shading={shading} geneSides={geneSides}
+        round={round} labels={hidden < 2} labelsFrom={revealedAt} atomSize={atomSize} shading={shading} aminoAcids={aminoAcids} geneSides={geneSides}
         onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} aminoAcids={aminoAcids} setAminoAcids={setAminoAcids} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

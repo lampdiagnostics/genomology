@@ -1,6 +1,7 @@
 // Themes are data (content/themes/*.json). A theme changes how things look, never where they are.
 
 import type { Base } from './sequence';
+import { AMINO_LETTERS } from './translate';
 
 export interface Theme {
   readonly id: string;
@@ -25,6 +26,8 @@ export interface Theme {
   /** How much N, O and P atoms are lightened (+) or darkened (−) from their nucleotide's colour. */
   readonly elementShift: number;
   readonly genes: readonly string[];
+  /** A colour for each amino acid by its one-letter name, for a stop (*) and for an unknown (X). */
+  readonly aminoAcids: Readonly<Record<string, string>>;
 }
 
 const COLOUR = /^(#[0-9a-fA-F]{6}|rgba?\([^)]*\))$/;
@@ -45,6 +48,10 @@ export function parseTheme(json: unknown): Theme {
   if (!nt) throw new Error('Theme needs "nucleotides" colours.');
   const genes = Array.isArray(o.genes) ? o.genes.map((g, k) => colour(g, `genes[${k}]`)) : [];
   if (genes.length === 0) throw new Error('Theme needs at least one gene colour.');
+  const aa = o.aminoAcids as Record<string, unknown> | undefined;
+  if (!aa) throw new Error('Theme needs "aminoAcids" colours.');
+  const aminoAcids: Record<string, string> = {};
+  for (const ch of AMINO_LETTERS) aminoAcids[ch] = colour(aa[ch], `aminoAcids.${ch}`);
   const str = (k: string): string => {
     const v = o[k];
     if (typeof v !== 'string') throw new Error(`Theme needs "${k}".`);
@@ -75,5 +82,6 @@ export function parseTheme(json: unknown): Theme {
     fog: num('fog', 0, 1),
     elementShift: num('elementShift', -1, 1),
     genes,
+    aminoAcids,
   };
 }

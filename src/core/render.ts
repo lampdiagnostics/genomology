@@ -3,19 +3,20 @@
 // sequence, the theme and the window, with no animation state kept between frames.
 
 import { bpToX, stretch, xToBp, type Camera } from './camera';
-import { css, mix, parseColour, shade, weighted, type RGBA } from './colour';
+import { css, mix, parseColour, shade, smoothstep, weighted, type RGBA } from './colour';
 import {
   BP_PER_TURN, NEXT_ON_STRAND, OUTER_RADIUS, P_RADIUS, RISE, TWIST,
   hydrogenBonds, template, type Element, type Nucleotide, type Part, type Strand, type TemplateAtom,
 } from './helix';
-import { levelName, levels, type LevelName } from './lod';
+import { levelName, levels, type LevelName, type Levels } from './lod';
 import {
   baseAt, complement, countRange, geneLanes, geneSpan, partIndexAt, wrapIndex,
   type Base, type Composition, type Part as SequencePart, type Sequence, type Span,
 } from './sequence';
+import { codingPieces, codonAt, frameNumber, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, type Wheel, type WheelView } from './wheel';
+import { bendFor, RIM_MAX, rimAngle, rimDepth, rimPlace, rimPoint, rimRange, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -44,6 +45,15 @@ export interface FrameInput {
   /** Where the genes float: 'strand', off the outer side of the molecule for genes read along
    * the sequence as given and off the inner side for genes on the reverse strand; 'outside', all off the outer side. */
   readonly geneSides: 'strand' | 'outside';
+  /** With the sequence's letters, what each codon would make: three rows of amino acids above
+   * for the three frames of the sequence as given, three below for its complement's. */
+  readonly aminoAcids?: boolean;
+  /** How much of the window's top and bottom the controls take (the title's lower edge; the dock's
+   * upper one), px: the picture is fitted into the space between. */
+  readonly safeTop?: number;
+  readonly safeBottom?: number;
+  /** The standing wheel's radius, where it has been made smaller to fit (fitFor). */
+  readonly wheelRadius?: number;
   /** How far the viewer has flown sideways and up or down from the middle: the picture is
    * moved this many px across the window (and what comes into the window is drawn). */
   readonly pan?: { readonly x: number; readonly y: number };
@@ -101,6 +111,18 @@ const GENE_LIFT = 46;
 const GENE_LEVEL_GAP = 4;
 /** How far inside the window's top and bottom the letters, and the genes, are kept when the molecule is taller than the window. */
 const LETTER_MARGIN = 118;
+/** The height of a row of amino acids; there are three above the letters and three below. */
+const AMINO_ROW = 20;
+/** The amino acids' rows stay after the sequence's letters have gone (one letter to three base
+ * pairs still fits), and go between these widths, px per base pair. (Below 5 the rim has begun to
+ * bend, and the rows bend with it.) */
+const AMINO_FADE: readonly [number, number] = [3, 4];
+/** With the amino acids shown, the genes come in sooner, between these widths (they are all
+ * there at the lower one): while the sequence's own letters can still just be seen, among the
+ * atoms, so that genes and amino acids are together over a long stretch of zoom before the rows go. */
+const GENES_WITH_AMINO: readonly [number, number] = [8.5, 11];
+/** How far out from the molecule's axis, beyond its radius, the genes' nearest level begins while the amino acids' rows are there. */
+const GENES_OVER_AMINO = 114;
 const GENE_MARGIN = 44;
 
 /** A flat piece of a turned molecule (or a name written on one), to be painted in order of
@@ -231,12 +253,135 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
   ctx.restore();
 }
 
-export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): FrameInfo {
-  const { width: W, height: H, camera: cam, theme, round, seq } = input;
-  const p = cam.pxPerBp;
+/** The window's top and bottom are kept for the controls: the title and the round buttons above,
+ * the dock and the scale below. (What is used where the caller has not measured them.) */
+export const SAFE_TOP = 92;
+export const SAFE_BOTTOM = 72;
+/** Fitting, the molecule is not made shorter than this (its outer radius, px), nor the wheel smaller than this share of its usual size. */
+const FIT_MIN_RADIUS = 16;
+const FIT_MIN_WHEEL = 0.6;
+const FIT_EDGE = 10;
+
+const levelCache = new WeakMap<Sequence, { apart: [number, number]; together: [number, number] }>();
+/** How many levels of genes a sequence has on each side of the molecule (above, below), and its other rings above. */
+function geneLevels(seq: Sequence, byStrand: boolean): [number, number] {
+  let c = levelCache.get(seq);
+  if (!c) {
+    const count = (apart: boolean): [number, number] => {
+      const lanes = lanesOf(seq, apart);
+      let up = 0;
+      let down = 0;
+      seq.genes.forEach((g, k) => {
+        if (!apart || g.strand === 1) up = Math.max(up, (lanes[k] ?? 0) + 1);
+        else down = Math.max(down, (lanes[k] ?? 0) + 1);
+      });
+      return [up + (seq.overlays?.length ?? 0), down];
+    };
+    levelCache.set(seq, (c = { apart: count(true), together: count(false) }));
+  }
+  return byStrand ? c.apart : c.together;
+}
+
+type Fitted = Pick<FrameInput, 'camera' | 'seq' | 'aminoAcids' | 'geneSides'>;
+
+/** How far all that is drawn with the straight molecule reaches above and below its axis at this
+ * zoom, were the molecule that tall (px per ångström): its letters, the ruler's numbers, the
+ * amino acids' rows, and every level of genes it has on each side. Reckoned as if the writing
+ * were shown (so hiding it moves nothing) and from the whole sequence's genes (so travelling
+ * along it moves nothing); it changes smoothly as things come and go with the zoom. */
+function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
+  const p = input.camera.pxPerBp;
+  const R = OUTER_RADIUS * pxPerAng;
+  const thin = P_RADIUS * pxPerAng;
+  // The molecule's own half-height: the atoms or the ladder, or the band of blocks.
+  const Rg = lv.atoms > 0 ? R : Math.max(thin, lv.ladder * R);
+  const aminoW = input.aminoAcids ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 0;
+  const clearW = smoothstep(0, 0.45, aminoW);
+  const lift = (to: number, from: number, w: number): number => from + Math.max(0, to - from) * w;
+  let up = lift(R + 14 + 3 * AMINO_ROW + 8 + 28, Rg + 28 + 12 * lv.atoms, clearW);
+  let down = lift(R + 18 + 3 * AMINO_ROW + 8 + 18, Rg + 16 + 18 * lv.atoms, clearW);
+  const genes = Math.max(lv.blocks, input.aminoAcids ? 1 - smoothstep(GENES_WITH_AMINO[0], GENES_WITH_AMINO[1], p) : 0);
+  if (genes > 0) {
+    const [above, below] = geneLevels(input.seq, input.geneSides === 'strand');
+    const base = Rg + GENE_LIFT + clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT));
+    if (above > 0) up = lift(base + above * (GENE_LANE + GENE_LEVEL_GAP) + 6, up, genes);
+    if (below > 0) down = lift(base + below * (GENE_LANE + GENE_LEVEL_GAP) + 6, down, genes);
+  }
+  return [up, down];
+}
+
+/** The molecule's height, made less than the camera's where all that is drawn with it would not
+ * otherwise fit in `room` px (but not below FIT_MIN_RADIUS, nor below the camera's own if that is less). */
+function fittedHeight(input: Fitted, lv: Levels, room: number): number {
+  const own = input.camera.pxPerAng;
+  const sum = (pa: number): number => { const [u, d] = reach(input, lv, pa); return u + d; };
+  if (sum(own) <= room) return own;
+  let lo = Math.min(own, FIT_MIN_RADIUS / OUTER_RADIUS);
+  if (sum(lo) >= room) return lo;
+  let hi = own;
+  for (let k = 0; k < 24; k++) {
+    const mid = (lo + hi) / 2;
+    if (sum(mid) <= room) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** How the picture is fitted to a window, so that nothing drawn reaches the top or the bottom of
+ * the free space at any zoom, nor any edge when the whole wheel stands in it:
+ * `scale` (1 or less): the whole picture is drawn that much smaller, as into a window that much
+ * larger, when making the molecule shorter (drawFrame does that itself) is not enough, or the
+ * wheel's genes would not fit round the smallest wheel allowed;
+ * `wheelRadius`: the standing wheel's radius in the picture's own px, smaller than usual where
+ * the wheel with its genes outside it would not fit.
+ * The caller draws into width / scale by height / scale with the canvas scaled by `scale`, and
+ * passes safeTop / scale, safeBottom / scale and this wheelRadius to drawFrame. */
+export function fitFor(a: Fitted & { width: number; height: number; round: boolean; safeTop?: number; safeBottom?: number }): { scale: number; wheelRadius: number } {
+  const { width: W, height: H } = a;
+  const top = a.safeTop ?? SAFE_TOP;
+  const room = Math.max(H * 0.35, H - top - (a.safeBottom ?? SAFE_BOTTOM));
+  const p = a.camera.pxPerBp;
+  const lv = levels(p);
+  // The whole wheel: its rim (as thick as it may be), the genes outside it, and a little clear, within the free space and the window's width.
+  const usual = wheelRadius(a.round ? Math.min(W, H) - 12 : W, H);
+  const [above] = geneLevels(a.seq, a.geneSides === 'strand');
+  const outside = above > 0 ? GENE_LIFT + above * (GENE_LANE + GENE_LEVEL_GAP) + 8 : 34;
+  const circle = Math.min(W, H) - 12 - 2 * Math.abs(top + room / 2 - H / 2);
+  const half = Math.max(40, Math.min(room, a.round ? circle : W) / 2 - FIT_EDGE);
+  const thick = 1 + RIM_MAX / 2;
+  let radius = Math.min(usual, (half - outside) / thick);
+  let wheelScale = 1;
+  const least = Math.min(usual, FIT_MIN_WHEEL * usual);
+  if (radius < least) {
+    radius = Math.min(least, (0.55 * half) / thick);
+    wheelScale = Math.min(1, Math.max(0.2, (half - thick * radius) / outside));
+  }
+  const inPicture = radius / wheelScale;
+  // Straight: with the molecule at its shortest, does it all fit top to bottom?
+  const [u, d] = reach(a, lv, Math.min(a.camera.pxPerAng, FIT_MIN_RADIUS / OUTER_RADIUS));
+  const straight = Math.min(1, room / (u + d));
+  const bend = bendFor(p, a.seq.bases.length, inPicture);
+  return { scale: straight + (wheelScale - straight) * bend, wheelRadius: inPicture };
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): FrameInfo {
+  const { width: W, height: H, theme, round, seq } = asked;
+  const p = asked.camera.pxPerBp;
   const lv = levels(p);
   const n = seq.bases.length;
-  const midY = H / 2;
+  // Fitting. Lying straight, the molecule is put (top to bottom) so that all that is drawn with it
+  // is in the middle of the free space between the controls, and is made shorter if that is
+  // what it takes for it all to fit there. As the rim bends into the wheel the wheel takes over
+  // (its own size fitted by fitFor), standing in the middle of the same free space.
+  const safeTop = asked.safeTop ?? SAFE_TOP;
+  const room = Math.max(H * 0.35, H - safeTop - (asked.safeBottom ?? SAFE_BOTTOM));
+  const wheelR = asked.wheelRadius ?? wheelRadius(round ? Math.min(W, H) - 12 : W, H);
+  const bent = bendFor(p, n, wheelR);
+  const fitted = fittedHeight(asked, lv, room);
+  const cam: Camera = { ...asked.camera, pxPerAng: fitted + (asked.camera.pxPerAng - fitted) * bent };
+  const input: FrameInput = { ...asked, camera: cam };
+  const [reachUp, reachDown] = reach(input, lv, cam.pxPerAng);
+  const midY = reachUp + reachDown <= room ? safeTop + reachUp + (room - reachUp - reachDown) / 2 : safeTop + (room * reachUp) / (reachUp + reachDown);
   const pan = input.pan ?? { x: 0, y: 0 };
   // The window's edges in the picture's own co-ordinates, and how much of the picture may be in it.
   const winTop = -pan.y;
@@ -263,39 +408,56 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
   // Below the Atoms level the molecule is the rim of a wheel (wheel.ts): curved when zoomed
   // out, straight when zoomed in, and seen from the camera's direction either way.
   const visibleW = round ? Math.min(W, H) - 12 : W;
-  const wh = wheelFor(cam, n, W, H, visibleW, midY);
+  const wh = wheelFor(cam, n, W, H, visibleW, midY, wheelR, safeTop + room / 2);
   const cy = wh.axisY;
   const R = OUTER_RADIUS * cam.pxPerAng;
   // The rows of letters lie just clear of the molecule; when it is taller than the window they
   // stay in the window, near its top and bottom, over the molecule.
-  const rowTop = Math.max(cy - R - 14, winTop + LETTER_MARGIN);
-  const rowBottom = Math.min(cy + R + 18, winBottom - LETTER_MARGIN);
+  // (The amino acids' rows lie beyond the letters', and come and go with them: the ruler and the
+  // marks at the middle stand clear of whichever is outermost.)
+  const aminoW = input.aminoAcids && input.labels ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 0;
+  const aminoRows = (3 * AMINO_ROW + 8) * aminoW;
+  // (What stands clear of the rows, the ruler's numbers and the genes, stays clear until the rows have nearly gone.)
+  const clearW = smoothstep(0, 0.45, aminoW);
+  const rowTop = Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
+  const rowBottom = Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
   const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
   let blockBp = 1;
   let partHits: PartHit[] = [];
+  // With the amino acids shown the genes come in sooner, while the rows are there, and float
+  // clear of the rows: each gene's beam rises from the row it is read in. As the rows go the
+  // genes settle toward the molecule, and their beams come down to the strand they are on.
+  const earlyGenes = input.aminoAcids ? 1 - smoothstep(GENES_WITH_AMINO[0], GENES_WITH_AMINO[1], p) : 0;
+  const hasGenes = seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0;
+  const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001
+    ? { w: clearW, lift: clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT)), top: cy - rowTop, bottom: rowBottom - cy }
+    : null;
 
   if (lv.atoms <= 0) {
     const [from, to] = rimRange(wh, cam, n, seq.circular, reachW, reachH);
     const Rb = Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax);
     const turned = wh.yaw !== 0 || wh.pitch !== 0;
-    drawRulerRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R), false);
+    // (The ruler's numbers stand outside the amino acids' rows while those are there.)
+    const Rr = Math.max(Rb, lv.ladder * R);
+    drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
-    const geneAlpha = lv.blocks;
-    const showGenes = geneAlpha > 0.001 && (seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0);
+    const geneAlpha = Math.max(lv.blocks, earlyGenes);
+    const showGenes = geneAlpha > 0.001 && hasGenes;
     const Rg = Math.max(Rb, lv.ladder * R);
+    const rows = rowsFor(Rg);
     let besideGenes: (() => void) | null = null;
     if (!turned) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null, true, rows);
     } else {
       // Turned, the rim's pieces are painted from the farthest to the nearest, and then the
       // genes' in the same order over them: the genes are light, and the rim does not hide them,
       // so that every gene and its name can be seen from every side.
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces, true, rows);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
@@ -309,6 +471,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     drawPointerRim(ctx, input, wh, Math.max(Rb, lv.ladder * R), 16);
     besideGenes?.();
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
+    // The amino acids' rows outlast the letters: here they are with the genes, each gene's own row marked.
+    if (rows && !turned) drawAminoAcids(ctx, input, from, to, rowTop, rowBottom, aminoW, 0, halfChord, showGenes && seq.genes.length > 0 ? geneAlpha : 0, wh, cy);
   } else {
     const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
     const to = xToBp(cam, W + Math.abs(pan.x), W) + 2;
@@ -326,9 +490,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
     const flatFrom = yaw === 0 ? from : Math.min(edgeA, edgeB) - 2;
     const flatTo = yaw === 0 ? to : Math.max(edgeA, edgeB) + 2;
     if (flat > 0.5) {
-      drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - 20);
+      drawRuler(ctx, flatInput, flatFrom, flatTo, rowTop - aminoRows - 20);
       if (seq.linear || seq.parts) drawEnds(ctx, flatInput, flatFrom, flatTo, cy, R);
-      if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - 38, rowBottom + 22);
+      if (seq.parts) drawParts(ctx, flatInput, flatFrom, flatTo, rowTop - aminoRows - 38, rowBottom + aminoRows + 22);
     }
     if (lv.atoms < 1) {
       // Fading between the ladder of base pairs and the atoms: the ladder is drawn through the
@@ -357,13 +521,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, input: FrameInput): Fra
       if (rowsOver) {
         // (Over the molecule, the letters stand on a band of the background's colour.)
         ctx.fillStyle = css(parseColour(theme.background), 0.72);
-        ctx.fillRect(-Math.abs(pan.x) - 2, rowTop - 12, reachW + 4, 24);
-        ctx.fillRect(-Math.abs(pan.x) - 2, rowBottom - 12, reachW + 4, 24);
+        ctx.fillRect(-Math.abs(pan.x) - 2, rowTop - 12 - aminoRows, reachW + 4, 24 + aminoRows);
+        ctx.fillRect(-Math.abs(pan.x) - 2, rowBottom - 12, reachW + 4, 24 + aminoRows);
       }
       drawLetters(ctx, input, from, to, rowTop, rowBottom, lv.atoms, yaw);
     }
+    // The genes, arriving among the atoms while the sequence's letters can still just be seen
+    // (only with the amino acids shown, and only seen level and face-on).
+    const genesHere = earlyGenes > 0.001 && hasGenes && yaw === 0 && wh.k === 0 && wh.yaw === 0 && wh.pitch === 0;
+    const besideGenes = genesHere ? drawGenesRim(ctx, input, wh, from, to, R, earlyGenes, null, true, rowsFor(R)) : null;
+    if (input.labels && aminoW > 0) drawAminoAcids(ctx, input, from, to, rowTop, rowBottom, aminoW, yaw, halfChord, genesHere && seq.genes.length > 0 ? earlyGenes : 0, null, cy);
+    besideGenes?.();
     if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
-    drawCentreMarks(ctx, input, rowTop - 10, rowBottom + 10);
+    drawCentreMarks(ctx, input, rowTop - aminoRows - 10, rowBottom + aminoRows + 10);
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
@@ -655,6 +825,36 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
   ctx.restore();
 }
 
+/** The amino acids' rows as the genes need them: how present they are (0…1), how much farther
+ * out the genes float to clear them, and how far from the axis the letters' rows are above and below. */
+interface GeneRows { readonly w: number; readonly lift: number; readonly top: number; readonly bottom: number }
+/** The first row of amino acids is this far beyond the letters' row, and each next one AMINO_ROW farther. */
+const AMINO_ROW_OFF = 1;
+
+const pieceCache = new WeakMap<Sequence, CodingPiece[][]>();
+function piecesOf(seq: Sequence): CodingPiece[][] {
+  let c = pieceCache.get(seq);
+  if (!c) pieceCache.set(seq, (c = seq.genes.map((g) => codingPieces(g, seq.bases.length))));
+  return c;
+}
+/** The row (0, 1, 2 on its strand's side) that gene k is read in where index i is, or null where it is not read. */
+function geneRowAt(seq: Sequence, k: number, i: number): 0 | 1 | 2 | null {
+  const g = seq.genes[k];
+  const pcs = piecesOf(seq)[k];
+  if (!g || !pcs) return null;
+  const n = seq.bases.length;
+  for (const pc of pcs) {
+    const lap = seq.circular ? Math.floor((i - pc.start) / n) : 0;
+    const at = i - lap * n;
+    if (at < pc.start || at >= pc.end) continue;
+    // The codon of this piece that index is in (or the nearest whole one).
+    const steps = Math.floor((g.strand === 1 ? at - pc.first : pc.first - at) / 3);
+    const c = codonAt(seq, pc.first + g.strand * 3 * Math.max(0, steps) + lap * n, g.strand);
+    if (c) return c.row;
+  }
+  return null;
+}
+
 /** The genes, as if thrown up from the molecule in light. Each floats a little way off the
  * surface of the stretch that codes for it, joined to that stretch by a faint beam: off the
  * outer side (strand I's) for a gene read along the sequence as given, off the inner side (the
@@ -669,7 +869,7 @@ function drawPointerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wh
  * or its name alone. Where it cannot be read there (the bar too short, too thin as seen, or
  * too slanted) it is written level beside the bar instead, with a line to it. What is returned
  * writes those; it is to be called once everything else is painted. */
-function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null, beam = true): () => void {
+function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, alpha: number, sink: Piece[] | null, beam = true, rows: GeneRows | null = null): () => void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
   const n = seq.bases.length;
@@ -690,8 +890,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // window, near its top and bottom (over the molecule), three levels deep.
   const pan = input.pan ?? { x: 0, y: 0 };
   const room = (side: 1 | -1): number => wh.k !== 0 || wh.pitch !== 0 ? Infinity
-    : Math.max(60, input.height / 2 + side * pan.y - GENE_MARGIN - half - 2 * (GENE_LANE + GENE_LEVEL_GAP));
-  const baseOf = (side: 1 | -1): number => Math.min(Rb + GENE_LIFT, room(side));
+    : Math.max(60, (side > 0 ? wh.axisY + pan.y : input.height - wh.axisY - pan.y) - GENE_MARGIN - half - 2 * (GENE_LANE + GENE_LEVEL_GAP));
+  const baseOf = (side: 1 | -1): number => Math.min(Rb + GENE_LIFT + (rows?.lift ?? 0), room(side));
   const outOf = (side: 1 | -1, lane: number): number => side * (baseOf(side) + lane * (GENE_LANE + GENE_LEVEL_GAP) + half);
   const stretchAt = (o: number): number => 1 + (wh.k === 0 ? 0 : o / wh.rho);
   const beside: Beside[] = [];
@@ -701,10 +901,10 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // whole genome's genes are each a pixel or less, and thousands of them).
   // What is laid on the sequence: its genes, and after them each other overlay as a ring of
   // its own, outside the genes' outermost level.
-  interface Thing { name: string; product?: string | undefined; strand: 1 | -1 | 0; start: number; end: number; side: 1 | -1; lane: number; colour: RGBA; ring: boolean }
+  interface Thing { name: string; product?: string | undefined; strand: 1 | -1 | 0; start: number; end: number; side: 1 | -1; lane: number; colour: RGBA; ring: boolean; gene?: number }
   const things: Thing[] = seq.genes.map((g, k) => ({
     name: g.name, product: g.product, strand: g.strand, start: spans[k]!.start, end: spans[k]!.end,
-    side: !byStrand || g.strand === 1 ? 1 : -1, lane: lanes[k] ?? 0, colour: palette[k % palette.length]!, ring: false,
+    side: !byStrand || g.strand === 1 ? 1 : -1, lane: lanes[k] ?? 0, colour: palette[k % palette.length]!, ring: false, gene: k,
   }));
   const beyond = things.reduce((m, t) => (t.side === 1 ? Math.max(m, t.lane + 1) : m), 0);
   (seq.overlays ?? []).forEach((o, oi) => {
@@ -763,7 +963,17 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const oc = outOf(side, it.lane);
     const oLo = oc - half;
     const oHi = oc + half;
-    const foot = side * Math.min(Rb, Math.abs(oc) - half); // the molecule's surface, where the beam starts (no beam when the gene is over the molecule)
+    // The molecule's surface, where the beam starts (no beam when the gene is over the molecule).
+    // While the amino acids' rows are there, it starts instead from the row the gene is read in.
+    const surface = side * Math.min(Rb, Math.abs(oc) - half);
+    let foot = surface;
+    if (rows && g && g.gene !== undefined && g.strand === side) {
+      const row = geneRowAt(seq, g.gene, (a + b) / 2);
+      if (row !== null) {
+        const from0 = side * Math.min((side > 0 ? rows.top : rows.bottom) + AMINO_ROW_OFF + (row + 1) * AMINO_ROW + (AMINO_ROW - 3) / 2, Math.abs(oc) - half);
+        foot = surface + (from0 - surface) * rows.w;
+      }
+    }
     const inner = side > 0 ? oLo : oHi; // the side of the bar toward the molecule
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
@@ -853,6 +1063,15 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.lineTo(...rimPoint(wh, cam, a - 0.5, inner));
       ctx.moveTo(...rimPoint(wh, cam, b - 0.5, foot));
       ctx.lineTo(...rimPoint(wh, cam, b - 0.5, inner));
+      ctx.stroke();
+    }
+    // Where the gene is projected from: a line along its strand's side of the molecule (or, while
+    // the amino acids are there, along the row it is read in).
+    if (beam && Math.abs(foot) < Math.abs(inner) - 1) {
+      ctx.strokeStyle = css(shade(colour, 0.25), 0.7);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      along(a, b, foot, true);
       ctx.stroke();
     }
     // The gene: an arrow bent to the rim, its head at the end it is read toward (where that end is in view).
@@ -1545,6 +1764,178 @@ function drawLetters(
     // The pair in the middle, a little larger as the others go.
     ctx.font = font(size + (14 - size) * (1 - others));
     pair(mid, 1);
+  }
+  ctx.restore();
+}
+
+// Amino acids: what each codon would make, in the three frames of each strand. Three rows above
+// strand I's letters and three below strand II's (read right to left as that strand is). One
+// letter to a codon, in the letters' own face and size, at the codon's middle base and on a tint
+// three base pairs wide, each amino acid in its own colour (theme.aminoAcids). Placed by the
+// same rule as the letters, so the two stay in step at every zoom and swing. They outlast the
+// letters as the view widens (AMINO_FADE). Every possible reading is written: it says nothing of
+// whether anything is made there, except that:
+//
+// With the genes in view too (`genes`, their presence 0…1), the row each gene is read in is
+// marked along the gene's length in the gene's colour, and the readings that are no gene's dim.
+
+function drawAminoAcids(
+  ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, yTop: number, yBottom: number, alpha: number, yaw: number,
+  halfChord: (y: number) => number, genes: number, wh: Wheel | null, axisY: number,
+): void {
+  if (alpha < 0.02) return;
+  const { camera: cam, theme, seq, width: W } = input;
+  const n = seq.bases.length;
+  if (n < 3) return;
+  const sn = Math.sin(yaw);
+  const cs = Math.cos(yaw);
+  const turned = Math.abs(sn);
+  const spacing = cam.pxPerBp * Math.abs(cs);
+  const size = Math.max(9, Math.min(16, spacing * 0.75));
+  // (Swung toward end-on the letters thin to the middle pair's; the amino acids go with the rest.)
+  const others = yaw === 0 ? 1 : spacing <= 5.5 ? 0 : spacing >= 8 ? 1 : (spacing - 5.5) / 2.5;
+  if (others <= 0) return;
+  let lo = Math.floor(from) - 3;
+  let hi = Math.ceil(to) + 3;
+  if (yaw !== 0) {
+    const reach = Math.min((W / 2 + 20) / Math.max(spacing, 0.5), 200);
+    lo = Math.floor(cam.centre - reach) - 3;
+    hi = Math.ceil(cam.centre + reach) + 3;
+  }
+  // Where base pair i (or a point between two) is across the window: the letters' own rule.
+  const xAt = (i: number): number => {
+    const along = (i - cam.centre) * RISE;
+    return W / 2 + (along * cs * cam.pxPerBp) / RISE / (1 - ((-along * sn) / EYE_DISTANCE) * turned);
+  };
+  const rowY = (strand: 1 | -1, row: number): number =>
+    strand === 1 ? yTop - AMINO_ROW_OFF - (row + 1) * AMINO_ROW : yBottom + AMINO_ROW_OFF + (row + 1) * AMINO_ROW;
+  // Where the rim has begun to bend (zoomed out below the atoms), the rows bend with it: every
+  // point is placed as the rim's own are, that far out from its middle line.
+  const bent = wh !== null && wh.k !== 0 && yaw === 0 ? wh : null;
+  const at = (i: number, y: number): [number, number] => (bent ? rimPoint(bent, cam, i, axisY - y) : [xAt(i), y]);
+  const tall = AMINO_ROW - 3;
+  // The codons that are a gene's own, in view: where each begins, and the gene's colour.
+  const own = new Map<number, RGBA>();
+  const key = (i: number, strand: 1 | -1): number => (i - lo + 8) * 2 + (strand === 1 ? 0 : 1);
+  if (genes > 0.01 && yaw === 0) {
+    const palette = theme.genes.map((c) => parseColour(c));
+    const all = piecesOf(seq);
+    seq.genes.forEach((g, k) => {
+      for (const pc of all[k] ?? []) {
+        const laps = seq.circular ? [Math.floor((lo - pc.end) / n) + 1, Math.floor((hi - pc.start) / n)] : [0, 0];
+        for (let lap = laps[0]!; lap <= laps[1]!; lap++) {
+          const a = pc.start + lap * n;
+          const b = pc.end + lap * n;
+          const f = pc.first + lap * n;
+          if (g.strand === 1) {
+            for (let c = f + 3 * Math.max(0, Math.ceil((lo - f) / 3)); c + 3 <= b && c <= hi; c += 3) own.set(key(c, 1), palette[k % palette.length]!);
+          } else {
+            for (let c = f - 3 * Math.max(0, Math.ceil((f - hi) / 3)); c - 2 >= a && c >= lo; c -= 3) own.set(key(c, -1), palette[k % palette.length]!);
+          }
+        }
+      }
+    });
+  }
+  const dim = seq.genes.length > 0 && yaw === 0 ? 1 - 0.55 * genes : 1;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  for (const strand of [1, -1] as const) {
+    for (let i = lo; i <= hi; i++) {
+      const codon = codonAt(seq, i, strand);
+      if (codon === null) continue;
+      const aa = codon.aa;
+      const y = rowY(strand, codon.row);
+      const mid = i + strand; // the codon's middle base
+      const a = alpha * others * (yaw === 0 ? 1 : pairVisibility(-(mid - cam.centre) * RISE * sn, yaw));
+      if (a < 0.02) continue;
+      const colour = theme.aminoAcids[aa] ?? theme.muted;
+      const gene = own.get(key(i, strand));
+      const shown = gene ? a : a * dim;
+      if (bent) {
+        // Bent: the cell is a four-cornered patch of the rim, and the letter leans as the rim does there.
+        const patch = (y0: number, y1: number, inset: number): void => {
+          ctx.beginPath();
+          ctx.moveTo(...at(mid - 1.5 + inset, y0));
+          ctx.lineTo(...at(mid + 1.5 - inset, y0));
+          ctx.lineTo(...at(mid + 1.5 - inset, y1));
+          ctx.lineTo(...at(mid - 1.5 + inset, y1));
+          ctx.closePath();
+          ctx.fill();
+        };
+        if (gene) {
+          ctx.globalAlpha = a * genes;
+          ctx.fillStyle = css(gene, 0.3);
+          patch(y - tall / 2, y + tall / 2, -0.02);
+          ctx.fillStyle = css(shade(gene, 0.25), 0.9);
+          patch(y - tall / 2 - 1, y - tall / 2 + 0.5, -0.02);
+          patch(y + tall / 2 - 0.5, y + tall / 2 + 1, -0.02);
+        }
+        ctx.globalAlpha = shown * (aa === '*' ? 0.3 : 0.15) * (gene ? 1 - genes : 1);
+        ctx.fillStyle = colour;
+        patch(y - tall / 2, y + tall / 2, 1 / cam.pxPerBp);
+        const [x, yy] = at(mid, y + 0.5);
+        ctx.save();
+        ctx.translate(x, yy);
+        ctx.rotate(rimAngle(bent, cam, mid));
+        ctx.globalAlpha = shown;
+        ctx.fillText(aa, 0, 0);
+        ctx.restore();
+        continue;
+      }
+      const x0 = xAt(mid - 1.5);
+      const x1 = xAt(mid + 1.5);
+      const left = Math.min(x0, x1);
+      const wide = Math.abs(x1 - x0);
+      if (gene) {
+        // A gene's own codon: its cell joined to its neighbours' in the gene's colour, edged above and below.
+        ctx.globalAlpha = a * genes;
+        ctx.fillStyle = css(gene, 0.3);
+        ctx.fillRect(left, y - tall / 2, wide + 0.5, tall);
+        ctx.fillStyle = css(shade(gene, 0.25), 0.9);
+        ctx.fillRect(left, y - tall / 2 - 1, wide + 0.5, 1.5);
+        ctx.fillRect(left, y + tall / 2 - 0.5, wide + 0.5, 1.5);
+      }
+      ctx.globalAlpha = shown * (aa === '*' ? 0.3 : 0.15) * (gene ? 1 - genes : 1);
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.roundRect(left + 1, y - tall / 2, Math.max(wide - 2, 1), tall, Math.min(4, Math.max(wide - 2, 1) / 2));
+      ctx.fill();
+      ctx.globalAlpha = shown;
+      ctx.fillText(aa, xAt(mid), y + 0.5);
+    }
+  }
+  // Each row's frame number at its left end inside the window, and again just past an origin in
+  // view where a circle's rows run on with other numbers. (Not while the rows are bent.)
+  if (yaw === 0 && !bent) {
+    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    const pan = input.pan ?? { x: 0, y: 0 };
+    const tag = (strand: 1 | -1, row: 0 | 1 | 2, at: number, x: number): void => {
+      const y = rowY(strand, row);
+      const text = `${strand === 1 ? '+' : '−'}${frameNumber(seq, at, strand, row)}`;
+      const w = ctx.measureText(text).width + 8;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = theme.background;
+      ctx.fillRect(x - 3, y - 8, w, 16);
+      ctx.fillStyle = theme.muted;
+      ctx.fillText(text, x + 1, y + 0.5);
+    };
+    const renumbers = seq.circular && !seq.linear && !seq.parts && n % 3 !== 0;
+    for (const strand of [1, -1] as const) {
+      for (const row of [0, 1, 2] as const) {
+        const y = rowY(strand, row);
+        const edge = W / 2 - pan.x - halfChord(y + pan.y) + 8;
+        const atEdge = cam.centre + (edge - W / 2) / cam.pxPerBp;
+        tag(strand, row, seq.circular ? atEdge : Math.max(0, Math.min(n - 1, atEdge)), edge);
+        if (!renumbers) continue;
+        for (let lap = Math.ceil(atEdge / n); lap * n < hi; lap++) {
+          const x = xAt(lap * n - 0.5) + 6;
+          if (x > edge + 40) tag(strand, row, lap * n, x);
+        }
+      }
+    }
   }
   ctx.restore();
 }

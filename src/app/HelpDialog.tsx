@@ -78,6 +78,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Base pairs</b>: two backbones and a rung for each pair.</li>
           <li><b>Sequence</b>: blocks of colour, each the mix of its bases.</li>
           <li><b>Genes</b>: floating bars, each with an arrowhead pointing the way it is read; above the molecule for one strand, below for the other.</li>
+          <li><b>Amino acids in six frames</b> (☰ More › Look): what each three bases would make by the standard genetic code. Three rows above the letters for the sequence as given, three below for the other strand, read the other way. * is a stop. Every possible reading is shown, whether or not anything is made there. Zooming out, the genes arrive while the rows are still there: each gene's own row is marked in its colour and its beam rises from that row. Then the rows go, and the beam comes down to the strand the gene is on.</li>
         </ul>
 
         <h3>How true it is</h3>

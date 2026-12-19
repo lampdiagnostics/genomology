@@ -16,5 +16,6 @@
   "hbond": "rgba(255,230,255,0.6)",
   "fog": 0.6,
   "elementShift": 0.18,
-  "genes": ["#01cdfe", "#ff71ce", "#05ffa1", "#b967ff", "#fffb96", "#ff9e6e", "#7cf3ff", "#ff5ea0", "#c3ff6e", "#9b8cff", "#ffd36e"]
+  "genes": ["#01cdfe", "#ff71ce", "#05ffa1", "#b967ff", "#fffb96", "#ff9e6e", "#7cf3ff", "#ff5ea0", "#c3ff6e", "#9b8cff", "#ffd36e"],
+  "aminoAcids": { "A": "#85ffe2", "C": "#fff785", "D": "#ff5252", "E": "#ffa185", "F": "#ffca85", "G": "#ff85f5", "H": "#9985ff", "I": "#52d1ff", "K": "#85baff", "L": "#85f3ff", "M": "#dcff52", "N": "#85ff9d", "P": "#c552ff", "Q": "#52ffa8", "R": "#526fff", "S": "#b6ff85", "T": "#63ff52", "V": "#52fff3", "W": "#ff9752", "Y": "#ffd152", "*": "#f6e8ff", "X": "#b49bd0" }
 }
