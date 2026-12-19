@@ -8,10 +8,13 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - The helix is the Arnott & Hukins (1972) B-DNA fiber model, atom for atom (`src/core/fiber.ts`, generated). Strand I is the sequence as given, 5′→3′ left to right.
 - Width zoom (px per base pair) chooses the level of detail: Atoms → Base pairs → Sequence blocks → Genes, cross-fading. Height zoom (px per Å across the axis) is separate. Roll turns the molecule about its own axis.
 - It moves along the sequence at a chosen pace toward 5′ or 3′. Every molecule is shown as a circle and goes round for ever; one that is linear in reality carries `linear: true` and its join is marked.
-- Zooming out past Genes: the whole molecule is a wheel (`wheel.ts`). That is the widest view.
+- Zooming out past Genes: the whole molecule is a wheel (`wheel.ts`). That is the widest zoom; past it the viewer backs away and the whole picture is drawn smaller (to an eighth), room for other wheels one day.
+- Turned any way below the Atoms level, only what has gone past the viewer is not drawn; the far side runs to a point or out of the window (ADR 0009).
+- **Amino acids in six frames** (☰ More › Look, off until ticked; `translate.ts`): each codon as its amino acid, three rows a strand, by the standard genetic code only.
+- **Paths** as in sp4cetime (▷ top right; `core/path.ts`, `app/paths.tsx`): points, ▷ Play, ⏺ Record to MP4. Kept in the browser's localStorage, the app's only use of it.
 - The app shows PhiX174 and the files dropped on it, and nothing else. The hand, the seventeen reference genomes and the chromosome drawings were taken out on 17 December 2026 (the owner: a simpler app goes public first) and are kept in the Grove's Sand as models; where they are going is "The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md), not built. Do not bring any of it back without a locked draft.
 - Kept as tested core that nothing in the app uses yet: `Unknown(length)` (a sequence of N of any length, `sequence.ts`) and sequence fetched as needed (`source.ts`). N in a file of the user's own is drawn grey at every level.
-- Owner: one person, part-time (Lamp Diagnostics). Version **0.2.0** (released 17 December 2026 and **live at genomology.org**: GitHub `lampdiagnostics/genomology`, public; Cloudflare Worker `genomology` builds from `main`, so a push to `main` is a deployment; a push to `dev` only makes a preview address). DECISIONS.md section 0 says where things stand. The work is in three streams (the head of docs/ROADMAP.md): in public, the pneumococcal collection, the web of life. Default sequence PhiX174; FASTA, FASTQ, GenBank, GFF and BED files can be dropped on the window.
+- Owner: one person, part-time (Lamp Diagnostics). Version **0.2.1** (18 December 2026, **local only**: branch `local-0.2.1` on the owner's Mac, off `dev`, not pushed, not tagged, not merged into `dev`; 0.2.2 is to start from it). On the web: **0.2.0** (released 17 December 2026 and **live at genomology.org**: GitHub `lampdiagnostics/genomology`, public; Cloudflare Worker `genomology` builds from `main`, so a push to `main` is a deployment; a push to `dev` only makes a preview address). DECISIONS.md section 0 says where things stand. The work is in three streams (the head of docs/ROADMAP.md): in public, the pneumococcal collection, the web of life. Default sequence PhiX174; FASTA, FASTQ, GenBank, GFF and BED files can be dropped on the window.
 
 ## Commands
 
@@ -29,14 +32,16 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 | `src/core/sequence.ts` | `Sequence` and `Gene`, `parseSequence`, complement, circular wrap, gene spans across the origin, gene levels per strand (`geneLanes`), prefix-sum composition. |
 | `src/core/fasta.ts` | `parseSequenceFile(bytes)`: FASTA, FASTQ and plain text in one pass over the bytes; `recordToSequence`. |
 | `src/core/annotation.ts` | `parseGenBank`, `parseGff`, `fileKind`: genes (and sequence) from GenBank and GFF3. |
-| `src/core/wheel.ts` | The wheel: curvature from the camera, `rimPoint`, `rimRange`, `onRim`, `spinAt` (a flick's spin as a function of time). |
+| `src/core/wheel.ts` | The wheel: curvature from the camera, `rimPoint`, `rimRange`, `onRim`, `spinAt` (a flick's spin as a function of time); what is past the viewer (`rimInFront`), the far side's reach (`rimFarReach`), the genes beside the wheel from its edge (`genesBeside`); `bendFor`, and `wheelFor` with a fitted radius. |
+| `src/core/translate.ts` | The standard genetic code; `codonAt` (amino acid and row for a base, a circle read through its join), `frameNumber`, `codingPieces`. |
+| `src/core/path.ts`, `mp4.ts` | Paths: a point, the `.genomology.json` file and its validation, the blend of a flight. The MP4 writer (from sp4cetime). |
 | `src/core/source.ts`, `overlay.ts` | Sequence on demand (`SequenceSource`, `twoBitSource`, `Windows`; not yet used by the drawing); features from other files as rings (`parseBed`). |
 | `src/core/camera.ts` | `Camera = { centre, pxPerBp, pxPerAng, roll }`, bp ↔ x, zoom about a point, true shape, limits. |
 | `src/core/lod.ts` | Level weights from the width zoom, level names, the Width presets and the heights they set. |
-| `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights. |
-| `src/core/render.ts` | `drawFrame(ctx, input)`: ruler, atoms (depth bins, sprites), ladder, blocks, genes, letters, 5′/3′ tags. Pure apart from the context and the sprite source passed in. |
+| `src/core/motion.ts` | Moving along the sequence from an anchor and the clock; van Wijk–Nuij flights; the paces as one ladder (`stepPace`); the weight of a held key (`glide`). |
+| `src/core/render.ts` | `drawFrame(ctx, input)`: ruler, atoms (depth bins, sprites), ladder, blocks, genes, letters, the amino acids' rows, 5′/3′ tags. Centres the picture in the free space and fits it (`reach`, `fittedHeight`, `fitFor`). Pure apart from the context and the sprite source passed in. |
 | `src/core/ticks.ts`, `colour.ts`, `theme.ts` | Ruler steps and labels; colour maths; `parseTheme`. |
-| `src/app/` | `App.tsx` (page, keys, opening files, hidden state), `Pane.tsx` (title pill, round buttons, dock, scale, ☰ More), `Icons.tsx`, `DnaCanvas.tsx` (frame loop, gestures, the stack, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `files.ts` (reading a dropped file), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`. |
+| `src/app/` | `App.tsx` (page, keys, opening files, hidden state), `Pane.tsx` (title pill, round buttons, dock, scale, ☰ More), `Icons.tsx`, `DnaCanvas.tsx` (frame loop, gestures, the stack, adaptive resolution), `view.ts` (controller: motion, flights, tweens), `files.ts` (reading a dropped file), `sprites.ts` (shaded balls), `HelpDialog.tsx`, `data.ts`, `paths.tsx` (the Paths player, panel and bar), `record.ts` and `videoEncode.ts` (a path recorded as MP4). |
 | `content/themes/*.json`, `content/sequences/*.json` | Themes and sequences as data, validated on load. |
 
 ## Rules
@@ -44,14 +49,15 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 1. **`src/core/` is pure TypeScript.** No React, no DOM except the canvas context (and the `SpriteSource` interface) passed into `drawFrame`. Everything there is unit-testable in Node.
 2. **Every frame is a pure function of (camera, sequence, theme, window).** Motion is an anchor plus speed × elapsed clock time; flights and tweens are functions of time. No accumulated animation state in renderers.
 3. **The geometry is the model's.** Atom positions come only from `fiber.ts` through `helix.ts`. Never hand-place atoms or "fix" a look by moving them; change the look through colour, size, shading or level of detail.
-4. **Be honest.** Say on screen when the picture is stretched; say in How to that the helix is an ideal fiber model (10 bp a turn; ~10.5 in solution). Never draw something that is not in the data (no invented genes, no hydrogens we do not have). Where a stand-in or a schematic is drawn (an N pair's atoms), say so on screen.
+4. **Be honest.** The picture may be stretched: whether it is, is said under the title when Showing is listed (the line under the scale was taken out by the owner, 18 Dec 2026; do not put it back unasked). Say in How to that the helix is an ideal fiber model (10 bp a turn; ~10.5 in solution). Never draw something that is not in the data (no invented genes, no hydrogens we do not have). Where a stand-in or a schematic is drawn (an N pair's atoms), say so on screen.
 5. **Themes are data.** A theme changes how things look, never where they are. Three themes (Dark, Bright, Colour) apply to everything.
 6. **Positions** are 0-based base-pair indices in code (unwrapped, any integer, so motion across a circular origin is smooth), shown 1-based. Convert with `bpToX`/`xToBp`, which subtract the camera centre first. Twist uses `i mod 10` so angles stay small.
 7. **Test the maths hardest.** New core code comes with tests; prefer property tests (fast-check). The helix tests check bond lengths, O3′–P links, H-bonds, handedness and periodicity: keep them passing.
 8. **Few dependencies.** Runtime: react, react-dom. Adding one needs a line in an ADR saying why.
-9. **Work on `dev`; ship versions from `main`.** Every push to `main` deploys genomology.org (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
+9. **Work on `dev`; ship versions from `main`.** (0.2.1 and what follows it are on local branches, `local-0.2.1` first, until the owner says to bring them into `dev`.) Every push to `main` deploys genomology.org (Cloudflare), so day-to-day commits go to `dev` only. A version ships when the owner says so: merge `dev` into `main`, bump the version, tag `v0.x.0`. Never push to `main` or tag without the owner's go-ahead. CI (typecheck, tests, build, 150 KB gzipped JS budget) runs on both branches.
 10. **One gesture, one action** (as in sp4cetime): a drag or wheel gesture moves *or* turns *or* zooms width *or* height, locked until it ends.
-11. **Same controls as sp4cetime.** A new control goes where sp4cetime keeps the equivalent; if it is not needed all the time, it goes in ☰ More (`Pane.tsx`).
+11. **The arrows are the same at every zoom** (owner, 18 Dec 2026): ↑ ↓, held, travel along the sequence (spin the wheel); ← → step the pace, as ◀◀ ▶▶ do. The paces are one ladder through a hold. A held key's motion glides to a stop. W and S alone zoom or fly forward and back.
+11a. **Same controls as sp4cetime.** A new control goes where sp4cetime keeps the equivalent; if it is not needed all the time, it goes in ☰ More (`Pane.tsx`).
 12. **Big sequences stay fast.** Nothing per frame, and nothing on opening, may cost more than one pass over the bases; no table as long as the sequence times more than a byte or two. A 10 MB genome is the test (`fasta.test.ts`).
 
 ## Conventions
@@ -60,7 +66,7 @@ Context for any AI assistant or human picking this project up cold. Read this fi
 - Keep `aria-label`s and keyboard controls working. Respect `prefers-reduced-motion` (flights and tweens jump).
 - UI text and docs in plain language; Canadian/British spelling is fine.
 - Licences: code Apache 2.0, docs CC BY 4.0; anything added must be compatible (MIT, BSD, Apache; data public domain or CC BY; no GPL/AGPL code). Record each new source in NOTICE and `content/**/CREDITS.md`.
-- Each change: a line under "Unreleased" in CHANGELOG.md, written for the user. Each version (when the owner ships): move those lines under the version heading, bump `package.json` (0.x.0 until the public launch), update or add an ADR for architectural changes, merge `dev` → `main`, tag `v0.x.0`.
+- Each change: a line under "Unreleased" in CHANGELOG.md, written for the user. Each version (when the owner ships): move those lines under the version heading, bump `package.json` (0.x.0 for what ships to the web until the public launch; 0.2.1, 0.2.2 … are the owner's local versions between), update or add an ADR for architectural changes, merge `dev` → `main`, tag `v0.x.0`.
 
 ## Working with the owner
 

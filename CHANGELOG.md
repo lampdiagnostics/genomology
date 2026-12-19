@@ -4,7 +4,11 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 ## Unreleased
 
-*Version 0.2.1 is local only (branch `local-0.2.1`, 18 December 2026): two drafts from the Sand built in, for the owner to inspect and refine. Not pushed, not tagged, not on genomology.org.*
+(Nothing yet. 0.2.2 starts here.)
+
+## 0.2.1 — 2026-12-18 (local only)
+
+*On the owner's Mac only (branch `local-0.2.1`): two drafts from the Sand built in, then the owner's notes from trying it. Not pushed, not tagged, not on genomology.org, which still serves 0.2.0.*
 
 - **Amino acids in six frames** (☰ More › Look, off until ticked): each codon written as the amino acid it would make by the standard genetic code, three rows above the sequence for the strand as given and three below for the other, one letter to a codon in its own colour. A stop is `*`; a codon with an N is X. A circle is read on through its join.
 - **The genes arrive before the rows go** (with the box ticked): zooming out, the genes fade in among the atoms (11 to 8.5 px a base pair), genes and rows are together down to 4, and the rows fade by 3. While both are there the row a gene is read in is banded in the gene's colour and its beam rises from that row; then a line in the gene's colour marks the strand it is on.

@@ -19,6 +19,17 @@ Stream 1 is the 0.2.0 list below. Stream 3 is "The web of life" under "On the li
 - [x] Deploy files: `wrangler.jsonc`, `public/_headers`, `robots.txt`, favicon, CI.
 - [x] Tagged `v0.1.0` in `~/genomology` (not yet pushed).
 
+## 0.2.1 — local only (18 December 2026)
+
+On the owner's Mac, branch `local-0.2.1`; not pushed. What is in it is in CHANGELOG.md and ADR 0009. Left over for 0.2.2 or later:
+
+- [ ] The six-frames draft's open questions: which genetic code (read `/transl_table` from GenBank; a list in ☰ More), the colours, the highlight, the reverse strand's numbering, a sideways phone.
+- [ ] The head-on draft's open questions: how far back; the beams; the Atoms level on the same rule; names on thin sides.
+- [ ] Tests for `reach`, `fittedHeight`, `fitFor`, `flyAlong`, the name's side; the 10 MB genome swung round, timed.
+- [ ] Paths: continue and rename a saved path; pause and flight time per point in the panel; the Download package; example paths.
+- [ ] Not yet seen: Safari, Firefox, a phone, touch, a dropped GenBank file with genes on both strands, a path on a dropped file.
+- [ ] Whether and when `local-0.2.1` joins `dev` (a push of `dev` makes a public preview address).
+
 ## 0.2.0 — live on genomology.org (17 December 2026)
 
 0.2.0 is whatever we change on `dev` between now and the launch, then the steps below, in order. The version ends when genomology.org is live. The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.

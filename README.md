@@ -6,7 +6,7 @@ Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same b
 
 It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (18 December 2026).** **0.2.1 is on the owner's Mac only** (branch `local-0.2.1`, not pushed, not on the web): amino acids in six frames, the circle seen head-on, the arrows and the paces reworked, flying with a little weight, and Paths with ▷ Play and ⏺ Record. What follows on this page describes 0.2.1; genomology.org serves 0.2.0. **Before that (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
 
 ## Using it
 
@@ -15,10 +15,12 @@ It opens quietly: five seconds of the helix drifting by with no words and no con
 **The views, from widest to closest**
 
 1. **The wheel**: the whole molecule as the rim of a circle. Every molecule is shown as a circle; one that is linear in reality is closed for viewing, with the join marked ("end · 1") and the words "linear, shown as a circle".
-2. **Genes**: see-through bars floating off the stretch that codes for them, on a faint beam; outside the wheel for one strand, inside for the other (☰ More › Look › Genes). They come in only after the Base pairs level, zooming out.
+2. **Genes**: slim solid bars floating off the stretch that codes for them, on a faint beam; outside the wheel for one strand, inside for the other (☰ More › Look › Genes), and beside the wheel when it is seen from its edge. They come in only after the Base pairs level, zooming out (sooner, among the atoms, when the amino acids are shown).
 3. **Sequence**: blocks of colour, each the mix of its bases.
 4. **Base pairs**: two backbones as cords and a rounded bar for each base.
 5. **Atoms**: every atom except hydrogen, each nucleotide in its own letter's colour (A green, C blue, G amber, T red, N grey), the letters written above and below.
+
+**Paths.** A path is a list of points, each what was on screen when it was set. ▷ Play flies it; ⏺ Record flies it with the controls hidden and saves a video. Paths are small `.genomology.json` files for the sequence they were made on, kept in this browser.
 
 **Your own files.** Drop FASTA, FASTQ, GenBank or GFF on the window (O to browse; .gz works). A 10 MB genome opens in a fraction of a second. Several sequences lie end to end, with a map of them along the top edge. A BED file dropped on what is open is laid on as a ring of its own. N, lower-case letters and ambiguity letters are handled (the last shown as N, and counted in the note on opening). Files are read in your browser and sent nowhere.
 
@@ -26,21 +28,25 @@ It opens quietly: five seconds of the helix drifting by with no words and no con
 
 | Do | How |
 | --- | --- |
-| Zoom | scroll or pinch; W nearer, S farther; the scale (bottom right) steps out |
+| Zoom | scroll or pinch; + and −; hold W nearer, S farther (on the wheel: forward and back, and on back past the whole of it); the scale (bottom right) steps out |
 | Fly at the present zoom | A left, D right, R up, F down (Shift: faster) |
-| Travel along the sequence | drag or swipe; ◀◀ ▶▶ in the dock; Space holds or moves |
-| Spin the wheel | two-finger swipe on the rim, drag, flick, or the arrow keys |
+| Travel along the sequence | drag or swipe; hold ↑ (toward 3′) or ↓; Space holds or moves |
+| The pace | ◀◀ ▶▶ in the dock, J L, or ← →: one ladder, from the fastest toward 5′ down through a hold and up to the fastest toward 3′ |
+| Spin the wheel | two-finger swipe on the rim, drag, flick, or hold ↑ ↓ |
 | Turn the view | Option + scroll or drag (sideways: about the upright axis; up and down: about the level one) |
 | Thickness / height | Shift + scroll, [ ]; T for the true shape |
 | Magnify the picture as it is | hold Z; X to come back |
 | Home | the Home button, or 0 |
+| Hide | H: the controls, then the writing too, then all back |
+| Paths | ▷ (top right, or P): make a path of points (Enter adds one), ▷ Play, ⏺ Record as an MP4 |
 
-Top left: the title (name, Beta, position, and what you choose in ☰ More › Listed under the title). Top right: Home, open a file, ☰ More. Bottom centre: the dock. Bottom right: the scale, and a line under it when the picture is stretched. Three looks: Dark, Bright, Colour.
+Top left: the title (name, Beta, position, and what you choose in ☰ More › Listed under the title). Top right: Home, open a file, ▷ Paths, ☰ More. Bottom centre: the dock. Bottom right: the scale. Three looks: Dark, Bright, Colour.
 
 ## How true it is
 
 - **Geometry**: the B-DNA fiber model of Arnott & Hukins (1972), atom for atom, for every base pair: rise 3.38 Å, twist 36°, 10 bp a turn, right-handed. DNA in water has about 10.5 bp a turn, and real DNA bends; here every pair is ideal, and How to says so.
-- **Stretching** is allowed; a line under the scale says when the picture is not in its true shape.
+- **Stretching** is allowed; whether the picture is in its true shape is said under the title when ☰ More › Listed under the title › Showing is ticked (the line under the scale was taken out in 0.2.1).
+- **Amino acids in six frames** (☰ More › Look) are read by the standard genetic code only, whatever the organism: mitochondria, *Mycoplasma* and others that use another code are not yet read by their own.
 - **The wheel** is a way to see the whole, not the molecule's shape. A linear molecule closed into a circle is marked as such.
 - **An unknown base (N)** has no atoms of its own: its grey shape is a stand-in (the atoms of an A·T pair, without the bonds between the two), and a line on screen says so whenever one is in view as atoms.
 - **PhiX174** as Illumina's reference: NC_001422.1 with five single-base differences ([content/sequences/CREDITS.md](content/sequences/CREDITS.md)). Single-stranded in the virus; shown double-stranded.
@@ -63,7 +69,7 @@ Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**,
 4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.
 5. **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox.
 
-**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). Cloudflare's builds of other branches give preview addresses but never change genomology.org.
+**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). 0.2.1 is a local version on `local-0.2.1`, not in `dev`. Cloudflare's builds of other branches give preview addresses but never change genomology.org.
 
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 
