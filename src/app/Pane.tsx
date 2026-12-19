@@ -260,12 +260,12 @@ export function Pane(p: Props) {
                 <>
                   <div><dt>W S, held</dt><dd>fly forward and back: into the wheel, and out past the whole of it</dd></div>
                   <div><dt>A D · R F, held</dt><dd>slide left and right · up and down</dd></div>
-                  <div><dt>↑ ↓, held</dt><dd>spin the wheel</dd></div>
-                  <div><dt>← →</dt><dd>its pace: a step toward 5′ or 3′, through a hold</dd></div>
                 </>
               ) : (
                 <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>
               )}
+              <div><dt>↑ ↓, held</dt><dd>{wheel ? 'spin the wheel' : 'travel along the sequence'}</dd></div>
+              <div><dt>← →</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
               <div><dt>{wheel ? 'Swipe on the rim, drag' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or flick)' : 'travel along the sequence'}</dd></div>
             </dl>
           )}

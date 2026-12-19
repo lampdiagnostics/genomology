@@ -24,8 +24,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Move</h3>
         <ul>
-          <li><b>Drag or swipe</b>: travel along the sequence (← →).</li>
-          <li><b>◀◀ ▶▶</b> (J, L): move toward 5′ or 3′.</li>
+          <li><b>Drag or swipe</b>: travel along the sequence (or hold ↑ toward 3′, ↓ toward 5′; Shift: faster).</li>
+          <li><b>◀◀ ▶▶</b> (J, L, or ← →): move toward 5′ or 3′.</li>
           <li><b>Speed</b>: ▶▶ goes a pace faster toward 3′, from 0.5 to 500,000 base pairs a second. While it is moving toward 5′, ▶▶ slows it instead, pace by pace, down to a hold, and then on toward 3′. ◀◀ is the same the other way. The pace is written beside the buttons.</li>
           <li><b>Space</b> (K): hold still or move.</li>
           <li><b>Home</b> (0): back to the start.</li>
@@ -33,7 +33,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Zoom</h3>
         <ul>
-          <li><b>Scroll or pinch</b>: closer or further (↑ ↓, or hold W and S). From closest to widest: atoms, base pairs, sequence, genes, the whole molecule as a wheel.</li>
+          <li><b>Scroll or pinch</b>: closer or further (+ −, or hold W and S). From closest to widest: atoms, base pairs, sequence, genes, the whole molecule as a wheel.</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
           <li><b>Magnify</b>: hold <b>Z</b> to enlarge the picture just as it is, about the pointer; <b>X</b> to come back. Nothing else changes: not the view, not the level of detail.</li>
           <li><b>Shift + scroll</b>, [ ]: height alone (taller or lower). <b>T</b>: back to the true shape.</li>
@@ -54,7 +54,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Fly, holding a key.</b> <b>W</b> forward, toward whatever is in the middle of the window; <b>S</b> back: out of the wheel, and on past the whole of it, which grows smaller as you back away (to an eighth). Scrolling out does the same. <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>
           <li><b>Two-finger swipe on the rim</b>: spin it the way you swipe. Your view stays where you set it.</li>
-          <li><b>↑ ↓, held</b>: spin the wheel (↑ toward 3′). <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶. <b>Drag, flick</b>: spin it too.</li>
+          <li><b>↑ ↓, held</b>: spin the wheel (↑ toward 3′). <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶; the same keys as along the straight molecule. <b>Drag, flick</b>: spin it too.</li>
           <li><b>Zoom</b> (to the next level of detail, and back to the straight molecule): scroll with the pointer off the rim (inside the wheel, say), pinch, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
           <li><b>Genes</b>: slim solid bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Seen from the wheel's edge they float beside it instead, so that they do not stand between you and the rim. Genes that overlap float at different heights, each with its name on the side nearest you. Turned, a bar hides what is behind it.</li>

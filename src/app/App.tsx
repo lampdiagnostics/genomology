@@ -17,9 +17,10 @@ import { ViewController } from './view';
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
 /** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
 const MAGNIFY_RATE = 1.3;
-/** On the wheel (the owner, 17 and 18 Dec 2026): W and S fly forward and back; A and D, R and F
- * slide the viewer sideways and up and down. ↑ and ↓, held, spin the wheel, this many px of its
- * rim a second (↑ toward 3′, as ▶▶ goes); ← and → set its pace, as ◀◀ and ▶▶ do. */
+/** The arrows, at every zoom (the owner, 18 Dec 2026): ↑ and ↓, held, spin the wheel, or carry
+ * you along the straight molecule, this many px a second (↑ toward 3′, as ▶▶ goes); ← and → set
+ * the pace, as ◀◀ and ▶▶ do. (On the wheel W and S fly forward and back; A and D, R and F slide
+ * the viewer sideways and up and down.) */
 const SPIN_RATE = 300;
 const SPIN_KEYS = ['arrowup', 'arrowdown'];
 const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
@@ -235,17 +236,12 @@ export function App() {
     let last = 0;
     const typing = (t: EventTarget | null): boolean =>
       t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
-    // The wheel in the window, enough of it to be a wheel: there the keys fly round it.
-    const onWheel = (): boolean => {
-      const w = infoRef.current?.wheel;
-      return !!w && w.rho <= 1.5 * Math.max(view.width, view.height);
-    };
     const fly = (now: number): void => {
       const dt = Math.min(0.05, (now - last) / 1000) * (fast ? 3 : 1);
       last = now;
-      const wheel = onWheel() ? infoRef.current?.wheel ?? null : null;
-      // On the wheel ↑ and ↓ spin it: the sequence goes round under the viewer, whose view stays put.
-      const spin = wheel ? (held.has('arrowup') ? 1 : 0) - (held.has('arrowdown') ? 1 : 0) : 0;
+      // ↑ and ↓ spin the wheel: the sequence goes round under the viewer, whose view stays put.
+      // Along the straight molecule the same keys carry you along it.
+      const spin = (held.has('arrowup') ? 1 : 0) - (held.has('arrowdown') ? 1 : 0);
       if (spin) view.panBy((spin * SPIN_RATE * dt) / view.pxPerBp);
       const toward = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0);
       const round = (held.has('a') ? 1 : 0) - (held.has('d') ? 1 : 0);
@@ -274,7 +270,7 @@ export function App() {
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
-      if (!(FLY_KEYS.includes(k) || (SPIN_KEYS.includes(k) && onWheel())) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k)) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
       fast = e.shiftKey;
       held.add(k);
@@ -309,7 +305,6 @@ export function App() {
       if (t && !box && !(t instanceof HTMLInputElement && t.type === 'range') && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
       if (box && e.key === ' ') return;
       if (e.metaKey || e.ctrlKey) return;
-      const fast = e.shiftKey ? 10 : 1;
       const turn = Math.PI / 12;
       if (e.altKey) {
         switch (e.key) {
@@ -323,23 +318,17 @@ export function App() {
         e.preventDefault();
         return;
       }
-      const step = Math.max(1, Math.round(24 / view.pxPerBp)) * fast;
-      // On the wheel ↑ ↓, held, spin it (the flying loop above has them), and ← → set its pace,
-      // one step a press, as ◀◀ and ▶▶ do (a key held down is one press).
-      const w = infoRef.current?.wheel;
-      if (w && w.rho <= 1.5 * Math.max(view.width, view.height)) {
-        if (e.key.startsWith('Arrow')) {
-          if (!e.repeat && e.key === 'ArrowRight') stepPace(view, 1);
-          if (!e.repeat && e.key === 'ArrowLeft') stepPace(view, -1);
-          e.preventDefault();
-          return;
-        }
+      // ↑ ↓, held, spin the wheel or travel along the straight molecule (the flying loop above
+      // has them), and ← → set the pace, one step a press, as ◀◀ and ▶▶ do (a key held down is one press).
+      if (e.key.startsWith('Arrow')) {
+        if (!e.repeat && e.key === 'ArrowRight') stepPace(view, 1);
+        if (!e.repeat && e.key === 'ArrowLeft') stepPace(view, -1);
+        e.preventDefault();
+        return;
       }
       switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
-        case 'ArrowRight': view.panBy(step); break;
-        case 'ArrowLeft': view.panBy(-step); break;
-        case 'ArrowUp': case '+': case '=': view.zoomWidthAbout(1.25, view.width / 2); break;
-        case 'ArrowDown': case '-': case '_': view.zoomWidthAbout(1 / 1.25, view.width / 2); break;
+        case '+': case '=': view.zoomWidthAbout(1.25, view.width / 2); break;
+        case '-': case '_': view.zoomWidthAbout(1 / 1.25, view.width / 2); break;
         case ']': view.zoomHeight(1.2); break;
         case '[': view.zoomHeight(1 / 1.2); break;
         case 't': view.trueShape(); break;
