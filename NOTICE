@@ -19,3 +19,6 @@ This product includes data from:
   See content/sequences/CREDITS.md.
 
 Runtime dependencies: React (MIT).
+
+The MP4 writer (src/core/mp4.ts, with its tests) and the video encoding (src/app/videoEncode.ts) are
+from sp4cetime 0.5.0 by Lamp Diagnostics (Apache 2.0), the encoding without its sound.

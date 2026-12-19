@@ -50,6 +50,13 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li>At the atoms, end-on, base pairs appear or disappear one at a time as it moves.</li>
         </ul>
 
+        <h3>Paths (presentations)</h3>
+        <ul>
+          <li><b>▷ Paths</b> (P): name a path and choose ＋ Make a path from here; what is on screen becomes START (the place, the zooms, the turn, the pace and the look). Go anywhere and press <b>Enter</b> for each next point; give a point a caption if you like; End the path keeps it.</li>
+          <li><b>▷ Play</b> (or Enter, when none is showing) flies a path from point to point by itself. Take the controls at any moment and it holds where it is; <b>Enter</b> flies back and plays on; ‹ › step a point; <b>Esc</b> ends it.</li>
+          <li><b>⏺ Record</b> plays a path with the controls hidden and records it as a video (an MP4, 30 frames a second, at most 1920 × 1080) into your Downloads, with each point's caption written in it.</li>
+          <li>A path is a small .genomology.json file for the sequence it was made on. This browser keeps yours; ⤓ downloads one, and one dropped on the window is opened. Nothing is sent anywhere.</li>
+        </ul>
         <h3>The wheel (zoomed right out)</h3>
         <ul>
           <li><b>Fly, holding a key.</b> <b>W</b> forward, toward whatever is in the middle of the window; <b>S</b> back: out of the wheel, and on past the whole of it, which grows smaller as you back away (to an eighth). Scrolling out does the same. <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>

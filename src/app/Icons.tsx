@@ -51,3 +51,7 @@ export const PlayIcon = () => (
 export const PauseIcon = () => (
   <Icon size={24}><path d="M8.5 6v12M15.5 6v12" strokeWidth={3} /></Icon>
 );
+/** Paths: play. */
+export const PathsIcon = () => (
+  <Icon><path d="M8 5.2v13.6l10.6-6.8z" /></Icon>
+);

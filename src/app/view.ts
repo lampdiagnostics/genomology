@@ -4,6 +4,7 @@
 
 import { clamp, clampCentre, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
 import { centreAt, ease, flight, flightSeconds, reanchor, type Flight, type Motion } from '../core/motion';
+import { blendPose, nearestLap, type Pose } from '../core/path';
 import { spinAt, wheelPxPerBp } from '../core/wheel';
 
 interface Tween { from: number; to: number; t0: number; dur: number }
@@ -51,6 +52,8 @@ export class ViewController {
   away = 1;
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
+  /** A path's flight to a point: all that is not the place or the width zoom, blended over the flight's own time. */
+  private poseTw: { from: Pose; to: Pose; t0: number; dur: number } | null = null;
   private rollTw: Tween | null = null;
   /** Swing about the upright axis (Atoms level), any angle: 0 side-on, a quarter turn end-on, half a turn from behind. */
   yaw = 0;
@@ -161,6 +164,20 @@ export class ViewController {
         this.changed();
       }
     }
+    if (this.poseTw) {
+      const t = (now - this.poseTw.t0) / this.poseTw.dur;
+      const v = t >= 1 ? this.poseTw.to : blendPose(this.poseTw.from, this.poseTw.to, ease(t));
+      this.pxPerAng = v.pxPerAng;
+      this.roll = v.roll;
+      this.yaw = v.yaw;
+      this.panX = v.panX;
+      this.panY = v.panY;
+      this.away = v.away;
+      if (t >= 1) {
+        this.poseTw = null;
+        this.changed();
+      }
+    }
     this.pxPerAng = this.step(this.heightTw, now, this.pxPerAng, () => (this.heightTw = null));
     this.roll = this.step(this.rollTw, now, this.roll, () => (this.rollTw = null));
     this.yaw = this.step(this.yawTw, now, this.yaw, () => (this.yawTw = null));
@@ -184,6 +201,7 @@ export class ViewController {
   /** Stops any flight where it is (a touch takes over). */
   private land(): number {
     const c = this.camera();
+    this.poseTw = null; // (a path's flight stops where it is, with the rest of it)
     if (this.fl) {
       this.fl = null;
       this.motion = reanchor(this.motion, performance.now(), c.centre);
@@ -388,6 +406,62 @@ export class ViewController {
   }
 
   get flying(): boolean {
-    return this.fl !== null;
+    return this.fl !== null || this.poseTw !== null;
+  }
+
+  /** The view as a path's point keeps it: the place as an index of the sequence itself, the zooms, the turn, the viewer's place, the pace. */
+  snapshot(): { centre: number; pxPerBp: number; pxPerAng: number; roll: number; yaw: number; panX: number; panY: number; away: number; speed: number; playing: boolean } {
+    const c = this.camera();
+    const centre = this.circular ? ((c.centre % this.length) + this.length) % this.length : c.centre;
+    return { centre, pxPerBp: c.pxPerBp, pxPerAng: c.pxPerAng, roll: c.roll, yaw: c.yaw ?? 0, panX: this.panX, panY: this.panY, away: this.away, speed: this.motion.speed, playing: this.motion.playing };
+  }
+
+  /** Fly to a path's point (the nearest way round a circle, turning the shorter way), everything
+   * arriving together; held still on the way. `seconds`: how long it takes (otherwise by how far
+   * it is, and not under a second and a half). `jump`, or reduced motion: there at once.
+   * Returns how long the flight takes, ms. */
+  flyToView(p: { centre: number; pxPerBp: number; pxPerAng: number; roll: number; yaw: number; panX: number; panY: number; away: number }, seconds?: number, jump = false): number {
+    this.land();
+    this.heightTw = null;
+    this.rollTw = null;
+    this.yawTw = null;
+    this.magnifyReset();
+    const now = performance.now();
+    const cam = this.camera(now);
+    const toCentre = clampCentre(nearestLap(cam.centre, p.centre, this.length, this.circular), this.length, this.circular);
+    const toPx = clamp(p.pxPerBp, this.minPx, MAX_PX_PER_BP);
+    const to: Pose = {
+      pxPerAng: clamp(p.pxPerAng, MIN_PX_PER_ANG, MAX_PX_PER_ANG), roll: p.roll, yaw: p.yaw,
+      panX: clamp(p.panX, -1.5 * this.width, 1.5 * this.width), panY: clamp(p.panY, -1.2 * this.height, 1.2 * this.height),
+      away: toPx <= this.minPx * 1.0001 ? clamp(p.away, 1, MOST_AWAY) : 1,
+    };
+    this.motion = reanchor(this.motion, now, cam.centre, { playing: false });
+    if (jump || reducedMotion()) {
+      this.fl = null;
+      this.poseTw = null;
+      this.pxPerBp = toPx;
+      this.pxPerAng = to.pxPerAng;
+      this.roll = to.roll;
+      this.yaw = to.yaw;
+      this.panX = to.panX;
+      this.panY = to.panY;
+      this.away = to.away;
+      this.motion = reanchor(this.motion, now, toCentre);
+      this.changed();
+      return 0;
+    }
+    const f = flight({ centre: cam.centre, span: this.width / cam.pxPerBp }, { centre: toCentre, span: this.width / toPx });
+    const dur = (seconds ?? Math.max(1.5, flightSeconds(f))) * 1000;
+    this.fl = { f, t0: now, dur, toPx, toCentre };
+    this.poseTw = { from: { pxPerAng: this.pxPerAng, roll: this.roll, yaw: this.yaw, panX: this.panX, panY: this.panY, away: this.away }, to, t0: now, dur };
+    this.changed();
+    return dur;
+  }
+
+  /** The pace and whether it is moving, set together (a path's point, on arriving). */
+  setPace(speed: number, playing: boolean): void {
+    const c = this.land();
+    this.motion = reanchor(this.motion, performance.now(), c, { speed, playing });
+    this.changed();
   }
 }

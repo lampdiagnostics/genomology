@@ -12,6 +12,8 @@ import { DEFAULT_SEQUENCE, THEMES } from './data';
 import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
+import { PathBar, PathsPanel, splitPathFiles, usePaths } from './paths';
+import type { PointLook } from '../core/path';
 import { ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
@@ -61,7 +63,17 @@ export function App() {
   /** When they began to fade in, by the frame clock (null: no fade, they are simply there). */
   const [revealedAt, setRevealedAt] = useState<number | null>(null);
   const revealedBy = useRef(0);
-  const [more, setMore] = useState(false);
+  const [more, setMoreOnly] = useState(false);
+  const [pathsOpen, setPathsOpenOnly] = useState(false);
+  // (☰ More and ▷ Paths open in the same place: one at a time.)
+  const setMore = useCallback((open: boolean | ((was: boolean) => boolean)) => {
+    setMoreOnly(open);
+    setPathsOpenOnly(false);
+  }, []);
+  const setPathsOpen = useCallback((open: boolean | ((was: boolean) => boolean)) => {
+    setPathsOpenOnly(open);
+    setMoreOnly(false);
+  }, []);
   const [help, setHelp] = useState<HelpAt | null>(null);
   const [info, setInfo] = useState<FrameInfo | null>(null);
   const infoRef = useRef(info);
@@ -127,8 +139,12 @@ export function App() {
   }, []);
 
   const openedRef = useRef(opened);
+  const pathsRef = useRef<ReturnType<typeof usePaths> | null>(null);
   openedRef.current = opened;
-  const open = useCallback(async (files: readonly File[]) => {
+  const open = useCallback(async (all: readonly File[]) => {
+    // (A path's file goes to ▷ Paths; everything else is a sequence or its labelling.)
+    const { paths: pathFiles, others: files } = splitPathFiles(all);
+    if (pathFiles.length > 0) void pathsRef.current?.openFiles(pathFiles);
     if (files.length === 0) return;
     setNote({ text: `Opening ${files.map((f) => f.name).join(', ')}…`, bad: false });
     try {
@@ -218,6 +234,46 @@ export function App() {
   }, [revealedAt]);
   /** The key or the tap that ended the quiet opening does not also hide what it brought. */
   const justRevealed = (): boolean => performance.now() - revealedBy.current < 700;
+
+  // Paths (as in sp4cetime): each point keeps the look with the view, and playing a path puts it back.
+  const look = useMemo<PointLook>(() => ({ themeId: theme.id, round: roundPref, hidden, aminoAcids, shading, atomSize, geneSides }), [theme.id, roundPref, hidden, aminoAcids, shading, atomSize, geneSides]);
+  const paths = usePaths({
+    view, seq, theme, look,
+    applyLook: (l, recording) => {
+      if (THEMES.some((t) => t.id === l.themeId)) setThemeId(l.themeId);
+      setRound(l.round);
+      setHidden(recording ? (Math.max(1, l.hidden) as Hidden) : l.hidden);
+      setAminoAcids(l.aminoAcids);
+      setShading(l.shading);
+      setAtomSize(l.atomSize);
+      setGeneSides(l.geneSides);
+      if (recording) {
+        setMoreOnly(false);
+        setPathsOpenOnly(false);
+      }
+    },
+    showControls: () => setHidden(0),
+    say: (text, bad) => setNote({ text, bad: !!bad }),
+  });
+  pathsRef.current = paths;
+  // Taking the controls while a path is flown holds it where it is (Enter plays on).
+  useEffect(() => {
+    const onCanvas = (e: Event): void => {
+      if (e.target instanceof HTMLCanvasElement) pathsRef.current?.interrupt();
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      const k = e.key.toLowerCase();
+      if ((FLY_KEYS.includes(k) || k.startsWith('arrow') || k === '+' || k === '-' || k === '=' || k === '0' || k === 'home') && !e.metaKey && !e.ctrlKey) pathsRef.current?.interrupt();
+    };
+    window.addEventListener('pointerdown', onCanvas, true);
+    window.addEventListener('wheel', onCanvas, { capture: true, passive: true });
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onCanvas, true);
+      window.removeEventListener('wheel', onCanvas, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, []);
 
   const cycleHidden = useCallback(() => { if (!justRevealed()) setHidden((h) => ((h + 1) % 3) as Hidden); }, []);
   const onTap = useCallback(() => {
@@ -350,11 +406,27 @@ export function App() {
           break;
         case 'h': cycleHidden(); break;
         case 'm': setMore((m) => !m); break;
+        case 'p': setPathsOpen((o) => !o); break;
+        case 'Enter': {
+          // Enter, as in sp4cetime: while a path is being made, it adds what is on screen; while
+          // one is showing, it plays on or holds; otherwise it plays the first of yours.
+          if (t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return;
+          const ps = pathsRef.current;
+          if (!ps) return;
+          if (ps.making) ps.add();
+          else if (ps.showing) ps.toggleAuto();
+          else {
+            const first = ps.saved.find((p) => ps.fits(p));
+            if (!first) return;
+            ps.play(first);
+          }
+          break;
+        }
         case 'o': chooseFile(); break;
         case '?': setHelp('top'); break;
         case 'PageUp': case ',': stepPart(-1); break;
         case 'PageDown': case '.': stepPart(1); break;
-        case 'Escape': setHelp(null); setMore(false); return;
+        case 'Escape': setHelp(null); setMore(false); pathsRef.current?.stop(); return;
         default: return;
       }
       e.preventDefault();
@@ -388,10 +460,12 @@ export function App() {
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} aminoAcids={aminoAcids} setAminoAcids={setAminoAcids} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
-        hidden={hidden} quiet={quiet} more={more} setMore={setMore} help={help} setHelp={setHelp}
+        hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />
+      {pathsOpen && hidden === 0 && !quiet && <PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} />}
+      <PathBar paths={paths} hidden={hidden !== 0} />
       {note && hidden === 0 && (
         <div className={`top-line${note.bad ? ' bad' : ''}`} role="status">{note.text}</div>
       )}
@@ -399,13 +473,13 @@ export function App() {
         <div className="drop-veil" aria-hidden="true">
           <div className="drop-card">
             <b>Drop to open</b>
-            <span>FASTA, FASTQ, GenBank or GFF · it stays on this computer</span>
+            <span>FASTA, FASTQ, GenBank or GFF, or a path · it stays on this computer</span>
           </div>
         </div>
       )}
       <input
         ref={fileInput} type="file" hidden multiple
-        accept=".fasta,.fa,.fna,.ffn,.fas,.fsa,.fastq,.fq,.gbk,.gb,.gbff,.genbank,.gff,.gff3,.gz,.txt,.seq"
+        accept=".fasta,.fa,.fna,.ffn,.fas,.fsa,.fastq,.fq,.gbk,.gb,.gbff,.genbank,.gff,.gff3,.gz,.txt,.seq,.json"
         onChange={(e) => {
           void open([...(e.target.files ?? [])]);
           e.target.value = '';
