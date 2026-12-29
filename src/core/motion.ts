@@ -128,3 +128,25 @@ export function glide(v: number, target: number, dt: number, weight = 1): number
   const next = target + (v - target) * Math.exp(-dt / tau);
   return target === 0 && Math.abs(next) < 0.02 ? 0 : next;
 }
+
+/** A length on its way from one value to another: where it is, is a function of the clock. */
+export interface Settle {
+  from: number;
+  to: number;
+  t0: number;
+  /** Milliseconds; 0: there at once. */
+  dur: number;
+}
+
+/** Where a settling length is at `nowMs`: `from` until it starts, eased, `to` from its end on. */
+export function settleAt(s: Settle, nowMs: number): number {
+  if (s.dur <= 0 || nowMs >= s.t0 + s.dur) return s.to;
+  return s.from + (s.to - s.from) * ease((nowMs - s.t0) / s.dur);
+}
+
+/** Sent toward a new value from wherever it is now, so that it never jumps. Asked for the value
+ * it is already bound for, it is left as it is. */
+export function settleToward(s: Settle, to: number, nowMs: number, dur: number): Settle {
+  if (Math.abs(to - s.to) < 0.5) return s;
+  return { from: settleAt(s, nowMs), to, t0: nowMs, dur };
+}

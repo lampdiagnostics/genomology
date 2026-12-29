@@ -34,7 +34,7 @@ export type Hidden = 0 | 1 | 2;
 
 /** The opening (the owner, 17 Dec 2026, as in sp4cetime): the helix alone, drifting by, no words and no
  * controls, for this long; then they fade in together. */
-const QUIET_OPENING_MS = 5000;
+const QUIET_OPENING_MS = 3000;
 /** A link that opens on something of its own is not given the quiet opening (as in sp4cetime). */
 const plainOpening = (): boolean => typeof window !== 'undefined' && !window.location.search;
 /** Where ? How to opens. */
@@ -53,7 +53,8 @@ export function App() {
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [shading, setShading] = useState(true);
-  const [aminoAcids, setAminoAcids] = useState(false);
+  /** The amino acids' rows are always there (the owner, 29 December 2026): there is no tick box. */
+  const aminoAcids = true;
   const [hints, setHints] = useState(false);
   const [geneSides, setGeneSides] = useState<'strand' | 'outside'>('strand');
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
@@ -204,7 +205,7 @@ export function App() {
     };
   }, [open]);
 
-  // The opening: for five seconds the picture alone; then the controls and the words fade in
+  // The opening: for three seconds the picture alone; then the controls and the words fade in
   // together. A key or a press brings them at once (and does nothing else to what is hidden).
   const revealRef = useRef<() => void>(() => {});
   revealRef.current = () => {
@@ -243,7 +244,6 @@ export function App() {
       if (THEMES.some((t) => t.id === l.themeId)) setThemeId(l.themeId);
       setRound(l.round);
       setHidden(recording ? (Math.max(1, l.hidden) as Hidden) : l.hidden);
-      setAminoAcids(l.aminoAcids);
       setShading(l.shading);
       setAtomSize(l.atomSize);
       setGeneSides(l.geneSides);
@@ -459,7 +459,7 @@ export function App() {
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} aminoAcids={aminoAcids} setAminoAcids={setAminoAcids} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

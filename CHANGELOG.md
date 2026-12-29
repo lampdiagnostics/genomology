@@ -10,6 +10,9 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- **The amino acids are always there:** the six rows of amino acids show at the letters without being asked for, and the tick box in ☰ More › Look is gone. (A path made in 0.2.1 with the rows off now plays with them on.)
+- **A shorter quiet opening:** three seconds of the helix alone before the words and the controls fade in (it was five). A key or a press still brings them at once.
+- **No jump as the words arrive:** the molecule used to shift as the title and the dock came on screen; now it glides to its place over the same 1.2 seconds as they fade in. The same when the lines listed under the title change. (With reduced motion it is in place at once.)
 - **? How to is true again in three places:** "Stretched?" no longer points to a line under the scale (it was taken out in 0.2.1) and says where the shape is given: ☰ More › Listed under the title › Showing. "Privacy" says that paths you make are kept in your own browser and sent nowhere, and that nothing else is stored (it said "nothing stored"). "First public version" is now "A public beta".
 
 ## 0.2.1 — 2026-12-18 (local only)

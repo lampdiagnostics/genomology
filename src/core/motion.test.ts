@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { centreAt, flight, glide, GLIDE_DOWN, PACES, stepPace, type Motion } from './motion';
+import { centreAt, flight, glide, GLIDE_DOWN, PACES, settleAt, settleToward, stepPace, type Motion } from './motion';
 
 describe('motion', () => {
   const m: Motion = { anchor: 100, anchorMs: 0, speed: 20, playing: true };
@@ -107,5 +107,30 @@ describe('the glide of a held key', () => {
   it('with reduced motion there is no glide', () => {
     expect(glide(1, 0, 1 / 60, 0)).toBe(0);
     expect(glide(0, -3, 1 / 60, 0)).toBe(-3);
+  });
+
+  it('a settling length starts where it was, ends where it was sent, and stays between', () => {
+    fc.assert(fc.property(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (from, to, u) => {
+      const s = { from, to, t0: 1000, dur: 1200 };
+      expect(settleAt(s, 1000)).toBeCloseTo(from, 9);
+      expect(settleAt(s, 2200)).toBe(to);
+      expect(settleAt(s, 9999)).toBe(to);
+      const v = settleAt(s, 1000 + u * 1200);
+      expect(v).toBeGreaterThanOrEqual(Math.min(from, to) - 1e-9);
+      expect(v).toBeLessThanOrEqual(Math.max(from, to) + 1e-9);
+    }));
+  });
+
+  it('sent somewhere new part of the way there, it does not jump', () => {
+    fc.assert(fc.property(fc.double({ min: 0, max: 300, noNaN: true }), fc.double({ min: 0, max: 300, noNaN: true }), fc.double({ min: 0, max: 300, noNaN: true }), fc.double({ min: 0, max: 1500, noNaN: true }), (a, b, c, dt) => {
+      const s = { from: a, to: b, t0: 0, dur: 1200 };
+      const next = settleToward(s, c, dt, 1200);
+      expect(settleAt(next, dt)).toBeCloseTo(settleAt(s, dt), 9);
+      expect(settleAt(next, dt + 1200)).toBe(Math.abs(c - b) < 0.5 ? b : c);
+    }));
+  });
+
+  it('with no time to take (reduced motion) it is there at once', () => {
+    expect(settleAt(settleToward({ from: 92, to: 92, t0: 0, dur: 0 }, 60, 10, 0), 10)).toBe(60);
   });
 });

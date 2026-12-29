@@ -10,7 +10,7 @@ It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every 
 
 ## Using it
 
-It opens quietly: five seconds of the helix drifting by with no words and no controls, then they fade in (a key or a press brings them at once).
+It opens quietly: three seconds of the helix drifting by with no words and no controls, then they fade in (a key or a press brings them at once).
 
 **The views, from widest to closest**
 
@@ -46,7 +46,7 @@ Top left: the title (name, Beta, position, and what you choose in ☰ More › L
 
 - **Geometry**: the B-DNA fiber model of Arnott & Hukins (1972), atom for atom, for every base pair: rise 3.38 Å, twist 36°, 10 bp a turn, right-handed. DNA in water has about 10.5 bp a turn, and real DNA bends; here every pair is ideal, and How to says so.
 - **Stretching** is allowed; whether the picture is in its true shape is said under the title when ☰ More › Listed under the title › Showing is ticked (the line under the scale was taken out in 0.2.1).
-- **Amino acids in six frames** (☰ More › Look) are read by the standard genetic code only, whatever the organism: mitochondria, *Mycoplasma* and others that use another code are not yet read by their own.
+- **Amino acids in six frames** (always shown at the letters; no tick box since 0.3.0) are read by the standard genetic code only, whatever the organism: mitochondria, *Mycoplasma* and others that use another code are not yet read by their own.
 - **The wheel** is a way to see the whole, not the molecule's shape. A linear molecule closed into a circle is marked as such.
 - **An unknown base (N)** has no atoms of its own: its grey shape is a stand-in (the atoms of an A·T pair, without the bonds between the two), and a line on screen says so whenever one is in view as atoms.
 - **PhiX174** as Illumina's reference: NC_001422.1 with five single-base differences ([content/sequences/CREDITS.md](content/sequences/CREDITS.md)). Single-stranded in the virus; shown double-stranded.

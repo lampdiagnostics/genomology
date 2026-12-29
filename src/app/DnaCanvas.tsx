@@ -8,6 +8,7 @@
 
 import { useEffect, useRef } from 'react';
 import { levels } from '../core/lod';
+import { settleAt, settleToward, type Settle } from '../core/motion';
 import { drawFrame, fitFor, GENE_FONT, SAFE_BOTTOM, SAFE_TOP, type FrameInfo, type PartHit } from '../core/render';
 import type { Composition, Sequence } from '../core/sequence';
 import { P_RADIUS } from '../core/helix';
@@ -69,8 +70,11 @@ export function DnaCanvas(props: Props) {
     // For the fade-in of the labels after the quiet opening: the same frame without them.
     let bare: HTMLCanvasElement | null = null;
     let measured = -1e9;
-    let safeTop = SAFE_TOP;
-    let safeBottom = SAFE_BOTTOM;
+    // Each edge of the free space settles to what is measured (a function of the clock), so that
+    // the picture glides when the title and the dock arrive, and does not jump.
+    let topS: Settle = { from: SAFE_TOP, to: SAFE_TOP, t0: 0, dur: 0 };
+    let bottomS: Settle = { from: SAFE_BOTTOM, to: SAFE_BOTTOM, t0: 0, dur: 0 };
+    let drawn = false;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       const t0 = performance.now();
@@ -89,9 +93,14 @@ export function DnaCanvas(props: Props) {
         const box = canvas.getBoundingClientRect();
         const title = canvas.parentElement?.querySelector('.title-pill')?.getBoundingClientRect();
         const dock = canvas.parentElement?.querySelector('.dock')?.getBoundingClientRect();
-        if (title) safeTop = Math.max(0, title.bottom - box.top) + 10;
-        if (dock) safeBottom = Math.max(0, box.bottom - dock.top) + 10;
+        // (At once on the first frame, where they are there from the start, and with reduced motion.)
+        const dur = !drawn || matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : REVEAL_MS;
+        if (title) topS = settleToward(topS, Math.max(0, title.bottom - box.top) + 10, t0, dur);
+        if (dock) bottomS = settleToward(bottomS, Math.max(0, box.bottom - dock.top) + 10, t0, dur);
       }
+      drawn = true;
+      const safeTop = settleAt(topS, t0);
+      const safeBottom = settleAt(bottomS, t0);
       // Fitting: the picture is drawn smaller, as into a larger window, where it would not
       // otherwise fit; the wheel is made smaller where its genes would not fit round it.
       const fit = fitFor({ width: w, height: h, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, safeTop, safeBottom });
