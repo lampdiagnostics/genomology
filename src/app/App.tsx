@@ -374,6 +374,17 @@ export function App() {
     };
   }, [view]);
 
+  // A sideways swipe anywhere on the page (over the title, the dock or a menu as much as over the
+  // molecule) is the app's, never the browser's: the browser would take it to go back a page or
+  // to the next tab (the owner, 29 Dec 2026). Nothing in the app scrolls sideways, so nothing is lost.
+  useEffect(() => {
+    const sideways = (e: WheelEvent): void => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault();
+    };
+    window.addEventListener('wheel', sideways, { capture: true, passive: false });
+    return () => window.removeEventListener('wheel', sideways, true);
+  }, []);
+
   // Keys. Option (Alt) is the one key that turns; no letter is bound with Command or Ctrl.
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {

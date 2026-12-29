@@ -17,7 +17,8 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+/* (A sideways swipe at the page's edge is not the browser's to take: no going back a page, no rubber band.) */
+html, body, #root { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
 html, body { background: #000; color-scheme: dark; }
 body { font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 

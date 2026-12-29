@@ -10,6 +10,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- **A sideways swipe stays in the app:** swiping sideways no longer lets the browser go back a page or over to the next tab, wherever the pointer is (it could when the pointer was over the title, the dock or a menu, and at the page's edge).
 - **Option + the arrows turn smoothly:** held, they turn the view steadily (about 60° a second; F: three times as fast), picking up and gliding to a stop as flying does. They used to go in steps of 15°, which stuttered with the key held.
 - **The controls, set again** (they are the same at every zoom):
   - **Scroll travels:** a plain scroll moves you along the sequence, and spins the wheel wherever the pointer is; up and right are forward (toward 3′), down and left are back. It no longer zooms. **The arrows, held, do the same:** ↑ and → forward, ↓ and ← back (← → used to step the pace; J, L and ◀◀ ▶▶ do that).
