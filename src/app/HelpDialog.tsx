@@ -94,15 +94,15 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Ideal B-DNA</b> (Arnott &amp; Hukins 1972): 3.38 Å a pair, 10 pairs a turn. Real DNA has about 10.5, and bends.</li>
           <li><b>Atoms</b>: no hydrogens; balls smaller than real atoms (☰ More › Atom size).</li>
           <li><b>The wheel</b> is a way to see the whole, not the molecule's shape.</li>
-          <li><b>Stretched?</b> A line under the scale says so.</li>
+          <li><b>Stretched?</b> ☰ More › Listed under the title › Showing says whether the picture is in its true shape.</li>
           <li><b>PhiX174</b>: Illumina's reference; {PHIX_DIFFERENCES.length} bases differ from NC_001422.1 ({PHIX_DIFFERENCES.map((d) => `${d.pos} ${d.refseq}→${d.illumina}`).join(', ')}). Drawn double-stranded; the virus carries one strand.</li>
           <li><b>Your files</b>: other letters become N; always shown as a circle: where a file says linear, the join of end and start is marked; reads are not assembled (first 5,000 shown).</li>
         </ul>
 
         <h3 id="about-beta">About this beta</h3>
         <ul>
-          <li><b>First public version.</b> It works, it is not finished, it will change.</li>
-          <li><b>Privacy</b>: no cookies, no accounts, nothing stored. Page views are counted without identifying anyone (Cloudflare Web Analytics).</li>
+          <li><b>A public beta.</b> It works, it is not finished, it will change.</li>
+          <li><b>Privacy</b>: no cookies, no accounts. Paths you make are kept in your own browser and sent nowhere; nothing else is stored. Page views are counted without identifying anyone (Cloudflare Web Analytics).</li>
           <li><b>Write to us</b>: <a href="mailto:hello@genomology.org">hello@genomology.org</a>.</li>
           <li><b>Open source</b>: <a href="https://github.com/lampdiagnostics/genomology" target="_blank" rel="noreferrer">github.com/lampdiagnostics/genomology</a>.</li>
         </ul>

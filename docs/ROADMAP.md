@@ -19,6 +19,15 @@ Stream 1 is the 0.2.0 list below. Stream 3 is "The web of life" under "On the li
 - [x] Deploy files: `wrangler.jsonc`, `public/_headers`, `robots.txt`, favicon, CI.
 - [x] Tagged `v0.1.0` in `~/genomology` (not yet pushed).
 
+## 0.3.0 — local, for the web (29 December 2026)
+
+On the owner's Mac, branch `local-0.3.0` (off `local-0.2.1`); not pushed. It is 0.2.1 below with ? How to corrected (CHANGELOG.md). (The list further down headed "0.3.0 — your own sequences" was written before this number was used; what is left of it moves to a later version.)
+
+- [x] `package.json` 0.3.0; the changelog; README, DECISIONS, CLAUDE.md and this page.
+- [ ] The owner's last look in the browser (`npm run dev`), and any changes from it.
+- [ ] On the owner's word: `local-0.3.0` into `dev`; push `dev` (CI's first run; a preview address); `dev` into `main`, tag `v0.3.0`, push `main` (this deploys genomology.org).
+- [ ] After it is live: the documents say so; the leftovers below (0.2.1) carry on.
+
 ## 0.2.1 — local only (18 December 2026)
 
 On the owner's Mac, branch `local-0.2.1`; not pushed. What is in it is in CHANGELOG.md and ADR 0009. Left over for 0.2.2 or later:
@@ -54,7 +63,7 @@ On the owner's Mac, branch `local-0.2.1`; not pushed. What is in it is in CHANGE
 8. [ ] **Check the live site** on genomology.org and through each redirect (.com, .ai, .io, www), on a laptop and a phone. (Checked in the Claude Browser on 17 Dec 2026: the site, `www`, and all three redirects with their paths. Still to do by the owner: a phone, Safari, Firefox; a test message to hello@genomology.org.)
 9. [ ] **Announce** to a small group alongside sp4cetime (link from sp4cetime's About, and the other way), with a short recording.
 
-## 0.3.0 — your own sequences
+## Later (was planned as 0.3.0) — your own sequences
 
 - [x] Open a FASTA or FASTQ file by dropping it (done in 0.2.0).
 - [x] GenBank and GFF annotation by dropping the file (done in 0.2.0).

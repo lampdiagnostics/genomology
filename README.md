@@ -6,7 +6,7 @@ Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same b
 
 It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (18 December 2026).** **0.2.1 is on the owner's Mac only** (branch `local-0.2.1`, not pushed, not on the web): amino acids in six frames, the circle seen head-on, the arrows and the paces reworked, flying with a little weight, and Paths with ▷ Play and ⏺ Record. What follows on this page describes 0.2.1; genomology.org serves 0.2.0. **Before that (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (29 December 2026).** **0.3.0 is on the owner's Mac** (branch `local-0.3.0`, not pushed, not tagged, not on the web), for a last look before it goes to genomology.org: all of 0.2.1 (18 December 2026, never on the web: amino acids in six frames, the circle seen head-on, the arrows and the paces reworked, flying with a little weight, and Paths with ▷ Play and ⏺ Record) and three lines of ? How to made true again. What follows on this page describes 0.3.0; genomology.org serves 0.2.0. **Before that (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
 
 ## Using it
 
@@ -69,7 +69,7 @@ Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**,
 4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.
 5. **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox.
 
-**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). 0.2.1 is a local version on `local-0.2.1`, not in `dev`. Cloudflare's builds of other branches give preview addresses but never change genomology.org.
+**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). 0.3.0 is on `local-0.3.0` (off `local-0.2.1`), not yet in `dev`: it joins `dev`, then `main`, on the owner's word. Cloudflare's builds of other branches give preview addresses but never change genomology.org.
 
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 

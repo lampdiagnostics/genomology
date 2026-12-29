@@ -4,7 +4,13 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 ## Unreleased
 
-(Nothing yet. 0.2.2 starts here.)
+(Nothing yet.)
+
+## 0.3.0 — 2026-12-29 (local; not yet on genomology.org)
+
+*The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
+
+- **? How to is true again in three places:** "Stretched?" no longer points to a line under the scale (it was taken out in 0.2.1) and says where the shape is given: ☰ More › Listed under the title › Showing. "Privacy" says that paths you make are kept in your own browser and sent nowhere, and that nothing else is stored (it said "nothing stored"). "First public version" is now "A public beta".
 
 ## 0.2.1 — 2026-12-18 (local only)
 

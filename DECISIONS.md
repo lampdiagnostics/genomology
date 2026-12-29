@@ -1,8 +1,8 @@
 # Decisions
 
-What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 released and live on genomology.org, 17 December 2026; 0.2.1 local only, 18 December 2026.
+What was decided, why, and where it lives. Architectural decisions have full records in [docs/adr/](docs/adr/). Status: 0.1.0 released, 3 November 2026; 0.2.0 released and live on genomology.org, 17 December 2026; 0.2.1 local only, 18 December 2026; 0.3.0 local, for the owner's last look before the web, 29 December 2026.
 
-## 0. Where it stands (18 December 2026)
+## 0. Where it stands (29 December 2026)
 
 **Read this first. Where a line further down disagrees, this section is the later decision.** The owner's words for each are quoted in the ADRs named.
 
@@ -14,6 +14,7 @@ What was decided, why, and where it lives. Architectural decisions have full rec
 
 | Decision (owner) | Detail | Record |
 | --- | --- | --- |
+| 0.3.0, locally first (29 Dec) | Asked "Any fixes to be done first?" before 0.2.1 goes to the web, the owner was given a draft in the Sand (`sand/genomology/2026-12-28-0-2-1-for-the-web-r1/`), and then: "Ship as 0.3.0 locally first - I will review one last time in the browser, make any changes, then we will push to GitHub/CloudFlare." So: branch `local-0.3.0` off `local-0.2.1` (`33ca09b`); `package.json` 0.3.0; three lines of ? How to corrected (Stretched?, Privacy, "A public beta"). Not merged into `dev` or `main`, not tagged, not pushed: those wait for the owner's word after the review. "Nothing stored" in About this beta is amended: paths are kept in the browser, and How to says so. | CHANGELOG |
 | 0.2.1, local only (18 Dec) | "Integrate the 'Six reading frames' and 'Genomology circle-view rendering' mock-ups in the Sand, into a new local-only version 0.2.1 that I can inspect and refine." Built from `sand/genomology/2026-12-17-six-frames-r7/` and `2026-12-18-head-on-circle-r9/` (neither marked locked; the owner's word was taken as the approval) on branch `local-0.2.1`, off `dev` at `fbb09a8`; then the owner's notes from the local website, a commit each. Closed on the owner's word: "commit 0.2.1 (local only). I'll start 0.2.2 in the next chat." Not pushed, not tagged, not merged into `dev`. Each draft's folder has a `BUILT.md`. | 0009, CHANGELOG |
 | Amino acids in six frames (17 to 18 Dec) | A tick box in ☰ More › Look, off until ticked. The standard genetic code for everything; a circle read on through its join. With it ticked the genes arrive among the atoms (11 to 8.5 px a base pair) and the rows go between 4 and 3. The draft's thirteen open questions (which code, the colours, the highlight, the reverse strand's numbering …) are not yet answered: the build takes the draft's own answer to each. | 0009 |
 | The view centres and fits (17 Dec) | For the whole app: the straight molecule and all drawn with it sit in the middle of the free space between the title and the dock; where it will not fit it is made shorter, then the whole picture smaller; the whole wheel with its genes stands clear of every edge. While the molecule bends into the wheel its ends still run off the bottom corners. | 0009 |
