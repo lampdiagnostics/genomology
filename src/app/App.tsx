@@ -22,7 +22,9 @@ const FLY_KEYS = ['w', 'a', 's', 'd', 'f', 'z', 'x'];
  * you along the straight molecule, this many px a second (↑ toward 3′, as ▶▶ goes); ← and → set
  * the pace, as ◀◀ and ▶▶ do. With Shift, ↑ and ↓ zoom. */
 const SPIN_RATE = 300;
-const SPIN_KEYS = ['arrowup', 'arrowdown'];
+const SPIN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+/** (With Shift, ↑ and ↓ zoom.) */
+const ZOOM_KEYS = ['arrowup', 'arrowdown'];
 /** Option + an arrow, held, turns the view at this rate, radians a second (F: three times),
  * picking up and gliding to a stop as flying does (the owner, 29 Dec 2026: it went in steps of 15°). */
 const TURN_RATE = 1.1;
@@ -55,6 +57,10 @@ export function App() {
   const round = roundPref && !phone;
   const [atomSize, setAtomSize] = useState(ATOM_SIZE_DEFAULT);
   const [shading, setShading] = useState(true);
+  /** The molecule shown upright, top to bottom (☰ More › Look); lying across the window unless ticked. */
+  const [upright, setUpright] = useState(false);
+  const uprightRef = useRef(upright);
+  uprightRef.current = upright;
   /** The amino acids' rows are always there (the owner, 29 December 2026): there is no tick box. */
   const aminoAcids = true;
   const [hints, setHints] = useState(false);
@@ -307,7 +313,8 @@ export function App() {
       last = now;
       const fast = held.has('f');
       const want = (plus: string, minus: string): number => ((held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0)) * (fast ? 3 : 1);
-      vel.spin = glide(vel.spin, want('arrowup', 'arrowdown'), dt, weight);
+      // (Up and right are forward, down and left are back.)
+      vel.spin = glide(vel.spin, Math.max(-3, Math.min(3, want('arrowup', 'arrowdown') + want('arrowright', 'arrowleft'))), dt, weight);
       vel.zoom = glide(vel.zoom, want('zoom:arrowup', 'zoom:arrowdown'), dt, weight);
       vel.near = glide(vel.near, want('z', 'x'), dt, weight);
       vel.round = glide(vel.round, want('a', 'd'), dt, weight);
@@ -325,8 +332,11 @@ export function App() {
       if (near) view.flyNear(Math.exp(FLY_ZOOM * near * dt), infoRef.current?.wheel ? MOST_AWAY : 2);
       // W A S D: the viewer moves, and the picture the other way; nothing turns or travels.
       const px = (FLY_SPEED * dt) / view.mag;
-      if (round) view.flyBy(-round * px, 0);
-      if (up) view.flyBy(0, -up * px);
+      // (Upright, the picture is turned a quarter: across the window is up the picture.)
+      if (round || up) {
+        const [mx, my] = uprightRef.current ? [-up * px, round * px] : [-round * px, -up * px];
+        view.flyBy(mx, my);
+      }
       // Option + the arrows turn the view: about the level axis and about the upright one.
       if (tilt) view.rollBy(tilt * TURN_RATE * dt);
       if (swing) view.yawBy(swing * TURN_RATE * dt);
@@ -335,7 +345,7 @@ export function App() {
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
       const turning = e.altKey && TURN_KEYS.includes(k);
-      const zooming = e.shiftKey && !e.altKey && SPIN_KEYS.includes(k);
+      const zooming = e.shiftKey && !e.altKey && ZOOM_KEYS.includes(k);
       if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k) || turning) || e.metaKey || e.ctrlKey || (e.altKey && !turning) || typing(e.target)) return;
       e.preventDefault();
       held.add(turning ? `turn:${k}` : zooming ? `zoom:${k}` : k);
@@ -350,7 +360,7 @@ export function App() {
       held.delete(`turn:${k}`);
       held.delete(`zoom:${k}`);
       if (e.key === 'Alt') for (const t of TURN_KEYS) held.delete(`turn:${t}`);
-      if (e.key === 'Shift') for (const t of SPIN_KEYS) held.delete(`zoom:${t}`);
+      if (e.key === 'Shift') for (const t of ZOOM_KEYS) held.delete(`zoom:${t}`);
     };
     const drop = (): void => held.clear();
     window.addEventListener('keydown', down);
@@ -382,8 +392,6 @@ export function App() {
       // ↑ ↓, held, spin the wheel or travel along the straight molecule (the flying loop above
       // has them), and ← → set the pace, one step a press, as ◀◀ and ▶▶ do (a key held down is one press).
       if (e.key.startsWith('Arrow')) {
-        if (!e.repeat && e.key === 'ArrowRight') stepPace(view, 1);
-        if (!e.repeat && e.key === 'ArrowLeft') stepPace(view, -1);
         e.preventDefault();
         return;
       }
@@ -449,13 +457,13 @@ export function App() {
     <div className={`page theme-${theme.id}${phone ? ' phone' : ''}${revealedAt !== null ? ' revealing' : ''}`} style={style}>
       <DnaCanvas
         view={view} seq={seq} comp={comp} theme={theme}
-        round={round} labels={hidden < 2} labelsFrom={revealedAt} atomSize={atomSize} shading={shading} aminoAcids={aminoAcids} geneSides={geneSides}
+        round={round} labels={hidden < 2} labelsFrom={revealedAt} atomSize={atomSize} shading={shading} aminoAcids={aminoAcids} upright={upright} geneSides={geneSides}
         onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

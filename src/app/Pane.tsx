@@ -75,6 +75,8 @@ interface Props {
   setAtomSize: (a: number) => void;
   shading: boolean;
   setShading: (s: boolean) => void;
+  upright: boolean;
+  setUpright: (u: boolean) => void;
   hints: boolean;
   setHints: (h: boolean) => void;
   listed: ReadonlySet<InfoKey>;
@@ -250,9 +252,9 @@ export function Pane(p: Props) {
           )}
           {!phone && p.hints && (
             <dl className="hints" aria-label="What the controls do here">
-              <div><dt>Scroll</dt><dd>{wheel ? 'spin the wheel: up is forward' : 'travel along the sequence: up is forward'}</dd></div>
-              <div><dt>↑ ↓, held</dt><dd>the same by the keys</dd></div>
-              <div><dt>← →</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
+              <div><dt>Scroll</dt><dd>{wheel ? 'spin the wheel: up and right are forward' : 'travel along the sequence: up and right are forward'}</dd></div>
+              <div><dt>↑ → and ↓ ←, held</dt><dd>the same by the keys: forward and back</dd></div>
+              <div><dt>J, L</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
               <div><dt>Shift + scroll, Shift + ↑ ↓</dt><dd>zoom out and in (pinch, + −)</dd></div>
               <div><dt>Click and drag, W A S D</dt><dd>{wheel ? 'move the wheel about the window' : 'move the molecule about the window'}</dd></div>
               <div><dt>Z, X</dt><dd>nearer and farther: the picture as it is</dd></div>
@@ -332,6 +334,9 @@ export function Pane(p: Props) {
               </label>
               <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
                 <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
+              </label>
+              <label className="check" title="Show the molecule from the top of the window to the bottom, its start at the top; the writing stays level">
+                <input type="checkbox" checked={p.upright} onChange={(e) => p.setUpright(e.target.checked)} /> Upright (top to bottom)
               </label>
 
 

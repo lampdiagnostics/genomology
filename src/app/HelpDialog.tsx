@@ -24,8 +24,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Move along the sequence</h3>
         <ul>
-          <li><b>Scroll</b>: travel along the sequence; up is forward, toward 3′. (Or hold ↑ toward 3′, ↓ toward 5′.)</li>
-          <li><b>◀◀ ▶▶</b> (J, L, or ← →): move toward 5′ or 3′ by itself.</li>
+          <li><b>Scroll</b>: travel along the sequence; up and right are forward (toward 3′), down and left are back. The arrows, held, do the same: ↑ → forward, ↓ ← back.</li>
+          <li><b>◀◀ ▶▶</b> (J, L): move toward 5′ or 3′ by itself.</li>
           <li><b>Speed</b>: ▶▶ goes a pace faster toward 3′, from 0.5 to 500,000 base pairs a second. While it is moving toward 5′, ▶▶ slows it instead, pace by pace, down to a hold, and then on toward 3′. ◀◀ is the same the other way. The pace is written beside the buttons.</li>
           <li><b>Space</b> (K): hold still or move.</li>
           <li><b>Home</b> (0): back to the start.</li>
@@ -33,7 +33,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Move the molecule about the window</h3>
         <ul>
-          <li><b>Click and drag</b>: take hold of the molecule and put it anywhere in the window.</li>
+          <li><b>Click and drag</b>: take hold of the molecule and put it anywhere in the window. It cannot be put right out of it: at the letters it can go up or down until it has left from between its two rows of letters, which stay in the window, one beside the other at that edge.</li>
           <li><b>W A S D</b>, held: the same by the keyboard. You move up, left, down and right, and the picture goes the other way. Let go and it glides to a stop.</li>
           <li><b>Z, X</b>, held: nearer and farther. The picture grows or shrinks just as it is (to eight times; to half, or from the wheel to an eighth): its shape and its level of detail do not change.</li>
           <li><b>F</b>, held with any of these or with the arrows: three times as fast.</li>
@@ -44,6 +44,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Shift + scroll</b>, <b>Shift + ↑ ↓</b>, pinch, + −: out to the genes and the whole molecule as a wheel, and back in. From closest to widest: atoms, base pairs, sequence, genes, the wheel.</li>
           <li><b>No closer than the opening view</b>, and nothing stretches the molecule: it is never drawn out of shape there.</li>
+          <li><b>The place you set out from stays in the middle</b> as you zoom out, and is the top of the wheel when the molecule has closed into one.</li>
+          <li><b>Upright</b> (☰ More › Look): the molecule from the top of the window to the bottom, its start at the top, with the writing still level. (A gene's name runs along its bar.)</li>
           <li><b>Amino acids</b>: at the opening view only the sequence's own letters are written; the amino acids' rows come in as soon as you begin to zoom out.</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
         </ul>
@@ -67,7 +69,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         </ul>
         <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Scroll</b>, wherever the pointer is: spin it; up is forward, toward 3′. <b>↑ ↓, held</b>: the same. <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶.</li>
+          <li><b>Scroll</b>, wherever the pointer is: spin it; up is forward, toward 3′. <b>The arrows, held</b>: the same (↑ → forward, ↓ ← back). ◀◀ ▶▶ (J, L): its pace.</li>
           <li><b>Click and drag</b>, or <b>W A S D</b>: take hold of the wheel and move it about the window, to bring any part of it to the middle. <b>Z, X</b>: nearer and farther, the wheel just as it is. <b>Home</b> puts it back. (On a touch screen: a finger off the rim moves it; on the rim it spins it, and a flick spins it on.)</li>
           <li><b>Zoom</b> (to the next level of detail, and back to the straight molecule): Shift + scroll, Shift + ↑ ↓, pinch, + and −. Scrolling out past the whole wheel backs away from it.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>

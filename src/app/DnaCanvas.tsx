@@ -29,6 +29,8 @@ interface Props {
   atomSize: number;
   shading: boolean;
   aminoAcids: boolean;
+  /** The molecule shown upright, top to bottom. */
+  upright: boolean;
   geneSides: 'strand' | 'outside';
   /** A click on one of a file's sequences, when zoomed out far enough to tell them apart. */
   onPick: (index: number) => void;
@@ -86,6 +88,10 @@ export function DnaCanvas(props: Props) {
         canvas.height = Math.round(h * dpr);
       }
       const p = live.current;
+      // Upright, the picture is laid out as always, in a window as wide as this one is tall, and
+      // turned a quarter (render.ts): `lw` and `lh` are that window's width and height.
+      const lw = p.upright ? h : w;
+      const lh = p.upright ? w : h;
       // The free space, top to bottom: from under the title (however many lines it has) to over
       // the dock. Measured a few times a second while they are on screen; kept while they are hidden.
       if (t0 - measured > 200) {
@@ -99,16 +105,17 @@ export function DnaCanvas(props: Props) {
         if (dock) bottomS = settleToward(bottomS, Math.max(0, box.bottom - dock.top) + 10, t0, dur);
       }
       drawn = true;
-      const safeTop = settleAt(topS, t0);
-      const safeBottom = settleAt(bottomS, t0);
+      // (Upright, the title and the dock lie across the molecule's ends, not beside it.)
+      const safeTop = p.upright ? 12 : settleAt(topS, t0);
+      const safeBottom = p.upright ? 12 : settleAt(bottomS, t0);
       // Fitting: the picture is drawn smaller, as into a larger window, where it would not
       // otherwise fit; the wheel is made smaller where its genes would not fit round it.
-      const fit = fitFor({ width: w, height: h, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, openPx: view.maxPx, safeTop, safeBottom });
+      const fit = fitFor({ width: lw, height: lh, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, openPx: view.maxPx, safeTop, safeBottom });
       const f = fit.scale;
       view.fit = f;
-      view.width = w / f;
-      view.height = h / f;
-      view.visibleWidth = (p.round ? Math.min(w, h) - 12 : w) / f;
+      view.width = lw / f;
+      view.height = lh / f;
+      view.visibleWidth = (p.round ? Math.min(w, h) - 12 : lw) / f;
       view.wheelRadius = fit.wheelRadius;
       if (view.wholeAtStart) {
         view.wholeAtStart = false;
@@ -118,10 +125,11 @@ export function DnaCanvas(props: Props) {
       // (The magnifier enlarges the finished picture; nothing about what is drawn changes.)
       ctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
       const info = drawFrame(ctx, {
-        width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+        width: lw / f, height: lh / f, upright: p.upright, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
         round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
       });
       hits.current = info.partHits;
+      view.keepInWindow(info.panBox);
       wheelRef.current = info.wheel;
       view.heightCap = info.wheel ? info.wheel.rimMax / P_RADIUS : Infinity;
       if (t0 - lastInfo > 120) {
@@ -145,7 +153,7 @@ export function DnaCanvas(props: Props) {
           bctx.clearRect(0, 0, bare.width, bare.height);
           bctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
           drawFrame(bctx, {
-            width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+            width: lw / f, height: lh / f, upright: p.upright, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
             round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
           });
           const ease = fade * fade * (3 - 2 * fade);
@@ -171,6 +179,12 @@ export function DnaCanvas(props: Props) {
     const canvas = ref.current;
     if (!canvas) return;
     const pointers = new Map<number, { x: number; y: number }>();
+    // A place in the window (px from its left and top) as a place in the picture. Upright, the
+    // picture is turned a quarter: across the window is up the picture, down the window is along it.
+    const toPic = (sx: number, sy: number): [number, number] =>
+      live.current.upright ? view.toPicture(sy, canvas.clientWidth - sx) : view.toPicture(sx, sy);
+    // A move across the window (px right and down) as a move in the picture.
+    const turned = (dx: number, dy: number): [number, number] => (live.current.upright ? [dy, -dx] : [dx, dy]);
     let lock: Lock = 'none';
     let start = { x: 0, y: 0, centre: 0, roll: 0, yaw: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
     let moved = false;
@@ -223,7 +237,7 @@ export function DnaCanvas(props: Props) {
     const down = (e: PointerEvent): void => {
       canvas.setPointerCapture(e.pointerId);
       const r = canvas.getBoundingClientRect();
-      const [lx, ly] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
+      const [lx, ly] = toPic(e.clientX - r.left, e.clientY - r.top);
       pointers.set(e.pointerId, { x: lx, y: ly });
       const cam = view.camera();
       const s = spans();
@@ -245,7 +259,7 @@ export function DnaCanvas(props: Props) {
     const move = (e: PointerEvent): void => {
       const r = canvas.getBoundingClientRect();
       view.pointer = [(e.clientX - r.left) / view.fit, (e.clientY - r.top) / view.fit]; // (where the magnifier magnifies about)
-      const [x, y] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
+      const [x, y] = toPic(e.clientX - r.left, e.clientY - r.top);
       if (!pointers.has(e.pointerId)) {
         const over = hitAt(x, y);
         canvas.style.cursor = over ? 'pointer' : '';
@@ -295,7 +309,8 @@ export function DnaCanvas(props: Props) {
         if (lock === 'move') {
           // The picture goes with the pointer, px for px on the screen.
           const perPx = 1 / (view.fit * view.mag);
-          view.flyBy(-(e.clientX - lastClient.x) * perPx, -(e.clientY - lastClient.y) * perPx);
+          const [mx, my] = turned(e.clientX - lastClient.x, e.clientY - lastClient.y);
+          view.flyBy(-mx * perPx, -my * perPx);
           lastClient = { x: e.clientX, y: e.clientY };
         }
         if (lock === 'turn') {
@@ -352,8 +367,6 @@ export function DnaCanvas(props: Props) {
     let wheelTimer = 0;
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
-      const r = canvas.getBoundingClientRect();
-      const [x] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
@@ -373,14 +386,18 @@ export function DnaCanvas(props: Props) {
       wheelTimer = window.setTimeout(() => (wheelLock = 'none'), 180);
       const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
       // (Up is the fingers going up the trackpad, or the wheel rolled away, as a Mac reports them
-      // by default: a positive delta. Sideways, the molecule goes with the fingers.)
-      if (wheelLock === 'spin') view.panBy((Math.abs(dy) > Math.abs(dx) ? dy : dx) / view.pxPerBp);
+      // by default: a positive delta. Right, by the same default, is a negative one.)
+      // Up and right are forward, down and left are back (the owner, 29 Dec 2026).
+      if (wheelLock === 'spin') view.panBy((Math.abs(dy) > Math.abs(dx) ? dy : -dx) / view.pxPerBp);
       if (wheelLock === 'turn') {
         if (dx !== 0) view.yawBy(dx * 0.006);
         if (dy !== 0) view.rollBy(dy * 0.006);
       }
       // On the wheel the zoom is about its top, where the title's position is read.
-      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? PINCH_ZOOM : SCROLL_ZOOM)), wheelRef.current ? view.width / 2 : x);
+      // The zoom is about the middle of the window, at every level: the place you set out from
+      // stays in the middle, and is the top of the wheel when the molecule has closed into one
+      // (the owner, 29 Dec 2026; it was about the pointer while the molecule was straight).
+      if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? PINCH_ZOOM : SCROLL_ZOOM)), view.width / 2);
     };
     const menu = (e: Event): void => e.preventDefault(); // the right button turns
 

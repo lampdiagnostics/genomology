@@ -118,11 +118,20 @@ export class ViewController {
    * up or down, and as many times more as it is drawn larger. */
   private withinX(x: number): number {
     const most = 1.5 * this.width * Math.max(1, 1 / this.away);
-    return clamp(x, -most, most);
+    return clamp(x, Math.max(-most, this.panBox?.minX ?? -most), Math.min(most, this.panBox?.maxX ?? most));
   }
   private withinY(y: number): number {
     const most = 1.2 * this.height * Math.max(1, 1 / this.away);
-    return clamp(y, -most, most);
+    return clamp(y, Math.max(-most, this.panBox?.minY ?? -most), Math.min(most, this.panBox?.maxY ?? most));
+  }
+  /** How far the picture may be moved, as the last frame drawn reckoned it (render.ts): it is
+   * never moved right out of the window. Given each frame; a picture found outside is brought back in. */
+  panBox: { minX: number; maxX: number; minY: number; maxY: number } | null = null;
+  keepInWindow(box: { minX: number; maxX: number; minY: number; maxY: number }): void {
+    this.panBox = box;
+    if (this.poseTw) return; // (a flight to a place is on its way: it lands where it was sent)
+    this.panX = clamp(this.panX, box.minX, box.maxX);
+    this.panY = clamp(this.panY, box.minY, box.maxY);
   }
   magnifyReset(): void {
     this.mag = 1;

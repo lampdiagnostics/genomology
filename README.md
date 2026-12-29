@@ -28,10 +28,11 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 
 | Do | How |
 | --- | --- |
-| Travel along the sequence, spin the wheel | scroll (up is forward, toward 3′); hold ↑ or ↓; Space holds or moves |
-| The pace | ◀◀ ▶▶ in the dock, J L, or ← →: one ladder, from the fastest toward 5′ down through a hold and up to the fastest toward 3′ |
+| Travel along the sequence, spin the wheel | scroll, or hold an arrow: up and right are forward (toward 3′), down and left are back; Space holds or moves |
+| The pace | ◀◀ ▶▶ in the dock, or J L: one ladder, from the fastest toward 5′ down through a hold and up to the fastest toward 3′ |
 | Zoom (the levels of detail) | Shift + scroll, Shift + ↑ ↓, pinch, + and −; the scale (bottom right) steps out. No closer than the opening view |
-| Move the molecule about the window | click and drag; W A S D (you move up, left, down, right; the picture the other way) |
+| Move the molecule about the window | click and drag; W A S D (you move up, left, down, right; the picture the other way). Never right out of the window |
+| Upright | ☰ More › Look › Upright: the molecule top to bottom, the writing level |
 | Nearer and farther, the picture as it is | hold Z, X |
 | Faster | hold F with any held key |
 | Turn the view | Option + scroll, drag or the arrows (sideways: about the upright axis; up and down: about the level one) |

@@ -63,6 +63,8 @@ export interface FrameInput {
   readonly away?: number;
   /** The opening view's width zoom, px per base pair: the amino acids' rows are not there at it, and come in just below it. */
   readonly openPx?: number;
+  /** The molecule is shown upright, top to bottom (its start at the top), with all the writing still level. `width` and `height` are then the window's height and width: the picture is laid out lying, as always, and turned a quarter. */
+  readonly upright?: boolean;
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -95,6 +97,8 @@ export interface FrameInfo {
   readonly partHits: readonly PartHit[];
   /** The wheel as drawn (for dragging it round), or null when the molecule is drawn straight. */
   readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number; readonly rimMax: number }) | null;
+  /** How far the picture may be moved about the window (`pan`), so that it is never moved right out of it. */
+  readonly panBox: { readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number };
 }
 
 const NT_INDEX: Record<Base, number> = { A: 0, C: 1, G: 2, T: 3, N: 4 };
@@ -191,6 +195,11 @@ const LABEL_BESIDE = 12;
 interface Surface { readonly o: number; readonly k: number; readonly face: boolean }
 interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number; readonly share: number }
 
+/** While an upright frame is being drawn: the picture is turned a quarter on the screen, so
+ * what is level on the screen is upright in the picture. (Set and unset by drawFrame; a gene's
+ * name, which follows its bar, goes by it to stay the right way up as it is seen.) */
+let quarterTurn = false;
+
 /** How that side lies on the screen at index i: where, and the screen vectors of one px
  * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
 function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, like?: { rev: boolean; flip: boolean }): { x: number; y: number; ax: number; ay: number; bx: number; by: number; rev: boolean; flip: boolean; along: number; tall: number } {
@@ -204,7 +213,7 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
   let ay = (p1[1] - p0[1]) / 3;
   let bx = (q1[0] - q0[0]) / 6;
   let by = (q1[1] - q0[1]) / 6;
-  const rev = like ? like.rev : ax < 0;
+  const rev = like ? like.rev : (quarterTurn ? -ay : ax) < 0;
   if (rev) { ax = -ax; ay = -ay; bx = -bx; by = -by; }
   const flip = like ? like.flip : ax * by - ay * bx < 0;
   if (flip) { bx = -bx; by = -by; }
@@ -237,8 +246,10 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
   // gone at the turn itself: it fades out and comes back, and is not seen to flip. On a wheel
   // turned in space nothing is faded: what is nearest the viewer is written at full strength,
   // however its bar lies (the owner, 29 Dec 2026).
-  const upright = centre.along < 1e-6 ? 0 : Math.abs(centre.ax) / centre.along;
-  const seen = l.share * (wh.yaw === 0 && wh.pitch === 0 ? smoothstep(0.03, 0.12, upright) : 1);
+  // (Along a straight molecule shown upright a name runs down its bar, the one piece of writing
+  // that is read sideways: it is not faded there.)
+  const upright = centre.along < 1e-6 ? 0 : Math.abs(quarterTurn ? centre.ay : centre.ax) / centre.along;
+  const seen = l.share * (wh.yaw === 0 && wh.pitch === 0 && wh.k > 0 ? smoothstep(0.03, 0.12, upright) : 1);
   if (seen < 0.01) return;
   ctx.save();
   ctx.globalAlpha *= seen;
@@ -257,7 +268,9 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
     const f = surfaceAt(wh, cam, l.mid + ((centre.rev ? -1 : 1) * xc) / l.ppi, l.on, l.ppi, centre);
     ctx.save();
     ctx.transform(f.ax, f.ay, f.bx, f.by, f.x, f.y);
-    ctx.fillText(ch, 0, 0.5);
+    // (A name lies in its bar's side: it is not turned level, as other writing is in an upright frame.)
+    if (quarterTurn) CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
+    else ctx.fillText(ch, 0, 0.5);
     ctx.restore();
   });
   ctx.restore();
@@ -413,7 +426,38 @@ export function fitFor(a: Fitted & { width: number; height: number; round: boole
   return { scale: straight + (wheelScale - straight) * bend, wheelRadius: inPicture };
 }
 
+/** Draws a frame. Upright, the same picture is turned a quarter, so that the molecule runs from
+ * the top of the window to the bottom, and every piece of writing is turned back about the place
+ * it is written at, so that none is read sideways (the owner, 29 Dec 2026). */
 export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): FrameInfo {
+  if (!asked.upright) return drawFrameLying(ctx, asked);
+  const write = (how: 'fillText' | 'strokeText') => (text: string, x: number, y: number, most?: number): void => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 2);
+    const own = CanvasRenderingContext2D.prototype[how];
+    if (most === undefined) own.call(ctx, text, 0, 0);
+    else own.call(ctx, text, 0, 0, most);
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(asked.height, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText = write('fillText');
+  ctx.strokeText = write('strokeText');
+  quarterTurn = true;
+  try {
+    return drawFrameLying(ctx, asked);
+  } finally {
+    quarterTurn = false;
+    // (The context's own ways of writing are its prototype's again.)
+    delete (ctx as { fillText?: unknown }).fillText;
+    delete (ctx as { strokeText?: unknown }).strokeText;
+    ctx.restore();
+  }
+}
+
+function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): FrameInfo {
   const { width: W, height: H, theme, round, seq } = asked;
   const p = asked.camera.pxPerBp;
   const lv = levels(p);
@@ -482,6 +526,38 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   const rowTop = away < 1 ? cy - R - 14 : Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
   const rowBottom = away < 1 ? cy + R + 18 : Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
   const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
+  // How far the picture may be moved about the window. It is never moved right out of it (the
+  // owner, 29 Dec 2026). Lying straight at the letters, the molecule may go up or down until it
+  // has left the window from between its two rows of letters, which stay in the window and end
+  // one beside the other at that edge; no farther. Otherwise some of it always stays in view.
+  // (Sideways the straight molecule has no end; a wheel that is all in view keeps a part in the window.)
+  const panBox = ((): FrameInfo['panBox'] => {
+    const wide = 1.5 * W * Math.max(1, 1 / away);
+    const tall = 1.2 * H * Math.max(1, 1 / away);
+    // (The pan that brings the picture's height y to m px inside the window's bottom edge, or its top one.)
+    const toBottom = (y: number, m: number): number => H / 2 - (y + m - H / 2) / away;
+    const toTop = (y: number, m: number): number => (H / 2 - y + m) / away - H / 2;
+    const yawNow = cam.yaw ?? 0;
+    const lettered = lv.atoms > 0 && wh.k === 0 && away >= 1 && yawNow === 0;
+    const keep = 48 * away;
+    let minX = -wide, maxX = wide, minY: number, maxY: number;
+    if (lettered) {
+      const m = LETTER_MARGIN + aminoRows + 24;
+      maxY = toBottom(cy - R - 14, m);
+      minY = toTop(cy + R + 18, m);
+    } else if (wh.k > 0 && wh.rho <= 0.75 * Math.max(W, H)) {
+      maxY = toBottom(wh.cy - wh.rho, keep);
+      minY = toTop(wh.cy + wh.rho, keep);
+      maxX = Math.min(wide, W / 2 - (wh.cx - wh.rho + keep - W / 2) / away);
+      minX = Math.max(-wide, (W / 2 - (wh.cx + wh.rho) + keep) / away - W / 2);
+    } else {
+      const body = lv.atoms > 0 ? R : Math.max(12, Math.min(P_RADIUS * cam.pxPerAng, wh.rimMax));
+      maxY = toBottom(cy - body, keep);
+      minY = toTop(cy + body, keep);
+    }
+    // (Never so tight that the picture cannot be where it is put by default.)
+    return { minX: Math.min(minX, 0), maxX: Math.max(maxX, 0), minY: Math.min(Math.max(minY, -tall), 0), maxY: Math.max(Math.min(maxY, tall), 0) };
+  })();
   let blockBp = 1;
   let partHits: PartHit[] = [];
   // With the amino acids shown the genes come in sooner, while the rows are there, and float
@@ -640,6 +716,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   return {
     level: levelName(p), centreIndex: Math.round(cam.centre), stretch: stretch(lv.atoms <= 0 ? { ...cam, pxPerAng: Math.min(cam.pxPerAng, wh.rimMax / P_RADIUS) } : cam), blockBp, partHits,
     wheel: lv.atoms <= 0 && wh.k > 0 ? wh : null,
+    panBox,
   };
 }
 
