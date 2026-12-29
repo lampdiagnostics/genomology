@@ -17,6 +17,8 @@ export const MAX_MAG = 12;
 
 /** The farthest the viewer can back away: the whole wheel an eighth of its size in the widest view. */
 export const MOST_AWAY = 8;
+/** The nearest the viewer can fly: the picture eight times its size. */
+export const MOST_NEAR = 1 / 8;
 
 export class ViewController {
   motion: Motion;
@@ -48,7 +50,7 @@ export class ViewController {
   pointer: [number, number] | null = null;
   magX = 0;
   magY = 0;
-  /** How many times farther off than the widest view the viewer has backed away (1: not at all). */
+  /** How many times farther off the viewer is than where the picture is drawn at its own size (1: there; over 1: backed away, the picture smaller; under 1: flown nearer, the picture larger). */
   away = 1;
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
@@ -90,25 +92,35 @@ export class ViewController {
   /** Fly: move the viewer (dx, dy) px right and down, so the picture moves the other way. Not
    * beyond a window and a half sideways, or a window and a fifth up or down. */
   flyBy(dx: number, dy: number): void {
-    this.panX = clamp(this.panX - dx, -1.5 * this.width, 1.5 * this.width);
-    this.panY = clamp(this.panY - dy, -1.2 * this.height, 1.2 * this.height);
+    this.panX = this.withinX(this.panX - dx);
+    this.panY = this.withinY(this.panY - dy);
     this.changed();
   }
-  /** Fly forward (factor above 1) or back, on the wheel: the width zoom, with the picture moved
-   * so that what is in the middle of the window stays there as nearly as may be, and you go
-   * toward what you face and back away from it. `held`: the place in the picture that the wheel
-   * is held still by (it grows and shrinks about that place: its hub, or its top when it is
-   * larger than the window). Backing away ends at the whole wheel, standing in the window. */
-  flyAlong(factor: number, held: readonly [number, number]): void {
-    const before = this.pxPerBp;
-    // (toPicture takes a point of the window in its own px: its middle is half the picture's size times the fit.)
-    const [px, py] = this.toPicture((this.width * this.fit) / 2, (this.height * this.fit) / 2);
-    this.zoomWidthAbout(factor, this.width / 2);
-    const grew = this.pxPerBp / before;
-    if (grew === 1) return;
-    this.panX = clamp(this.panX - (grew - 1) * (px - held[0]), -1.5 * this.width, 1.5 * this.width);
-    this.panY = clamp(this.panY - (grew - 1) * (py - held[1]), -1.2 * this.height, 1.2 * this.height);
+  /** Fly nearer (factor above 1) or farther: the viewer moves, toward what is in the middle of
+   * the window or back from it, and the picture is drawn larger or smaller as it is. Nothing
+   * about what is drawn changes: not the width zoom, the level of detail, or how far the
+   * molecule is bent into a wheel (the owner, 29 Dec 2026: W and S fly; they do not zoom). */
+  flyNear(factor: number, farthest = MOST_AWAY): void {
+    // (`farthest`: how far back there is anything to see from; never nearer than where the viewer is.)
+    const to = clamp(this.away / factor, MOST_NEAR, Math.max(farthest, this.away));
+    if (to === this.away) return;
+    // (What is in the middle of the window stays there: the picture is drawn `away` times
+    // smaller about the middle, then moved by the pan.)
+    const k = this.away / to;
+    this.away = to;
+    this.panX = this.withinX(this.panX * k);
+    this.panY = this.withinY(this.panY * k);
     this.changed();
+  }
+  /** How far the picture may be moved aside: a window and a half sideways, a window and a fifth
+   * up or down, and as many times more as it is drawn larger. */
+  private withinX(x: number): number {
+    const most = 1.5 * this.width * Math.max(1, 1 / this.away);
+    return clamp(x, -most, most);
+  }
+  private withinY(y: number): number {
+    const most = 1.2 * this.height * Math.max(1, 1 / this.away);
+    return clamp(y, -most, most);
   }
   magnifyReset(): void {
     this.mag = 1;
@@ -227,7 +239,7 @@ export class ViewController {
     // Past the widest view there is no more to zoom out to: the viewer backs away, and the
     // whole picture grows smaller (as far as MOST_AWAY times). Coming back, that is undone first.
     if (factor < 1 && this.pxPerBp <= this.minPx * 1.0001) {
-      this.away = clamp(this.away / factor, 1, MOST_AWAY);
+      this.away = clamp(this.away / factor, Math.min(this.away, 1), MOST_AWAY);
       this.changed();
       return;
     }
@@ -430,10 +442,12 @@ export class ViewController {
     const cam = this.camera(now);
     const toCentre = clampCentre(nearestLap(cam.centre, p.centre, this.length, this.circular), this.length, this.circular);
     const toPx = clamp(p.pxPerBp, this.minPx, MAX_PX_PER_BP);
+    const awayTo = clamp(p.away, MOST_NEAR, MOST_AWAY);
+    const aside = Math.max(1, 1 / awayTo);
     const to: Pose = {
       pxPerAng: clamp(p.pxPerAng, MIN_PX_PER_ANG, MAX_PX_PER_ANG), roll: p.roll, yaw: p.yaw,
-      panX: clamp(p.panX, -1.5 * this.width, 1.5 * this.width), panY: clamp(p.panY, -1.2 * this.height, 1.2 * this.height),
-      away: toPx <= this.minPx * 1.0001 ? clamp(p.away, 1, MOST_AWAY) : 1,
+      panX: clamp(p.panX, -1.5 * this.width * aside, 1.5 * this.width * aside), panY: clamp(p.panY, -1.2 * this.height * aside, 1.2 * this.height * aside),
+      away: awayTo,
     };
     this.motion = reanchor(this.motion, now, cam.centre, { playing: false });
     if (jump || reducedMotion()) {

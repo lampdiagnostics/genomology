@@ -33,7 +33,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Zoom</h3>
         <ul>
-          <li><b>Scroll or pinch</b>: closer or further (+ −, or hold W and S). From closest to widest: atoms, base pairs, sequence, genes, the whole molecule as a wheel.</li>
+          <li><b>Scroll or pinch</b>: closer or further (+ −). From closest to widest: atoms, base pairs, sequence, genes, the whole molecule as a wheel.</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>
           <li><b>Magnify</b>: hold <b>Z</b> to enlarge the picture just as it is, about the pointer; <b>X</b> to come back. Nothing else changes: not the view, not the level of detail.</li>
           <li><b>Shift + scroll</b>, [ ]: height alone (taller or lower). <b>T</b>: back to the true shape.</li>
@@ -41,7 +41,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
 
         <h3>Turn the view (any zoom)</h3>
         <ul>
-          <li><b>Fly, holding a key</b> (nothing turns; along the straight molecule): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Let go and it glides to a stop. Home brings you back. Round the wheel they fly the same way, toward what you face: see below.</li>
+          <li><b>Fly, holding a key</b> (nothing turns; along the straight molecule): <b>W</b> nearer, <b>S</b> farther; <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift: faster. Let go and it glides to a stop. Home brings you back. Flying does not zoom: the picture grows or shrinks as it is (to eight times, or to half), and the level of detail stays. Round the wheel they fly the same way: see below.</li>
           <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
           <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
           <li><b>On a touch screen</b>: two fingers moved together up or down turn it about the level axis; a pinch up and down changes the height.</li>
@@ -59,7 +59,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         </ul>
         <h3>The wheel (zoomed right out)</h3>
         <ul>
-          <li><b>Fly, holding a key.</b> <b>W</b> forward, toward whatever is in the middle of the window; <b>S</b> back: out of the wheel, and on past the whole of it, which grows smaller as you back away (to an eighth). Scrolling out does the same. <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>
+          <li><b>Fly, holding a key.</b> <b>W</b> nearer, toward whatever is in the middle of the window; <b>S</b> farther. The wheel stays just as it is, larger or smaller on the screen (to eight times, or an eighth): flying does not zoom it. (Scrolling out past the whole wheel backs away too.) <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>
           <li><b>Two-finger swipe on the rim</b>: spin it the way you swipe. Your view stays where you set it.</li>
           <li><b>↑ ↓, held</b>: spin the wheel (↑ toward 3′). <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶; the same keys as along the straight molecule. </li>
           <li><b>Click and drag</b>: take hold of the wheel and move it about the window, to bring any part of it to the middle. <b>Home</b> puts it back. (On a touch screen: a finger off the rim moves it; on the rim it spins it, and a flick spins it on.)</li>

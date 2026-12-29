@@ -14,7 +14,7 @@ import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { PathBar, PathsPanel, splitPathFiles, usePaths } from './paths';
 import type { PointLook } from '../core/path';
-import { ViewController } from './view';
+import { MOST_AWAY, ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
 const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
@@ -310,12 +310,11 @@ export function App() {
       // Along the straight molecule the same keys carry you along it.
       const { spin, toward, round, up, glass } = vel;
       if (spin) view.panBy((spin * SPIN_RATE * dt) / view.pxPerBp);
-      // Forward and back. On the wheel you go toward what is in the middle of the window, and
-      // back away from it, as far as the whole wheel standing in the window.
-      // (Wherever the molecule is curved, not only where the wheel can be taken hold of.)
-      const curved = infoRef.current?.wheel ?? null;
-      if (toward && curved) view.flyAlong(Math.exp(FLY_ZOOM * toward * dt), [curved.ox, curved.oy]);
-      else if (toward) view.zoomWidthAbout(Math.exp(FLY_ZOOM * toward * dt), view.width / 2);
+      // Forward and back: the viewer flies nearer to what is in the middle of the window, or
+      // farther from it. The picture grows or shrinks as it is; its scale (the width zoom, and
+      // with it the level of detail and the wheel's bend) is not changed (the owner, 29 Dec 2026).
+      // (From the straight molecule there is less to back away for than from the wheel: to half its size.)
+      if (toward) view.flyNear(Math.exp(FLY_ZOOM * toward * dt), infoRef.current?.wheel ? MOST_AWAY : 2);
       // Sideways and up or down the viewer moves, and the picture the other way; nothing turns.
       // Along the straight molecule, sideways is travelling along it (which has no end).
       const px = (FLY_SPEED * dt) / view.mag;

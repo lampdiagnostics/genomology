@@ -424,7 +424,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   const midY = reachUp + reachDown <= room ? safeTop + reachUp + (room - reachUp - reachDown) / 2 : safeTop + (room * reachUp) / (reachUp + reachDown);
   const pan = input.pan ?? { x: 0, y: 0 };
   // The window's edges in the picture's own co-ordinates, and how much of the picture may be in it.
-  const away = Math.max(1, input.away ?? 1);
+  const away = Math.max(1 / 8, input.away ?? 1); // (under 1: the viewer has flown nearer, and the picture is drawn larger)
   const winTop = H / 2 + (-pan.y - H / 2) * away;
   const winBottom = H / 2 + (H - pan.y - H / 2) * away;
   const winLeft = W / 2 + (-pan.x - W / 2) * away;
@@ -444,7 +444,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     ctx.clip();
   }
   ctx.translate(pan.x, pan.y);
-  if (away > 1) {
+  if (away !== 1) {
     ctx.translate(W / 2, H / 2);
     ctx.scale(1 / away, 1 / away);
     ctx.translate(-W / 2, -H / 2);
@@ -468,8 +468,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   // there and comes in slowly afterwards. A beam's foot leaves its row as the rows go.)
   const clearW = clearOfRows(p, input.aminoAcids);
   const footW = smoothstep(0, 0.45, aminoW);
-  const rowTop = Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
-  const rowBottom = Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
+  // (Flown nearer, the picture is seen larger just as it is: the rows stay where they are by the
+  // molecule, and are not brought into what is then a smaller window.)
+  const rowTop = away < 1 ? cy - R - 14 : Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
+  const rowBottom = away < 1 ? cy + R + 18 : Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
   const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
   let blockBp = 1;
   let partHits: PartHit[] = [];
@@ -529,8 +531,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     // The amino acids' rows outlast the letters: here they are with the genes, each gene's own row marked.
     if (aminoW > 0.001 && !turned) drawAminoAcids(ctx, input, from, to, rowTop, rowBottom, aminoW, 0, halfChord, showGenes && seq.genes.length > 0 ? geneAlpha : 0, wh, cy);
   } else {
-    const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
-    const to = xToBp(cam, W + Math.abs(pan.x), W) + 2;
+    // (Backed away, more of the molecule is in the window.)
+    const from = xToBp(cam, W / 2 - (W / 2 + Math.abs(pan.x)) * Math.max(1, away), W) - 2;
+    const to = xToBp(cam, W / 2 + (W / 2 + Math.abs(pan.x)) * Math.max(1, away), W) + 2;
     // Swung round, the ruler and the end tags follow the axis as it foreshortens, and are dropped
     // as the molecule nears end-on, where positions along it can no longer be told apart.
     // (The letters follow it too, and thin to the middle pair's: see drawLetters.)
@@ -592,7 +595,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
-  if (away > 1) {
+  if (away !== 1) {
     ctx.translate(W / 2, H / 2);
     ctx.scale(away, away);
     ctx.translate(-W / 2, -H / 2);

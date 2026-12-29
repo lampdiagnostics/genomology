@@ -250,13 +250,13 @@ export function Pane(p: Props) {
           )}
           {!phone && p.hints && (
             <dl className="hints" aria-label="What the controls do here">
-              <div><dt>{wheel ? 'Scroll off the rim, pinch, W S' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
+              <div><dt>{wheel ? 'Scroll off the rim, pinch, + −' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
               <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
               <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
               <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
               {wheel ? (
                 <>
-                  <div><dt>W S, held</dt><dd>fly forward and back: into the wheel, and out past the whole of it</dd></div>
+                  <div><dt>W S, held</dt><dd>fly nearer and farther: the wheel stays as it is</dd></div>
                   <div><dt>A D · R F, held</dt><dd>slide left and right · up and down</dd></div>
                 </>
               ) : (

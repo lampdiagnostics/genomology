@@ -69,6 +69,8 @@ const MIN_PX = 1e-9;
 const MAX_SPEED = 5e5;
 const MAX_PAN = 2e4;
 const MAX_AWAY = 8;
+/** (And flown as near as an eighth: the picture eight times its size.) */
+const MIN_AWAY = 1 / 8;
 const MAX_SECONDS = 600;
 
 export class PathError extends Error {}
@@ -203,7 +205,7 @@ export function parsePathFile(x: unknown): Path {
       yaw: turn[1] / DEG,
       panX: aside[0],
       panY: aside[1],
-      away: num(raw.away, `${where}.away`, 1, MAX_AWAY, 1),
+      away: num(raw.away, `${where}.away`, MIN_AWAY, MAX_AWAY, 1),
       speed: pace === 0 ? 2 : pace,
       playing: pace !== 0,
       look: parseLook(raw.look, `${where}.look`),
