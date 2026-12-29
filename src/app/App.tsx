@@ -26,6 +26,10 @@ const MAGNIFY_RATE = 1.3;
  * the viewer sideways and up and down.) */
 const SPIN_RATE = 300;
 const SPIN_KEYS = ['arrowup', 'arrowdown'];
+/** Option + an arrow, held, turns the view at this rate, radians a second (Shift: three times),
+ * picking up and gliding to a stop as flying does (the owner, 29 Dec 2026: it went in steps of 15°). */
+const TURN_RATE = 1.1;
+const TURN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
 const FLY_SPEED = 520;
 
@@ -295,7 +299,7 @@ export function App() {
       t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
     // Each way of flying has a speed of its own (1: full speed; 3 with Shift), which picks up
     // quickly while its key is held and comes slowly to a stop when it is let go (core glide).
-    const vel = { spin: 0, toward: 0, round: 0, up: 0, glass: 0 };
+    const vel = { spin: 0, toward: 0, round: 0, up: 0, glass: 0, tilt: 0, swing: 0 };
     const weight = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     const fly = (now: number): void => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -306,6 +310,11 @@ export function App() {
       vel.round = glide(vel.round, want('a', 'd'), dt, weight);
       vel.up = glide(vel.up, want('r', 'f'), dt, weight);
       vel.glass = glide(vel.glass, (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0), dt, weight);
+      // Option + the arrows turn the view: about the level axis and about the upright one.
+      vel.tilt = glide(vel.tilt, want('turn:arrowup', 'turn:arrowdown'), dt, weight);
+      vel.swing = glide(vel.swing, want('turn:arrowright', 'turn:arrowleft'), dt, weight);
+      if (vel.tilt) view.rollBy(vel.tilt * TURN_RATE * dt);
+      if (vel.swing) view.yawBy(vel.swing * TURN_RATE * dt);
       // ↑ and ↓ spin the wheel: the sequence goes round under the viewer, whose view stays put.
       // Along the straight molecule the same keys carry you along it.
       const { spin, toward, round, up, glass } = vel;
@@ -328,14 +337,15 @@ export function App() {
       if (up) view.flyBy(0, -up * px);
       // The magnifier: the picture as it is, larger or smaller about the pointer.
       if (glass) view.magnifyAbout(Math.exp(MAGNIFY_RATE * glass * dt), ...(view.pointer ?? [view.width / 2, view.height / 2]));
-      frame = held.size > 0 || spin || toward || round || up || glass ? requestAnimationFrame(fly) : 0;
+      frame = held.size > 0 || spin || toward || round || up || glass || vel.tilt || vel.swing ? requestAnimationFrame(fly) : 0;
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
-      if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k)) || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      const turning = e.altKey && TURN_KEYS.includes(k);
+      if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k) || turning) || e.metaKey || e.ctrlKey || (e.altKey && !turning) || typing(e.target)) return;
       e.preventDefault();
       fast = e.shiftKey;
-      held.add(k);
+      held.add(turning ? `turn:${k}` : k);
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(fly);
@@ -343,6 +353,8 @@ export function App() {
     };
     const up = (e: KeyboardEvent): void => {
       held.delete(e.key.toLowerCase());
+      held.delete(`turn:${e.key.toLowerCase()}`);
+      if (e.key === 'Alt') for (const k of TURN_KEYS) held.delete(`turn:${k}`);
       if (e.key === 'Shift') fast = false;
     };
     const drop = (): void => held.clear();
@@ -367,17 +379,9 @@ export function App() {
       if (t && !box && !(t instanceof HTMLInputElement && t.type === 'range') && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
       if (box && e.key === ' ') return;
       if (e.metaKey || e.ctrlKey) return;
-      const turn = Math.PI / 12;
       if (e.altKey) {
-        switch (e.key) {
-          // Turn the view, at every zoom: about the level axis and about the upright one.
-          case 'ArrowUp': view.rollBy(turn, true); break;
-          case 'ArrowDown': view.rollBy(-turn, true); break;
-          case 'ArrowRight': view.yawBy(turn, true); break;
-          case 'ArrowLeft': view.yawBy(-turn, true); break;
-          default: return;
-        }
-        e.preventDefault();
+        // (Option + the arrows turn the view, held: the flying loop above has them.)
+        if (e.key.startsWith('Arrow')) e.preventDefault();
         return;
       }
       // ↑ ↓, held, spin the wheel or travel along the straight molecule (the flying loop above
