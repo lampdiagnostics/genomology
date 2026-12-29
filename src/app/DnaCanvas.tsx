@@ -44,7 +44,7 @@ const PINCH_ZOOM = 0.0075;
 
 export const REVEAL_MS = 1200;
 
-type Lock = 'none' | 'pan' | 'spin' | 'turn' | 'width' | 'height';
+type Lock = 'none' | 'pan' | 'move' | 'spin' | 'turn' | 'width' | 'height';
 
 export function DnaCanvas(props: Props) {
   const { view, seq } = props;
@@ -175,6 +175,10 @@ export function DnaCanvas(props: Props) {
     let start = { x: 0, y: 0, centre: 0, roll: 0, yaw: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
     let moved = false;
     let turning = false;
+    // The wheel taken hold of off its rim (inside it, or outside): the drag moves the whole
+    // picture about the window (the owner, 29 Dec 2026). On the rim a drag spins it, as before.
+    let moving = false;
+    let lastClient = { x: 0, y: 0 };
     const spans = (): { x: number; y: number; cx: number; cy: number } => {
       const ps = [...pointers.values()];
       const a = ps[0]!;
@@ -205,6 +209,9 @@ export function DnaCanvas(props: Props) {
       if (Math.hypot(tx, ty) < w.rho * 0.05) return null;
       return { cx: w.cx, cy: w.cy, bpPerRadian, tx, ty };
     };
+    // How far from the rim's middle line a point still counts as on the rim: the rim as it is
+    // drawn (it is no thicker than the wheel allows, whatever the height zoom), and a little over.
+    const rimReach = (): number => 2 * Math.min(P_RADIUS * view.pxPerAng, wheelRef.current?.rimMax ?? Infinity) + 28;
     let held: ReturnType<typeof grip> = null;
     let heldAngle = 0;
     let turnedBy = 0;
@@ -223,6 +230,10 @@ export function DnaCanvas(props: Props) {
       turning = e.altKey || e.button === 2;
       moved = pointers.size > 1;
       held = pointers.size === 1 && !turning ? grip(first.x, first.y) : null;
+      // (The rim's reach is the one a two-finger swipe goes by: see `wheel` below.)
+      moving = !!held && !!wheelRef.current && rimTangent(wheelRef.current, first.x, first.y).away > rimReach();
+      if (moving) held = null;
+      lastClient = { x: e.clientX, y: e.clientY };
       heldAngle = held ? Math.atan2(first.x - held.cx, held.cy - first.y) : 0;
       turnedBy = 0;
       trail = [];
@@ -250,6 +261,10 @@ export function DnaCanvas(props: Props) {
           // Option + drag: up and down turns it about its own axis; at the Atoms level, sideways swings it end-on.
           // Option + drag turns the view: sideways about the upright axis, up and down about the level one.
           if (turning) lock = 'turn';
+          else if (moving) {
+            lock = 'move';
+            lastClient = { x: e.clientX, y: e.clientY };
+          }
           else if (e.pointerType === 'touch') lock = held || Math.abs(dx) >= Math.abs(dy) ? 'pan' : 'width';
           else lock = 'pan';
         }
@@ -273,6 +288,12 @@ export function DnaCanvas(props: Props) {
           const t = performance.now();
           trail.push({ t, c: view.centreNow() });
           while (trail.length > 2 && t - trail[0]!.t > 160) trail.shift();
+        }
+        if (lock === 'move') {
+          // The picture goes with the pointer, px for px on the screen.
+          const perPx = 1 / (view.fit * view.mag);
+          view.flyBy(-(e.clientX - lastClient.x) * perPx, -(e.clientY - lastClient.y) * perPx);
+          lastClient = { x: e.clientX, y: e.clientY };
         }
         if (lock === 'turn') {
           view.yawBy(start.yaw + (dx / (view.width / 2)) * Math.PI - view.yaw);
@@ -350,7 +371,7 @@ export function DnaCanvas(props: Props) {
         // fingers go (along the rim there). With the pointer off the rim (in the hub, or outside
         // the wheel) scrolling zooms, as it does everywhere else; so do a pinch and a mouse's wheel.
         else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)
-          && (spinBy = rimTangent(wheelRef.current!, x, py)).away <= 2 * P_RADIUS * view.pxPerAng + 28) {
+          && (spinBy = rimTangent(wheelRef.current!, x, py)).away <= rimReach()) {
           wheelLock = 'spin';
         }
         else if (e.ctrlKey) wheelLock = 'width';

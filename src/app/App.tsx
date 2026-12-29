@@ -56,7 +56,8 @@ export function App() {
   /** The amino acids' rows are always there (the owner, 29 December 2026): there is no tick box. */
   const aminoAcids = true;
   const [hints, setHints] = useState(false);
-  const [geneSides, setGeneSides] = useState<'strand' | 'outside'>('strand');
+  /** Genes are always thrown off their own strand's side (the owner, 29 December 2026): there is no choice in the menu. */
+  const geneSides = 'strand' as const;
   const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
   const [hidden, setHidden] = useState<Hidden>(() => (plainOpening() ? 2 : 0));
   /** The quiet opening: true until the controls and the words have begun to fade in. */
@@ -246,7 +247,6 @@ export function App() {
       setHidden(recording ? (Math.max(1, l.hidden) as Hidden) : l.hidden);
       setShading(l.shading);
       setAtomSize(l.atomSize);
-      setGeneSides(l.geneSides);
       if (recording) {
         setMoreOnly(false);
         setPathsOpenOnly(false);
@@ -459,7 +459,7 @@ export function App() {
       <Pane
         view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} geneSides={geneSides} setGeneSides={setGeneSides} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart}
         closeFile={closeFile} chooseFile={chooseFile} home={home}

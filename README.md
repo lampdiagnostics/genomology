@@ -15,7 +15,7 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 **The views, from widest to closest**
 
 1. **The wheel**: the whole molecule as the rim of a circle. Every molecule is shown as a circle; one that is linear in reality is closed for viewing, with the join marked ("end · 1") and the words "linear, shown as a circle".
-2. **Genes**: slim solid bars floating off the stretch that codes for them, on a faint beam; outside the wheel for one strand, inside for the other (☰ More › Look › Genes), and beside the wheel when it is seen from its edge. They come in only after the Base pairs level, zooming out (sooner, among the atoms, when the amino acids are shown).
+2. **Genes**: slim solid bars floating off the stretch that codes for them, on a faint beam; outside the wheel for one strand, inside for the other (always; the choice was taken out of the menu in 0.3.0), and beside the wheel when it is seen from its edge. They come in only after the Base pairs level, zooming out (sooner, among the atoms, when the amino acids are shown).
 3. **Sequence**: blocks of colour, each the mix of its bases.
 4. **Base pairs**: two backbones as cords and a rounded bar for each base.
 5. **Atoms**: every atom except hydrogen, each nucleotide in its own letter's colour (A green, C blue, G amber, T red, N grey), the letters written above and below.

@@ -77,8 +77,6 @@ interface Props {
   setShading: (s: boolean) => void;
   hints: boolean;
   setHints: (h: boolean) => void;
-  geneSides: 'strand' | 'outside';
-  setGeneSides: (g: 'strand' | 'outside') => void;
   listed: ReadonlySet<InfoKey>;
   setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
@@ -266,7 +264,8 @@ export function Pane(p: Props) {
               )}
               <div><dt>↑ ↓, held</dt><dd>{wheel ? 'spin the wheel' : 'travel along the sequence'}</dd></div>
               <div><dt>← →</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
-              <div><dt>{wheel ? 'Swipe on the rim, drag' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way; your view stays put (or flick)' : 'travel along the sequence'}</dd></div>
+              <div><dt>{wheel ? 'Swipe or drag on the rim' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way (or flick)' : 'travel along the sequence'}</dd></div>
+              {wheel && <div><dt>Drag off the rim</dt><dd>move the wheel about the window (Home: back)</dd></div>}
             </dl>
           )}
 
@@ -342,15 +341,6 @@ export function Pane(p: Props) {
                 <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
               </label>
 
-              {seq.genes.length > 0 && (
-                <label className="row slider" title="Where the genes float off the wheel">
-                  <span className="muted">Genes</span>
-                  <select aria-label="Where the genes float" value={p.geneSides} onChange={(e) => p.setGeneSides(e.target.value === 'outside' ? 'outside' : 'strand')}>
-                    <option value="strand">Forward off the top rim, reverse off the bottom</option>
-                    <option value="outside">All off the top rim</option>
-                  </select>
-                </label>
-              )}
 
               <label className="check" title="A few lines at the bottom left saying what the controls do in the present view">
                 <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Review controls

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RISE } from './helix';
 import { levelName, levels } from './lod';
-import { END_ON_DEPTH, ballScale, barWidths, outline, pairVisibility } from './render';
+import { END_ON_DEPTH, ballScale, barWidths, clearOfRows, outline, pairVisibility } from './render';
 
 describe('the bar of parts', () => {
   it('fills its width, keeps longer parts no narrower than shorter ones, and none under the least when there is room', () => {
@@ -110,5 +110,23 @@ describe('atom balls', () => {
         expect(ballScale(along, along)).toBe(along); // true shape: unchanged
       }),
     );
+  });
+});
+
+describe('standing clear of the amino acids\' rows', () => {
+  it('is whole while the rows are there (from 3.4 px a base pair in), nothing far out, and nothing without the rows', () => {
+    for (const p of [3.4, 4, 8, 12, 40]) expect(clearOfRows(p, true)).toBe(1);
+    for (const p of [0.9, 0.5, 0.01, 0]) expect(clearOfRows(p, true)).toBe(0);
+    expect(clearOfRows(3, true)).toBeGreaterThan(0.95); // (the rows are just going at 3)
+    expect(clearOfRows(5, false)).toBe(0);
+    expect(clearOfRows(5, undefined)).toBe(0);
+  });
+  it('never falls as the view closes in, and has no sudden step: a hundredth of a zoom moves it by under a hundredth', () => {
+    fc.assert(fc.property(fc.double({ min: 0.05, max: 20, noNaN: true }), (p) => {
+      const a = clearOfRows(p, true);
+      const b = clearOfRows(p * 1.01, true);
+      expect(b).toBeGreaterThanOrEqual(a);
+      expect(b - a).toBeLessThan(0.02);
+    }));
   });
 });

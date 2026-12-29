@@ -61,7 +61,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Fly, holding a key.</b> <b>W</b> forward, toward whatever is in the middle of the window; <b>S</b> back: out of the wheel, and on past the whole of it, which grows smaller as you back away (to an eighth). Scrolling out does the same. <b>A</b> left, <b>D</b> right; <b>R</b> up, <b>F</b> down. Shift is three times as fast. <b>Option + ↑ ↓</b> tilt it. Home brings you back.</li>
           <li><b>Two-finger swipe on the rim</b>: spin it the way you swipe. Your view stays where you set it.</li>
-          <li><b>↑ ↓, held</b>: spin the wheel (↑ toward 3′). <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶; the same keys as along the straight molecule. <b>Drag, flick</b>: spin it too.</li>
+          <li><b>↑ ↓, held</b>: spin the wheel (↑ toward 3′). <b>← →</b>: its pace, a step a press, as ◀◀ and ▶▶; the same keys as along the straight molecule. <b>Drag or flick the rim</b>: spin it too.</li>
+          <li><b>Drag off the rim</b> (inside the wheel, or outside it): move the whole wheel about the window, to bring any part of it to the middle. <b>Home</b> puts it back.</li>
           <li><b>Zoom</b> (to the next level of detail, and back to the straight molecule): scroll with the pointer off the rim (inside the wheel, say), pinch, + and −, or a mouse's wheel. <b>Shift + scroll</b>, [ ]: its thickness.</li>
           <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
           <li><b>Genes</b>: slim solid bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Seen from the wheel's edge they float beside it instead, so that they do not stand between you and the rim. Genes that overlap float at different heights, each with its name on the side nearest you. Turned, a bar hides what is behind it.</li>

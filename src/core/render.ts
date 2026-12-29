@@ -128,6 +128,16 @@ const AMINO_FADE: readonly [number, number] = [3, 4];
 const GENES_WITH_AMINO: readonly [number, number] = [8.5, 11];
 /** How far out from the molecule's axis, beyond its radius, the genes' nearest level begins while the amino acids' rows are there. */
 const GENES_OVER_AMINO = 114;
+/** What stands clear of the amino acids' rows (the genes, the ruler's numbers) stays clear while
+ * the rows are there, and comes in to the molecule slowly as the view widens after they have
+ * gone: over these widths, px per base pair, evenly by the zoom (the owner, 29 Dec 2026: with no
+ * sudden shift; it used to come in between 3.4 and 3). It does not depend on whether the
+ * writing is shown, so hiding the writing moves nothing. */
+const CLEAR_OF_ROWS: readonly [number, number] = [0.9, 3.4];
+export function clearOfRows(pxPerBp: number, aminoAcids: boolean | undefined): number {
+  if (!aminoAcids) return 0;
+  return smoothstep(Math.log(CLEAR_OF_ROWS[0]), Math.log(CLEAR_OF_ROWS[1]), Math.log(Math.max(pxPerBp, 1e-9)));
+}
 const GENE_MARGIN = 44;
 
 /** A flat piece of a turned molecule (or a name written on one), to be painted in order of
@@ -170,7 +180,7 @@ const LABEL_BESIDE = 12;
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
  * across which outward varies) or a tread (across which depth varies). */
 interface Surface { readonly o: number; readonly k: number; readonly face: boolean }
-interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number }
+interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number; readonly share: number }
 
 /** How that side lies on the screen at index i: where, and the screen vectors of one px
  * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
@@ -204,7 +214,7 @@ function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room:
   for (const text of texts) {
     const w = ctx.measureText(text).width;
     const size = Math.min(LABEL_MAX, (LABEL_MAX * room) / Math.max(w, 1));
-    if (size >= least) return { text, size: Math.round(size * 2) / 2 };
+    if (size >= least) return { text, size };
   }
   return null;
 }
@@ -213,6 +223,14 @@ function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room:
  * writing follows the rim's curve and is foreshortened with the bar. */
 function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: BarLabel, colour: string): void {
   const centre = surfaceAt(wh, cam, l.mid, l.on, l.ppi);
+  // Writing is turned to read left to right, the right way up, so it has to turn over where its
+  // bar passes upright, and where its side passes edge-on. It is faint there, and gone at the
+  // turn itself: it fades out and comes back, and is never seen to flip.
+  const upright = centre.along < 1e-6 ? 0 : Math.abs(centre.ax) / centre.along;
+  const seen = l.share * smoothstep(0.03, 0.12, upright) * smoothstep(0.05, 0.18, centre.tall);
+  if (seen < 0.01) return;
+  ctx.save();
+  ctx.globalAlpha *= seen;
   ctx.font = geneFont(l.size);
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
@@ -231,6 +249,7 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
     ctx.fillText(ch, 0, 0.5);
     ctx.restore();
   });
+  ctx.restore();
 }
 
 /** A name to be written beside its bar. */
@@ -315,8 +334,7 @@ function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
   const thin = P_RADIUS * pxPerAng;
   // The molecule's own half-height: the atoms or the ladder, or the band of blocks.
   const Rg = lv.atoms > 0 ? R : Math.max(thin, lv.ladder * R);
-  const aminoW = input.aminoAcids ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 0;
-  const clearW = smoothstep(0, 0.45, aminoW);
+  const clearW = clearOfRows(p, input.aminoAcids);
   const lift = (to: number, from: number, w: number): number => from + Math.max(0, to - from) * w;
   let up = lift(R + 14 + 3 * AMINO_ROW + 8 + 28, Rg + 28 + 12 * lv.atoms, clearW);
   let down = lift(R + 18 + 3 * AMINO_ROW + 8 + 18, Rg + 16 + 18 * lv.atoms, clearW);
@@ -444,8 +462,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   // marks at the middle stand clear of whichever is outermost.)
   const aminoW = input.aminoAcids && input.labels ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 0;
   const aminoRows = (3 * AMINO_ROW + 8) * aminoW;
-  // (What stands clear of the rows, the ruler's numbers and the genes, stays clear until the rows have nearly gone.)
-  const clearW = smoothstep(0, 0.45, aminoW);
+  // (What stands clear of the rows, the ruler's numbers and the genes, stays clear while they are
+  // there and comes in slowly afterwards. A beam's foot leaves its row as the rows go.)
+  const clearW = clearOfRows(p, input.aminoAcids);
+  const footW = smoothstep(0, 0.45, aminoW);
   const rowTop = Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
   const rowBottom = Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
   const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
@@ -456,8 +476,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   // genes settle toward the molecule, and their beams come down to the strand they are on.
   const earlyGenes = input.aminoAcids ? 1 - smoothstep(GENES_WITH_AMINO[0], GENES_WITH_AMINO[1], p) : 0;
   const hasGenes = seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0;
-  const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001
-    ? { w: clearW, lift: clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT)), top: cy - rowTop, bottom: rowBottom - cy }
+  const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001 || clearW > 0.001
+    ? { w: footW, lift: clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT)), top: cy - rowTop, bottom: rowBottom - cy }
     : null;
 
   if (lv.atoms <= 0) {
@@ -505,7 +525,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     besideGenes?.();
     if (input.labels && wh.k === 0 && !turned) drawEndTags(ctx, input, rowTop, rowBottom, halfChord, false);
     // The amino acids' rows outlast the letters: here they are with the genes, each gene's own row marked.
-    if (rows && !turned) drawAminoAcids(ctx, input, from, to, rowTop, rowBottom, aminoW, 0, halfChord, showGenes && seq.genes.length > 0 ? geneAlpha : 0, wh, cy);
+    if (aminoW > 0.001 && !turned) drawAminoAcids(ctx, input, from, to, rowTop, rowBottom, aminoW, 0, halfChord, showGenes && seq.genes.length > 0 ? geneAlpha : 0, wh, cy);
   } else {
     const from = xToBp(cam, -Math.abs(pan.x), W) - 2;
     const to = xToBp(cam, W + Math.abs(pan.x), W) + 2;
@@ -1077,6 +1097,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   });
   for (const key of [...runs.keys()]) flush(key);
   const glow = items.length <= 80;
+  // A gene has one name on it: on the longest of its pieces in view.
+  const longest = new Map<Thing, Item>();
+  for (const it of items) {
+    if (!it.thing) continue;
+    const was = longest.get(it.thing);
+    if (!was || it.b - it.a > was.b - was.a) longest.set(it.thing, it);
+  }
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
@@ -1097,7 +1124,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     // from the row the gene is read in. (Seen from the edge, bar and beam swing round the rim together.)
     const surface = side * Math.min(Rb, Math.abs(over) - half);
     let footOver = surface;
-    if (rows && g && g.gene !== undefined && g.strand === side) {
+    if (rows && rows.w > 0.001 && g && g.gene !== undefined && g.strand === side) {
       const row = geneRowAt(seq, g.gene, (a + b) / 2);
       if (row !== null) {
         const from0 = side * Math.min((side > 0 ? rows.top : rows.bottom) + AMINO_ROW_OFF + (row + 1) * AMINO_ROW + (AMINO_ROW - 3) / 2, Math.abs(over) - half);
@@ -1111,24 +1138,42 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
     // (What is far off and small keeps no name.)
-    const names = !g || !g.name || !input.labels || (sink && rimScale(wh, cam, (a + b) / 2 - 0.5) < 0.3) ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
+    const names = !g || !g.name || !input.labels || longest.get(g) !== it || (sink && rimScale(wh, cam, (a + b) / 2 - 0.5) < 0.3) ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
     // On the bar if it can be read there; otherwise beside it.
-    const write = (mid: number, room: number, sides: readonly Surface[]): BarLabel | null => {
-      if (names.length === 0) return null;
+    // (Steady, the owner, 29 Dec 2026: which name and how large go by the gene's whole length,
+    // not by how much of it is in view, so travelling along it changes neither; the size is not
+    // rounded, so it changes evenly with the zoom; and the name sits at the middle of what is in
+    // view, kept within the gene, so it slides and does not jump. `trim` px are kept clear at
+    // the end the gene is read toward, for the arrow's head.)
+    const write = (sides: readonly Surface[], trim: number): BarLabel[] => {
+      if (names.length === 0 || !g) return [];
+      const lapOf = Math.floor((a - g.start) / n);
+      const A = g.start + lapOf * n;
+      const B = g.end + lapOf * n;
+      const room = (B - A) * ppi * 0.94 - 6 - trim;
+      const seenMid = (a + b) / 2 - 0.5;
       // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
-      // always on that one, and on the bar, not beside it, wherever the bar is long enough for it.
-      let best: { on: Surface; at: { along: number; tall: number }; z: number } | null = null;
-      for (const on of sides) {
-        const z = rimDepth(wh, cam, mid, on.o, on.k);
-        if (!best || z > best.z) best = { on, at: surfaceAt(wh, cam, mid, on, ppi), z };
+      // on that one, and on the bar, not beside it, wherever the bar is long enough for it.
+      // Where two sides are as near as each other the name is on both, each fainter: it passes
+      // from one to the other and does not jump.
+      const ranked = sides.map((on) => ({ on, z: rimDepth(wh, cam, seenMid, on.o, on.k) })).sort((u, v) => v.z - u.z);
+      const best = ranked[0];
+      const fit = best && room >= 14 ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
+      if (!fit || !best) {
+        beside.push({ arc, mid: seenMid, o: oc, k: kMid, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
+        return [];
       }
-      const fit = best && room >= 14 ? fitOnBar(ctx, names, room, best.at, !!sink) : null;
-      if (fit && best) {
-        written.add(fit.text);
-        return { text: fit.text, size: fit.size, mid, on: best.on, ppi };
-      }
-      beside.push({ arc, mid, o: oc, k: kMid, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
-      return null;
+      written.add(fit.text);
+      ctx.font = geneFont(fit.size);
+      const halfText = (ctx.measureText(fit.text).width / 2 + 3) / ppi;
+      const lo = A - 0.5 + halfText + (g.strand === -1 ? trim / ppi : 0);
+      const hi = B - 0.5 - halfText - (g.strand === 1 ? trim / ppi : 0);
+      const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
+      const second = ranked[1];
+      const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
+      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share }];
+      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 1 - share });
+      return out;
     };
     if (sink) {
       const steps = arc < 3 ? 1 : Math.min(96, Math.ceil(arc / 8));
@@ -1165,9 +1210,10 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       if (g) {
         const m = (a + b) / 2 - 0.5;
         const tread = rimDepth(wh, cam, m, oHi, kMid) > rimDepth(wh, cam, m, oLo, kMid) ? oHi : oLo;
-        const label = write(m, arc * 0.9 - 6, [{ o: oc, k: kNear, face: true }, { o: tread, k: kMid, face: false }]);
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
-        if (label) sink.push({ z: nearest + 0.5, gene: true, alpha, colour: theme.ink, a: m, b: m, o0: 0, k0: 0, o1: 0, k1: 0, label });
+        for (const label of write([{ o: oc, k: kNear, face: true }, { o: tread, k: kMid, face: false }], 0)) {
+          sink.push({ z: nearest + 0.5, gene: true, alpha, colour: theme.ink, a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
+        }
       }
       continue;
     }
@@ -1241,8 +1287,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    const label = write((bodyA + bodyB) / 2 - 0.5, (bodyB - bodyA) * ppi * 0.94 - 6, [{ o: oc, k: 0, face: true }]);
-    if (label) drawBarLabel(ctx, wh, cam, label, theme.ink);
+    for (const label of write([{ o: oc, k: 0, face: true }], Math.min(9, (sp.end - sp.start) * ppi * 0.4))) drawBarLabel(ctx, wh, cam, label, theme.ink);
   }
   ctx.restore();
 
