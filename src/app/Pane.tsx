@@ -250,22 +250,15 @@ export function Pane(p: Props) {
           )}
           {!phone && p.hints && (
             <dl className="hints" aria-label="What the controls do here">
-              <div><dt>{wheel ? 'Scroll off the rim, pinch, + −' : 'Scroll or pinch'}</dt><dd>zoom in and out</dd></div>
-              <div><dt>Shift + scroll</dt><dd>{wheel ? 'thickness of the wheel' : 'height'}</dd></div>
-              <div><dt>Option + scroll or drag</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
-              <div><dt>Z, X</dt><dd>magnify the picture as it is, and back (nothing else changes)</dd></div>
-              {wheel ? (
-                <>
-                  <div><dt>W S, held</dt><dd>fly nearer and farther: the wheel stays as it is</dd></div>
-                  <div><dt>A D · R F, held</dt><dd>slide left and right · up and down</dd></div>
-                </>
-              ) : (
-                <div><dt>W S · A D · R F</dt><dd>fly: nearer and farther · left and right · up and down</dd></div>
-              )}
-              <div><dt>↑ ↓, held</dt><dd>{wheel ? 'spin the wheel' : 'travel along the sequence'}</dd></div>
+              <div><dt>Scroll</dt><dd>{wheel ? 'spin the wheel: up is forward' : 'travel along the sequence: up is forward'}</dd></div>
+              <div><dt>↑ ↓, held</dt><dd>the same by the keys</dd></div>
               <div><dt>← →</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
-              <div><dt>{wheel ? 'Swipe on the rim' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way' : 'travel along the sequence'}</dd></div>
-              {wheel && <div><dt>Click and drag</dt><dd>move the wheel about the window (Home: back)</dd></div>}
+              <div><dt>Shift + scroll, Shift + ↑ ↓</dt><dd>zoom out and in (pinch, + −)</dd></div>
+              <div><dt>Click and drag, W A S D</dt><dd>{wheel ? 'move the wheel about the window' : 'move the molecule about the window'}</dd></div>
+              <div><dt>Z, X</dt><dd>nearer and farther: the picture as it is</dd></div>
+              <div><dt>F, held</dt><dd>three times as fast</dd></div>
+              <div><dt>Option + scroll, drag or arrows</dt><dd>{wheel ? 'turn the wheel in space: sideways, and up and down' : 'turn the view: sideways toward end-on, up and down about its axis'}</dd></div>
+              <div><dt>Home</dt><dd>everything back</dd></div>
             </dl>
           )}
 

@@ -52,6 +52,8 @@ export class ViewController {
   magY = 0;
   /** How many times farther off the viewer is than where the picture is drawn at its own size (1: there; over 1: backed away, the picture smaller; under 1: flown nearer, the picture larger). */
   away = 1;
+  /** The closest width zoom: the opening view's (the owner, 29 Dec 2026: the molecule as it opens is never stretched; nothing zooms in past it). */
+  maxPx = MAX_PX_PER_BP;
   private fl: { f: Flight; t0: number; dur: number; toPx: number; toCentre: number } | null = null;
   private heightTw: Tween | null = null;
   /** A path's flight to a point: all that is not the place or the width zoom, blended over the flight's own time. */
@@ -254,7 +256,7 @@ export class ViewController {
     }
     const c = this.land();
     const anchor = c + (x - this.width / 2) / this.pxPerBp;
-    this.pxPerBp = clamp(this.pxPerBp * factor, this.minPx, MAX_PX_PER_BP);
+    this.pxPerBp = clamp(this.pxPerBp * factor, this.minPx, this.maxPx);
     this.setCentre(anchor - (x - this.width / 2) / this.pxPerBp);
   }
 
@@ -347,7 +349,7 @@ export class ViewController {
     this.away = 1; // (a flight to a place or a scale starts from the widest view at the farthest)
     this.land();
     const cam = this.camera();
-    const toPx = clamp(pxPerBp, this.minPx, MAX_PX_PER_BP);
+    const toPx = clamp(pxPerBp, this.minPx, this.maxPx);
     const toCentre = clampCentre(centre, this.length, this.circular);
     if (reducedMotion()) {
       this.fl = null;
@@ -441,7 +443,7 @@ export class ViewController {
     const now = performance.now();
     const cam = this.camera(now);
     const toCentre = clampCentre(nearestLap(cam.centre, p.centre, this.length, this.circular), this.length, this.circular);
-    const toPx = clamp(p.pxPerBp, this.minPx, MAX_PX_PER_BP);
+    const toPx = clamp(p.pxPerBp, this.minPx, this.maxPx);
     const awayTo = clamp(p.away, MOST_NEAR, MOST_AWAY);
     const aside = Math.max(1, 1 / awayTo);
     const to: Pose = {

@@ -28,14 +28,13 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 
 | Do | How |
 | --- | --- |
-| Zoom | scroll or pinch; + and −; hold W nearer, S farther (on the wheel: forward and back, and on back past the whole of it); the scale (bottom right) steps out |
-| Fly at the present zoom | A left, D right, R up, F down (Shift: faster) |
-| Travel along the sequence | drag or swipe; hold ↑ (toward 3′) or ↓; Space holds or moves |
+| Travel along the sequence, spin the wheel | scroll (up is forward, toward 3′); hold ↑ or ↓; Space holds or moves |
 | The pace | ◀◀ ▶▶ in the dock, J L, or ← →: one ladder, from the fastest toward 5′ down through a hold and up to the fastest toward 3′ |
-| Spin the wheel | two-finger swipe on the rim, drag, flick, or hold ↑ ↓ |
-| Turn the view | Option + scroll or drag (sideways: about the upright axis; up and down: about the level one) |
-| Thickness / height | Shift + scroll, [ ]; T for the true shape |
-| Magnify the picture as it is | hold Z; X to come back |
+| Zoom (the levels of detail) | Shift + scroll, Shift + ↑ ↓, pinch, + and −; the scale (bottom right) steps out. No closer than the opening view |
+| Move the molecule about the window | click and drag; W A S D (you move up, left, down, right; the picture the other way) |
+| Nearer and farther, the picture as it is | hold Z, X |
+| Faster | hold F with any held key |
+| Turn the view | Option + scroll, drag or the arrows (sideways: about the upright axis; up and down: about the level one) |
 | Home | the Home button, or 0 |
 | Hide | H: the controls, then the writing too, then all back |
 | Paths | ▷ (top right, or P): make a path of points (Enter adds one), ▷ Play, ⏺ Record as an MP4 |

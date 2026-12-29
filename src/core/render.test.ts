@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RISE } from './helix';
 import { levelName, levels } from './lod';
-import { END_ON_DEPTH, ballScale, barWidths, clearOfRows, outline, pairVisibility } from './render';
+import { END_ON_DEPTH, ballScale, barWidths, clearOfRows, outline, pairVisibility, rowsBelowOpening } from './render';
 
 describe('the bar of parts', () => {
   it('fills its width, keeps longer parts no narrower than shorter ones, and none under the least when there is room', () => {
@@ -127,6 +127,21 @@ describe('standing clear of the amino acids\' rows', () => {
       const b = clearOfRows(p * 1.01, true);
       expect(b).toBeGreaterThanOrEqual(a);
       expect(b - a).toBeLessThan(0.02);
+    }));
+  });
+});
+
+describe('the amino acids\' rows and the opening view', () => {
+  it('are not there at the opening width zoom, are all there a little below it, and never step', () => {
+    expect(rowsBelowOpening(34, 34)).toBe(0);
+    expect(rowsBelowOpening(40, 34)).toBe(0);
+    expect(rowsBelowOpening(34 * 0.78, 34)).toBe(1);
+    expect(rowsBelowOpening(5, 34)).toBe(1);
+    expect(rowsBelowOpening(34, undefined)).toBe(1);
+    expect(clearOfRows(34, true, 34)).toBe(0);
+    expect(clearOfRows(20, true, 34)).toBe(1);
+    fc.assert(fc.property(fc.double({ min: 20, max: 40, noNaN: true }), (p) => {
+      expect(Math.abs(rowsBelowOpening(p * 1.01, 34) - rowsBelowOpening(p, 34))).toBeLessThan(0.12);
     }));
   });
 });

@@ -61,6 +61,8 @@ export interface FrameInput {
    * all): the whole picture is drawn that many times smaller, about the middle of the window.
    * (The owner, 18 Dec 2026: other wheels, joined to this one, are to come into view out there.) */
   readonly away?: number;
+  /** The opening view's width zoom, px per base pair: the amino acids' rows are not there at it, and come in just below it. */
+  readonly openPx?: number;
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -134,9 +136,16 @@ const GENES_OVER_AMINO = 114;
  * sudden shift; it used to come in between 3.4 and 3). It does not depend on whether the
  * writing is shown, so hiding the writing moves nothing. */
 const CLEAR_OF_ROWS: readonly [number, number] = [0.9, 3.4];
-export function clearOfRows(pxPerBp: number, aminoAcids: boolean | undefined): number {
+export function clearOfRows(pxPerBp: number, aminoAcids: boolean | undefined, openPx?: number): number {
   if (!aminoAcids) return 0;
-  return smoothstep(Math.log(CLEAR_OF_ROWS[0]), Math.log(CLEAR_OF_ROWS[1]), Math.log(Math.max(pxPerBp, 1e-9)));
+  return smoothstep(Math.log(CLEAR_OF_ROWS[0]), Math.log(CLEAR_OF_ROWS[1]), Math.log(Math.max(pxPerBp, 1e-9))) * rowsBelowOpening(pxPerBp, openPx);
+}
+/** At the opening view only the sequence's own letters are written; the amino acids' rows come
+ * in soon after zooming out begins (the owner, 29 Dec 2026): between these shares of the opening
+ * width zoom (all there at the lower). With no opening zoom given they are simply there. */
+const ROWS_ARRIVE: readonly [number, number] = [0.78, 0.96];
+export function rowsBelowOpening(pxPerBp: number, openPx: number | undefined): number {
+  return openPx === undefined ? 1 : 1 - smoothstep(ROWS_ARRIVE[0] * openPx, ROWS_ARRIVE[1] * openPx, pxPerBp);
 }
 const GENE_MARGIN = 44;
 
@@ -323,7 +332,7 @@ function geneLevels(seq: Sequence, byStrand: boolean): [number, number] {
   return byStrand ? c.apart : c.together;
 }
 
-type Fitted = Pick<FrameInput, 'camera' | 'seq' | 'aminoAcids' | 'geneSides'>;
+type Fitted = Pick<FrameInput, 'camera' | 'seq' | 'aminoAcids' | 'geneSides' | 'openPx'>;
 
 /** How far all that is drawn with the straight molecule reaches above and below its axis at this
  * zoom, were the molecule that tall (px per ångström): its letters, the ruler's numbers, the
@@ -336,7 +345,7 @@ function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
   const thin = P_RADIUS * pxPerAng;
   // The molecule's own half-height: the atoms or the ladder, or the band of blocks.
   const Rg = lv.atoms > 0 ? R : Math.max(thin, lv.ladder * R);
-  const clearW = clearOfRows(p, input.aminoAcids);
+  const clearW = clearOfRows(p, input.aminoAcids, input.openPx);
   const lift = (to: number, from: number, w: number): number => from + Math.max(0, to - from) * w;
   let up = lift(R + 14 + 3 * AMINO_ROW + 8 + 28, Rg + 28 + 12 * lv.atoms, clearW);
   let down = lift(R + 18 + 3 * AMINO_ROW + 8 + 18, Rg + 16 + 18 * lv.atoms, clearW);
@@ -462,11 +471,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   // stay in the window, near its top and bottom, over the molecule.
   // (The amino acids' rows lie beyond the letters', and come and go with them: the ruler and the
   // marks at the middle stand clear of whichever is outermost.)
-  const aminoW = input.aminoAcids && input.labels ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 0;
+  const aminoW = input.aminoAcids && input.labels ? smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) * rowsBelowOpening(p, input.openPx) : 0;
   const aminoRows = (3 * AMINO_ROW + 8) * aminoW;
   // (What stands clear of the rows, the ruler's numbers and the genes, stays clear while they are
   // there and comes in slowly afterwards. A beam's foot leaves its row as the rows go.)
-  const clearW = clearOfRows(p, input.aminoAcids);
+  const clearW = clearOfRows(p, input.aminoAcids, input.openPx);
   const footW = smoothstep(0, 0.45, aminoW);
   // (Flown nearer, the picture is seen larger just as it is: the rows stay where they are by the
   // molecule, and are not brought into what is then a smaller window.)

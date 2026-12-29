@@ -2,7 +2,7 @@
 // opening files, and the window with its controls.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clamp, trueShapePxPerAng, MAX_PX_PER_BP } from '../core/camera';
+import { clamp, trueShapePxPerAng } from '../core/camera';
 import { wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
 import { glide } from '../core/motion';
@@ -17,20 +17,18 @@ import type { PointLook } from '../core/path';
 import { MOST_AWAY, ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
-const FLY_KEYS = ['w', 'a', 's', 'd', 'r', 'f', 'z', 'x'];
-/** The magnifier (Z larger, X smaller): how fast it grows, e-folds a second. */
-const MAGNIFY_RATE = 1.3;
+const FLY_KEYS = ['w', 'a', 's', 'd', 'f', 'z', 'x'];
 /** The arrows, at every zoom (the owner, 18 Dec 2026): ↑ and ↓, held, spin the wheel, or carry
  * you along the straight molecule, this many px a second (↑ toward 3′, as ▶▶ goes); ← and → set
- * the pace, as ◀◀ and ▶▶ do. (On the wheel W and S fly forward and back; A and D, R and F slide
- * the viewer sideways and up and down.) */
+ * the pace, as ◀◀ and ▶▶ do. With Shift, ↑ and ↓ zoom. */
 const SPIN_RATE = 300;
 const SPIN_KEYS = ['arrowup', 'arrowdown'];
-/** Option + an arrow, held, turns the view at this rate, radians a second (Shift: three times),
+/** Option + an arrow, held, turns the view at this rate, radians a second (F: three times),
  * picking up and gliding to a stop as flying does (the owner, 29 Dec 2026: it went in steps of 15°). */
 const TURN_RATE = 1.1;
 const TURN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
-const FLY_ZOOM = 0.85; // (a quarter slower than it was, 1.1, with the scroll and the pinch)
+/** How fast Shift + ↑ ↓ zoom, and Z and X bring the viewer nearer and farther: e-folds a second. */
+const FLY_ZOOM = 0.85;
 const FLY_SPEED = 520;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
@@ -101,7 +99,7 @@ export function App() {
     const visible = prev ? prev.view.visibleWidth : w;
     const lowest = wheelPxPerBp(n, visible, h);
     const whole = !!seq.parts && !prev?.keepPlace;
-    const pxPerBp = whole ? lowest : prev ? clamp(prev.view.pxPerBp, lowest, MAX_PX_PER_BP) : openingPx();
+    const pxPerBp = whole ? lowest : prev ? clamp(prev.view.pxPerBp, lowest, openingPx()) : openingPx();
     const v = new ViewController(n, seq.circular, {
       centre: whole ? (n - 1) / 2 : prev?.keepPlace ? clamp(prev.view.camera().centre, 0, n - 1) : 0,
       pxPerBp,
@@ -109,6 +107,7 @@ export function App() {
       speed: prev ? prev.view.motion.speed : 2,
     });
     v.wholeAtStart = whole;
+    v.maxPx = openingPx(); // (nothing zooms in past the opening view)
     if (prev) {
       v.roll = prev.view.roll;
       v.motion = { ...v.motion, playing: whole ? false : prev.view.motion.playing };
@@ -128,7 +127,7 @@ export function App() {
   const pickPart = useCallback((index: number) => {
     const part = seq.parts?.[index];
     if (!part) return;
-    const px = clamp((view.visibleWidth * 0.9) / part.length, view.minPx, MAX_PX_PER_BP);
+    const px = clamp((view.visibleWidth * 0.9) / part.length, view.minPx, view.maxPx);
     view.flyToIndex(part.start + (part.length - 1) / 2, px);
     view.heightTo(presetPxPerAng(px <= view.minPx * 1.05 ? 'Whole' : levelName(px), px, view.height));
   }, [seq, view]);
@@ -287,75 +286,71 @@ export function App() {
   }, [more]);
   const home = useCallback(() => view.home(openingPx()), [view]);
 
-  // Flying, and the magnifier (Z and X, below). While W, S, A, D, R or F is held the viewer
-  // moves: W nearer and S farther (the width zoom), A left and D right, R up and F down. Nothing
-  // turns (Option turns). Shift flies three times as fast.
+  // The keys that are held (the owner, 29 Dec 2026). W A S D move the viewer up, left, down and
+  // right, so the picture goes the other way: the keyboard's way of taking hold of the molecule
+  // and putting it anywhere in the window. Z and X bring the viewer nearer and farther: the
+  // picture larger or smaller just as it is, its shape and its scale unchanged. ↑ and ↓ travel
+  // along the sequence (spin the wheel); with Shift they zoom, in and out through the levels of
+  // detail; with Option the arrows turn the view. F, held with any of them, is three times as fast.
   useEffect(() => {
     const held = new Set<string>();
-    let fast = false;
     let frame = 0;
     let last = 0;
     const typing = (t: EventTarget | null): boolean =>
       t instanceof HTMLElement && (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t instanceof HTMLInputElement && t.type !== 'checkbox' && t.type !== 'range'));
-    // Each way of flying has a speed of its own (1: full speed; 3 with Shift), which picks up
-    // quickly while its key is held and comes slowly to a stop when it is let go (core glide).
-    const vel = { spin: 0, toward: 0, round: 0, up: 0, glass: 0, tilt: 0, swing: 0 };
+    // Each has a speed of its own (1: full speed; 3 with F), which picks up quickly while its key
+    // is held and comes slowly to a stop when it is let go (core glide).
+    const vel = { spin: 0, zoom: 0, near: 0, round: 0, up: 0, tilt: 0, swing: 0 };
     const weight = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
     const fly = (now: number): void => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const fast = held.has('f');
       const want = (plus: string, minus: string): number => ((held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0)) * (fast ? 3 : 1);
       vel.spin = glide(vel.spin, want('arrowup', 'arrowdown'), dt, weight);
-      vel.toward = glide(vel.toward, want('w', 's'), dt, weight);
+      vel.zoom = glide(vel.zoom, want('zoom:arrowup', 'zoom:arrowdown'), dt, weight);
+      vel.near = glide(vel.near, want('z', 'x'), dt, weight);
       vel.round = glide(vel.round, want('a', 'd'), dt, weight);
-      vel.up = glide(vel.up, want('r', 'f'), dt, weight);
-      vel.glass = glide(vel.glass, (held.has('z') ? 1 : 0) - (held.has('x') ? 1 : 0), dt, weight);
-      // Option + the arrows turn the view: about the level axis and about the upright one.
+      vel.up = glide(vel.up, want('w', 's'), dt, weight);
       vel.tilt = glide(vel.tilt, want('turn:arrowup', 'turn:arrowdown'), dt, weight);
       vel.swing = glide(vel.swing, want('turn:arrowright', 'turn:arrowleft'), dt, weight);
-      if (vel.tilt) view.rollBy(vel.tilt * TURN_RATE * dt);
-      if (vel.swing) view.yawBy(vel.swing * TURN_RATE * dt);
+      const { spin, zoom, near, round, up, tilt, swing } = vel;
       // ↑ and ↓ spin the wheel: the sequence goes round under the viewer, whose view stays put.
       // Along the straight molecule the same keys carry you along it.
-      const { spin, toward, round, up, glass } = vel;
       if (spin) view.panBy((spin * SPIN_RATE * dt) / view.pxPerBp);
-      // Forward and back: the viewer flies nearer to what is in the middle of the window, or
-      // farther from it. The picture grows or shrinks as it is; its scale (the width zoom, and
-      // with it the level of detail and the wheel's bend) is not changed (the owner, 29 Dec 2026).
-      // (From the straight molecule there is less to back away for than from the wheel: to half its size.)
-      if (toward) view.flyNear(Math.exp(FLY_ZOOM * toward * dt), infoRef.current?.wheel ? MOST_AWAY : 2);
-      // Sideways and up or down the viewer moves, and the picture the other way; nothing turns.
-      // Along the straight molecule, sideways is travelling along it (which has no end).
+      // Shift + ↑ ↓: the zoom (in as far as the opening view; out to the genes and the wheel).
+      if (zoom) view.zoomWidthAbout(Math.exp(FLY_ZOOM * zoom * dt), view.width / 2);
+      // Z and X: nearer and farther, the picture as it is. (From the straight molecule there is
+      // less to back away for than from the wheel: to half its size.)
+      if (near) view.flyNear(Math.exp(FLY_ZOOM * near * dt), infoRef.current?.wheel ? MOST_AWAY : 2);
+      // W A S D: the viewer moves, and the picture the other way; nothing turns or travels.
       const px = (FLY_SPEED * dt) / view.mag;
-      if (round) {
-        if (infoRef.current?.wheel) view.flyBy(-round * px, 0);
-        else {
-          view.panBy((-round * px) / view.pxPerBp);
-          if (view.panX !== 0) view.flyBy(Math.abs(view.panX) < 1 ? view.panX : view.panX * Math.min(1, 6 * dt), 0);
-        }
-      }
+      if (round) view.flyBy(-round * px, 0);
       if (up) view.flyBy(0, -up * px);
-      // The magnifier: the picture as it is, larger or smaller about the pointer.
-      if (glass) view.magnifyAbout(Math.exp(MAGNIFY_RATE * glass * dt), ...(view.pointer ?? [view.width / 2, view.height / 2]));
-      frame = held.size > 0 || spin || toward || round || up || glass || vel.tilt || vel.swing ? requestAnimationFrame(fly) : 0;
+      // Option + the arrows turn the view: about the level axis and about the upright one.
+      if (tilt) view.rollBy(tilt * TURN_RATE * dt);
+      if (swing) view.yawBy(swing * TURN_RATE * dt);
+      frame = held.size > 0 || spin || zoom || near || round || up || tilt || swing ? requestAnimationFrame(fly) : 0;
     };
     const down = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
       const turning = e.altKey && TURN_KEYS.includes(k);
+      const zooming = e.shiftKey && !e.altKey && SPIN_KEYS.includes(k);
       if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k) || turning) || e.metaKey || e.ctrlKey || (e.altKey && !turning) || typing(e.target)) return;
       e.preventDefault();
-      fast = e.shiftKey;
-      held.add(turning ? `turn:${k}` : k);
+      held.add(turning ? `turn:${k}` : zooming ? `zoom:${k}` : k);
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(fly);
       }
     };
     const up = (e: KeyboardEvent): void => {
-      held.delete(e.key.toLowerCase());
-      held.delete(`turn:${e.key.toLowerCase()}`);
-      if (e.key === 'Alt') for (const k of TURN_KEYS) held.delete(`turn:${k}`);
-      if (e.key === 'Shift') fast = false;
+      const k = e.key.toLowerCase();
+      held.delete(k);
+      held.delete(`turn:${k}`);
+      held.delete(`zoom:${k}`);
+      if (e.key === 'Alt') for (const t of TURN_KEYS) held.delete(`turn:${t}`);
+      if (e.key === 'Shift') for (const t of SPIN_KEYS) held.delete(`zoom:${t}`);
     };
     const drop = (): void => held.clear();
     window.addEventListener('keydown', down);
@@ -395,8 +390,6 @@ export function App() {
       switch (e.key.length === 1 ? e.key.toLowerCase() : e.key) {
         case '+': case '=': view.zoomWidthAbout(1.25, view.width / 2); break;
         case '-': case '_': view.zoomWidthAbout(1 / 1.25, view.width / 2); break;
-        case ']': view.zoomHeight(1.2); break;
-        case '[': view.zoomHeight(1 / 1.2); break;
         case 't': view.trueShape(); break;
         case '0': case 'Home': home(); break;
         case 'j': stepPace(view, -1); break;

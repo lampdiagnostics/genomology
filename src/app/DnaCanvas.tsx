@@ -103,7 +103,7 @@ export function DnaCanvas(props: Props) {
       const safeBottom = settleAt(bottomS, t0);
       // Fitting: the picture is drawn smaller, as into a larger window, where it would not
       // otherwise fit; the wheel is made smaller where its genes would not fit round it.
-      const fit = fitFor({ width: w, height: h, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, safeTop, safeBottom });
+      const fit = fitFor({ width: w, height: h, round: p.round, camera: view.camera(t0), seq: p.seq, geneSides: p.geneSides, aminoAcids: p.aminoAcids, openPx: view.maxPx, safeTop, safeBottom });
       const f = fit.scale;
       view.fit = f;
       view.width = w / f;
@@ -119,7 +119,7 @@ export function DnaCanvas(props: Props) {
       ctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
       const info = drawFrame(ctx, {
         width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
+        round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
       });
       hits.current = info.partHits;
       wheelRef.current = info.wheel;
@@ -146,7 +146,7 @@ export function DnaCanvas(props: Props) {
           bctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
           drawFrame(bctx, {
             width: w / f, height: h / f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
-            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
+            round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
           });
           const ease = fade * fade * (3 - 2 * fade);
           ctx.save();
@@ -175,10 +175,11 @@ export function DnaCanvas(props: Props) {
     let start = { x: 0, y: 0, centre: 0, roll: 0, yaw: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
     let moved = false;
     let turning = false;
-    // The wheel taken hold of by a click and a drag, anywhere: the drag moves the whole picture
-    // about the window and never spins it (the owner, 29 Dec 2026); a two-finger swipe on the rim
-    // spins. A finger on a touch screen has no swipe of that kind, so there a drag on the rim
-    // still spins (and a flick spins on), and a drag off the rim moves.
+    // Taken hold of by a click and a drag, at every zoom, the molecule (straight, or the wheel)
+    // goes with the pointer and can be put anywhere in the window; a drag never travels along it
+    // or spins it (the owner, 29 Dec 2026): scrolling does that. A finger on a touch screen has
+    // no scroll, so there a drag still travels along the straight molecule and spins the wheel
+    // by its rim (a flick spins on), and off the rim moves it.
     let moving = false;
     let lastClient = { x: 0, y: 0 };
     const spans = (): { x: number; y: number; cx: number; cy: number } => {
@@ -233,7 +234,7 @@ export function DnaCanvas(props: Props) {
       moved = pointers.size > 1;
       held = pointers.size === 1 && !turning ? grip(first.x, first.y) : null;
       // (The rim's reach is the one a two-finger swipe goes by: see `wheel` below.)
-      moving = !!held && !!wheelRef.current && (e.pointerType !== 'touch' || rimTangent(wheelRef.current, first.x, first.y).away > rimReach());
+      moving = e.pointerType !== 'touch' ? pointers.size === 1 && !turning : !!held && !!wheelRef.current && rimTangent(wheelRef.current, first.x, first.y).away > rimReach();
       if (moving) held = null;
       lastClient = { x: e.clientX, y: e.clientY };
       heldAngle = held ? Math.atan2(first.x - held.cx, held.cy - first.y) : 0;
@@ -311,11 +312,10 @@ export function DnaCanvas(props: Props) {
         const dy = s.cy - start.midY;
         if (lock === 'none') {
           if (Math.abs(dy) > 14 && pinch < 0.12) lock = 'turn';
-          else if (pinch > 0.08) lock = Math.abs(Math.log(fx)) >= Math.abs(Math.log(fy)) ? 'width' : 'height';
+          else if (pinch > 0.08) lock = 'width'; // (a pinch zooms; it does not stretch the height)
         }
         if (lock === 'turn') turnBy(dy);
-        if (lock === 'width') view.zoomWidthAbout((start.px * fx) / view.pxPerBp, s.cx);
-        if (lock === 'height') view.zoomHeight((start.pa * fy) / view.pxPerAng);
+        if (lock === 'width') view.zoomWidthAbout((start.px * Math.max(fx, fy)) / view.pxPerBp, s.cx);
       }
     };
     const up = (e: PointerEvent): void => {
@@ -349,18 +349,11 @@ export function DnaCanvas(props: Props) {
 
     // Wheel and trackpad: one action per gesture, locked until it pauses.
     let wheelLock: Lock = 'none';
-    let spinBy = { tx: 0, ty: 0, away: 0 };
-    const wheelGrip = (): boolean => !!wheelRef.current && wheelRef.current.rho <= 1.5 * Math.max(view.width, view.height);
-    // A mouse's wheel turns in notches (120 units each, straight up or down); a trackpad does not.
-    const fromMouseWheel = (e: WheelEvent): boolean => {
-      const notch = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
-      return e.deltaMode !== 0 || (e.deltaX === 0 && typeof notch === 'number' && notch !== 0 && Math.abs(notch) % 120 === 0);
-    };
     let wheelTimer = 0;
     const wheel = (e: WheelEvent): void => {
       e.preventDefault();
       const r = canvas.getBoundingClientRect();
-      const [x, py] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
+      const [x] = view.toPicture(e.clientX - r.left, e.clientY - r.top);
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
@@ -369,32 +362,25 @@ export function DnaCanvas(props: Props) {
         // and down about the level one. (Shift makes a mouse wheel scroll sideways, so Option +
         // Shift + wheel is the sideways turn.)
         if (e.altKey) wheelLock = 'turn';
-        // On the wheel, a two-finger swipe with the pointer on the rim spins it the way the
-        // fingers go (along the rim there). With the pointer off the rim (in the hub, or outside
-        // the wheel) scrolling zooms, as it does everywhere else; so do a pinch and a mouse's wheel.
-        else if (!e.ctrlKey && !e.shiftKey && wheelGrip() && !fromMouseWheel(e)
-          && (spinBy = rimTangent(wheelRef.current!, x, py)).away <= rimReach()) {
-          wheelLock = 'spin';
-        }
-        else if (e.ctrlKey) wheelLock = 'width';
-        else if (e.shiftKey) wheelLock = 'height';
-        else wheelLock = Math.abs(dx) > Math.abs(dy) ? 'pan' : 'width';
+        // Shift + scroll (and a pinch, which arrives with Ctrl) zooms: out to the genes and the
+        // wheel, and back in as far as the opening view. A plain scroll travels: up is forward
+        // (toward 3′) along the straight molecule and round the wheel, wherever the pointer is
+        // (the owner, 29 Dec 2026). Nothing stretches the molecule's height.
+        else if (e.ctrlKey || e.shiftKey) wheelLock = 'width';
+        else wheelLock = 'spin';
       }
       clearTimeout(wheelTimer);
       wheelTimer = window.setTimeout(() => (wheelLock = 'none'), 180);
       const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
-      if (wheelLock === 'spin' && wheelRef.current) {
-        // The rim goes with the fingers: scrolling right or down is the content moving left or up.
-        view.panBy((turnFor(spinBy, dx, dy) * wheelRef.current.rho) / view.pxPerBp);
-      }
+      // (Up is the fingers going up the trackpad, or the wheel rolled away, as a Mac reports them
+      // by default: a positive delta. Sideways, the molecule goes with the fingers.)
+      if (wheelLock === 'spin') view.panBy((Math.abs(dy) > Math.abs(dx) ? dy : dx) / view.pxPerBp);
       if (wheelLock === 'turn') {
         if (dx !== 0) view.yawBy(dx * 0.006);
         if (dy !== 0) view.rollBy(dy * 0.006);
       }
-      if (wheelLock === 'pan') view.panBy(dx / view.pxPerBp);
       // On the wheel the zoom is about its top, where the title's position is read.
       if (wheelLock === 'width') view.zoomWidthAbout(Math.exp(-d * (e.ctrlKey ? PINCH_ZOOM : SCROLL_ZOOM)), wheelRef.current ? view.width / 2 : x);
-      if (wheelLock === 'height') view.zoomHeight(Math.exp(-d * 0.0018));
     };
     const menu = (e: Event): void => e.preventDefault(); // the right button turns
 
@@ -419,7 +405,7 @@ export function DnaCanvas(props: Props) {
       ref={ref}
       className="dna-canvas"
       role="img"
-      aria-label={`${seq.title}: a double helix lying across the window. Drag to move along the sequence; hold Option and drag to turn it.`}
+      aria-label={`${seq.title}: a double helix lying across the window. Scroll to move along the sequence; drag to move it about the window; hold Option and drag to turn it.`}
     />
   );
 }
