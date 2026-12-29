@@ -64,6 +64,9 @@ export interface Wheel {
   /** Which way it is seen: the camera's yaw and roll. */
   readonly yaw: number;
   readonly pitch: number;
+  /** How far the standing wheel is turned in its own plane, as drawn, radians clockwise: a quarter
+   * turn when it stands whole in the window, so that the place in the title is at its right-hand side. */
+  readonly turn: number;
   /** The eye's distance, px, and the depth it is measured from. */
   readonly eye: number;
   readonly z0: number;
@@ -119,17 +122,20 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const R = radius ?? wheelRadius(visibleWidth, height);
   const bend = bendFor(cam.pxPerBp, length, R);
   const yaw = cam.yaw ?? 0;
-  const pitch = cam.roll;
   const eye = EYE * R;
-  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch, eye, z0: 0, rimMax: Infinity, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
+  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch: cam.roll, turn: 0, eye, z0: 0, rimMax: Infinity, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
   const k = (bend * 2 * Math.PI) / (rimLength(length) * cam.pxPerBp);
   const rho = 1 / k;
-  // The top of the rim rises from the middle of the window as the wheel comes into view, so
-  // that the standing wheel is centred.
+  // The place in the middle of the window stays there while the wheel is larger than the
+  // window (the owner, 29 Dec 2026); only as the wheel comes to stand does its rim move off
+  // the middle, so that the standing wheel is centred.
   const lift = Math.min(1, R * k);
   const y0 = midY + ((homeY ?? height / 2) - midY) * bend;
-  const axisY = y0 - R * lift;
   const standing = smoothstep(0.5, 0.85, lift);
+  const axisY = y0 - R * lift * standing;
+  // (The top of the rim is brought toward the viewer: a tip about the level axis, with the camera's own.)
+  const pitch = cam.roll - facingRim(cam.pxPerBp, standing);
+  const turn = (Math.PI / 2) * standing;
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the
   // window, it is held by its top instead: the base pair in the title stays put, at its own size.
   const hold = 1 - standing;
@@ -140,7 +146,7 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const ox = width / 2;
   const oy = axisY + rho * (1 - hold);
   const q = nearer(0, { eye, z0 }); // (the hub, for cx and cy)
-  return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, eye, z0, rimMax: ((RIM_MAX / 2) * R) / (bend * bend * bend), pivotX, pivotY, ox, oy };
+  return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, turn, eye, z0, rimMax: ((RIM_MAX / 2) * R) / (bend * bend * bend), pivotX, pivotY, ox, oy };
 }
 
 /** Angle round the wheel from its top, clockwise, of base-pair index i (0 when straight). */
@@ -276,6 +282,19 @@ export function rimFarReach(w: Wheel, cam: Camera, x0: number, y0: number, x1: n
 
 /** What is needed to find a place on the wheel as it is drawn. */
 export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pivotX' | 'pivotY' | 'ox' | 'oy'>;
+
+/** Zooming out (the owner, 29 Dec 2026). As the molecule bends, the viewer comes to face its rim:
+ * the wheel is tipped until it is seen nearly from its own plane, so that the place in the
+ * middle of the window stays there, nearest the viewer, and the rest curves away into the
+ * distance on both sides. The tip comes in between these widths, px per base pair (the higher is
+ * where the amino acids' rows have gone), and goes again as the whole wheel comes to stand in
+ * the window; as it goes, the wheel turns a quarter in its own plane, so that the place set out
+ * from is at its right-hand side. */
+export const FACE_RIM = (84 * Math.PI) / 180;
+const FACE_FROM: readonly [number, number] = [1.5, 3];
+export function facingRim(pxPerBp: number, standing: number): number {
+  return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - standing);
+}
 
 /** How the rim moves across the screen for each radian the wheel turns (px), at the point of
  * the rim nearest screen point (x, y); or, with no point given, at the point of the rim

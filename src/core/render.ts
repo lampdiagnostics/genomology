@@ -96,7 +96,7 @@ export interface FrameInfo {
   readonly blockBp: number;
   readonly partHits: readonly PartHit[];
   /** The wheel as drawn (for dragging it round), or null when the molecule is drawn straight. */
-  readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number; readonly rimMax: number }) | null;
+  readonly wheel: (WheelView & { readonly cx: number; readonly cy: number; readonly standing: number; readonly rimMax: number; readonly turn: number }) | null;
   /** How far the picture may be moved about the window (`pan`), so that it is never moved right out of it. */
   readonly panBox: { readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number };
 }
@@ -195,10 +195,11 @@ const LABEL_BESIDE = 12;
 interface Surface { readonly o: number; readonly k: number; readonly face: boolean }
 interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number; readonly share: number }
 
-/** While an upright frame is being drawn: the picture is turned a quarter on the screen, so
- * what is level on the screen is upright in the picture. (Set and unset by drawFrame; a gene's
- * name, which follows its bar, goes by it to stay the right way up as it is seen.) */
-let quarterTurn = false;
+/** While a frame is being drawn: how far the picture is turned on the screen, radians clockwise
+ * (a quarter when upright; and the standing wheel's own turn). Set and unset by drawFrame.
+ * Writing is turned back by it; a gene's name, which follows its bar, goes by it to stay the
+ * right way up as it is seen. */
+let turnedBy = 0;
 
 /** How that side lies on the screen at index i: where, and the screen vectors of one px
  * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
@@ -213,7 +214,7 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
   let ay = (p1[1] - p0[1]) / 3;
   let bx = (q1[0] - q0[0]) / 6;
   let by = (q1[1] - q0[1]) / 6;
-  const rev = like ? like.rev : (quarterTurn ? -ay : ax) < 0;
+  const rev = like ? like.rev : ax * Math.cos(turnedBy) - ay * Math.sin(turnedBy) < 0;
   if (rev) { ax = -ax; ay = -ay; bx = -bx; by = -by; }
   const flip = like ? like.flip : ax * by - ay * bx < 0;
   if (flip) { bx = -bx; by = -by; }
@@ -248,7 +249,7 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
   // however its bar lies (the owner, 29 Dec 2026).
   // (Along a straight molecule shown upright a name runs down its bar, the one piece of writing
   // that is read sideways: it is not faded there.)
-  const upright = centre.along < 1e-6 ? 0 : Math.abs(quarterTurn ? centre.ay : centre.ax) / centre.along;
+  const upright = centre.along < 1e-6 ? 0 : Math.abs(centre.ax * Math.cos(turnedBy) - centre.ay * Math.sin(turnedBy)) / centre.along;
   const seen = l.share * (wh.yaw === 0 && wh.pitch === 0 && wh.k > 0 ? smoothstep(0.03, 0.12, upright) : 1);
   if (seen < 0.01) return;
   ctx.save();
@@ -269,7 +270,7 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
     ctx.save();
     ctx.transform(f.ax, f.ay, f.bx, f.by, f.x, f.y);
     // (A name lies in its bar's side: it is not turned level, as other writing is in an upright frame.)
-    if (quarterTurn) CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
+    if (turnedBy !== 0 && typeof CanvasRenderingContext2D !== 'undefined') CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
     else ctx.fillText(ch, 0, 0.5);
     ctx.restore();
   });
@@ -427,32 +428,45 @@ export function fitFor(a: Fitted & { width: number; height: number; round: boole
 }
 
 /** Draws a frame. Upright, the same picture is turned a quarter, so that the molecule runs from
- * the top of the window to the bottom, and every piece of writing is turned back about the place
- * it is written at, so that none is read sideways (the owner, 29 Dec 2026). */
+ * the top of the window to the bottom; and the standing wheel is turned in its own plane
+ * (wheel.ts, `turn`). Every piece of writing is turned back about the place it is written at, so
+ * that none is read sideways (the owner, 29 Dec 2026). */
 export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): FrameInfo {
-  if (!asked.upright) return drawFrameLying(ctx, asked);
+  // (Where there is no canvas of the browser's, as in the tests, nothing is turned back.)
+  const own = typeof CanvasRenderingContext2D === 'undefined' ? null : CanvasRenderingContext2D.prototype;
   const write = (how: 'fillText' | 'strokeText') => (text: string, x: number, y: number, most?: number): void => {
+    if (!own) return;
+    if (turnedBy === 0) {
+      if (most === undefined) own[how].call(ctx, text, x, y);
+      else own[how].call(ctx, text, x, y, most);
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(-Math.PI / 2);
-    const own = CanvasRenderingContext2D.prototype[how];
-    if (most === undefined) own.call(ctx, text, 0, 0);
-    else own.call(ctx, text, 0, 0, most);
+    ctx.rotate(-turnedBy);
+    if (most === undefined) own[how].call(ctx, text, 0, 0);
+    else own[how].call(ctx, text, 0, 0, most);
     ctx.restore();
   };
   ctx.save();
-  ctx.translate(asked.height, 0);
-  ctx.rotate(Math.PI / 2);
-  ctx.fillText = write('fillText');
-  ctx.strokeText = write('strokeText');
-  quarterTurn = true;
+  if (asked.upright) {
+    ctx.translate(asked.height, 0);
+    ctx.rotate(Math.PI / 2);
+  }
+  if (own) {
+    ctx.fillText = write('fillText');
+    ctx.strokeText = write('strokeText');
+  }
+  turnedBy = asked.upright ? Math.PI / 2 : 0;
   try {
     return drawFrameLying(ctx, asked);
   } finally {
-    quarterTurn = false;
-    // (The context's own ways of writing are its prototype's again.)
-    delete (ctx as { fillText?: unknown }).fillText;
-    delete (ctx as { strokeText?: unknown }).strokeText;
+    turnedBy = 0;
+    if (own) {
+      // (The context's own ways of writing are its prototype's again.)
+      delete (ctx as { fillText?: unknown }).fillText;
+      delete (ctx as { strokeText?: unknown }).strokeText;
+    }
     ctx.restore();
   }
 }
@@ -510,6 +524,13 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   const visibleW = round ? Math.min(W, H) - 12 : W;
   const wh = wheelFor(cam, n, W, H, visibleW, midY, wheelR, safeTop + room / 2);
   const cy = wh.axisY;
+  // The standing wheel is turned in its own plane, about its hub (wheel.ts, `turn`).
+  if (wh.turn !== 0) {
+    ctx.translate(wh.cx, wh.cy);
+    ctx.rotate(wh.turn);
+    ctx.translate(-wh.cx, -wh.cy);
+    turnedBy += wh.turn;
+  }
   const R = OUTER_RADIUS * cam.pxPerAng;
   // The rows of letters lie just clear of the molecule; when it is taller than the window they
   // stay in the window, near its top and bottom, over the molecule.
@@ -677,6 +698,12 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     besideGenes?.();
     if (input.labels && flat > 0.5) drawEndTags(ctx, flatInput, rowTop, rowBottom, halfChord, behind);
     drawCentreMarks(ctx, input, rowTop - aminoRows - 10, rowBottom + aminoRows + 10);
+  }
+  if (wh.turn !== 0) {
+    ctx.translate(wh.cx, wh.cy);
+    ctx.rotate(-wh.turn);
+    ctx.translate(-wh.cx, -wh.cy);
+    turnedBy -= wh.turn;
   }
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.

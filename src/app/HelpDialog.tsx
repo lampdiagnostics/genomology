@@ -44,7 +44,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Shift + scroll</b>, <b>Shift + ↑ ↓</b>, pinch, + −: out to the genes and the whole molecule as a wheel, and back in. From closest to widest: atoms, base pairs, sequence, genes, the wheel.</li>
           <li><b>No closer than the opening view</b>, and nothing stretches the molecule: it is never drawn out of shape there.</li>
-          <li><b>The place you set out from stays in the middle</b> as you zoom out, and is the top of the wheel when the molecule has closed into one.</li>
+          <li><b>The place you set out from stays in the middle</b> as you zoom out. As the molecule bends you come to face its rim: that place stays nearest you, and the rest curves away into the distance on both sides. When the whole wheel can stand in the window it turns to face you, with that place at its right-hand side; zooming out farther, it grows smaller.</li>
           <li><b>Upright</b> (☰ More › Look): the molecule from the top of the window to the bottom, its start at the top, with the writing still level. (A gene's name runs along its bar.)</li>
           <li><b>Amino acids</b>: at the opening view only the sequence's own letters are written; the amino acids' rows come in as soon as you begin to zoom out.</li>
           <li><b>Scale</b>, bottom right: the next step out.</li>

@@ -181,8 +181,16 @@ export function DnaCanvas(props: Props) {
     const pointers = new Map<number, { x: number; y: number }>();
     // A place in the window (px from its left and top) as a place in the picture. Upright, the
     // picture is turned a quarter: across the window is up the picture, down the window is along it.
-    const toPic = (sx: number, sy: number): [number, number] =>
-      live.current.upright ? view.toPicture(sy, canvas.clientWidth - sx) : view.toPicture(sx, sy);
+    // (And the standing wheel is drawn turned in its own plane, about its hub: a place on it is
+    // found by turning the pointer's place back.)
+    const toPic = (sx: number, sy: number): [number, number] => {
+      const [x, y] = live.current.upright ? view.toPicture(sy, canvas.clientWidth - sx) : view.toPicture(sx, sy);
+      const w = wheelRef.current;
+      if (!w || !w.turn) return [x, y];
+      const c = Math.cos(-w.turn);
+      const s = Math.sin(-w.turn);
+      return [w.cx + (x - w.cx) * c - (y - w.cy) * s, w.cy + (x - w.cx) * s + (y - w.cy) * c];
+    };
     // A move across the window (px right and down) as a move in the picture.
     const turned = (dx: number, dy: number): [number, number] => (live.current.upright ? [dy, -dx] : [dx, dy]);
     let lock: Lock = 'none';

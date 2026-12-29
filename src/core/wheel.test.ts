@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Camera } from './camera';
-import { FAR_GONE, PAST_FROM, PAST_GONE, awayAlong, faceOn, farFade, genesBeside, headOn, notPast, onRim, rimAngle, rimDepth, rimFarReach, rimInFront, rimPoint, rimRange, rimScale, rimTangent, spinAt, turnFor, turnPoint, wheelFor, wheelPxPerBp, wheelRadius } from './wheel';
+import { FAR_GONE, PAST_FROM, PAST_GONE, awayAlong, faceOn, farFade, genesBeside, headOn, notPast, onRim, rimAngle, rimDepth, rimFarReach, rimInFront, rimPoint, rimRange, rimScale, rimTangent, spinAt, turnFor, turnPoint, wheelFor, wheelPxPerBp, wheelRadius, FACE_RIM, facingRim } from './wheel';
 
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
@@ -61,12 +61,32 @@ describe('the wheel', () => {
     // A quarter turn about the upright axis is edge-on (no width).
     expect(Math.abs(turnPoint(300, 0, 0, Math.PI / 2, 0)[0])).toBeLessThan(1e-9);
   });
-  it('is seen the same way at every zoom: the camera\'s yaw and roll, never eased', () => {
+  it('is seen the camera\'s way, tipped to face its rim while it is larger than the window, and not at all straight or standing', () => {
     const n = 5_000_000;
     for (const px of [wheelPxPerBp(n, 1400, 800), 0.001, 0.05, 0.6, 0.9, 1.2, 6.5]) {
       const w = wheelFor({ ...cam(0, px), yaw: 1, roll: 0.5 }, n, 1400, 800, 1400, 400);
       expect(w.yaw).toBe(1);
-      expect(w.pitch).toBe(0.5);
+      expect(w.pitch).toBeCloseTo(0.5 - facingRim(px, w.standing), 12);
+    }
+    // Straight (and while the amino acids' rows are there), and standing whole: the camera's own.
+    expect(wheelFor({ ...cam(0, 6.5), roll: 0.5 }, n, 1400, 800, 1400, 400).pitch).toBe(0.5);
+    expect(facingRim(3, 0)).toBe(0);
+    expect(facingRim(4, 0)).toBe(0);
+    const whole = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), roll: 0.5 }, n, 1400, 800, 1400, 400);
+    expect(whole.pitch).toBe(0.5);
+    // Standing whole it is turned a quarter in its own plane; larger than the window, not at all.
+    expect(whole.turn).toBeCloseTo(Math.PI / 2, 12);
+    expect(wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400).turn).toBe(0);
+    // Larger than the window, with nothing of the camera's own, it is seen nearly from its own plane, its top toward the viewer.
+    const facing = wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400);
+    expect(facing.pitch).toBeCloseTo(-FACE_RIM, 12);
+    expect(turnPoint(0, -facing.rho, 0, facing.yaw, facing.pitch)[2]).toBeGreaterThan(0.99 * facing.rho);
+  });
+  it('the place in the middle of the window stays there until the wheel comes to stand', () => {
+    const n = 5_000_000;
+    for (const px of [6.5, 3, 1.2, 0.6, 0.05, 0.001]) {
+      const w = wheelFor(cam(0, px), n, 1400, 800, 1400, 400);
+      if (w.standing === 0) expect(w.axisY).toBe(400);
     }
   });
   it('whatever the view and the zoom, the base pair in the title stays at the top, at its own size', () => {
@@ -169,7 +189,8 @@ describe('looking along the rim: only what has gone past the viewer is not drawn
   });
   it('swung round, a wheel far larger than the window (or the straight molecule) goes past the viewer on one side only', () => {
     fc.assert(
-      fc.property(fc.constantFrom(6.5, 3, 1), fc.double({ min: 0.6, max: 2.5, noNaN: true }), fc.boolean(), (px, swing, left) => {
+      // (At widths where the wheel is not tipped to face its rim: there the swing alone decides.)
+      fc.property(fc.constantFrom(6.5, 4, 3), fc.double({ min: 0.6, max: 2.5, noNaN: true }), fc.boolean(), (px, swing, left) => {
         const { c, w } = view(px, left ? -swing : swing);
         const away = awayAlong(w);
         const step = Math.min(1.2 * w.eye / Math.abs(Math.sin(swing)) / px, w.k > 0 ? (0.45 * Math.PI) / (px * w.k) : Infinity);
