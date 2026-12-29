@@ -175,8 +175,10 @@ export function DnaCanvas(props: Props) {
     let start = { x: 0, y: 0, centre: 0, roll: 0, yaw: 0, px: 0, pa: 0, spanX: 0, spanY: 0, midY: 0 };
     let moved = false;
     let turning = false;
-    // The wheel taken hold of off its rim (inside it, or outside): the drag moves the whole
-    // picture about the window (the owner, 29 Dec 2026). On the rim a drag spins it, as before.
+    // The wheel taken hold of by a click and a drag, anywhere: the drag moves the whole picture
+    // about the window and never spins it (the owner, 29 Dec 2026); a two-finger swipe on the rim
+    // spins. A finger on a touch screen has no swipe of that kind, so there a drag on the rim
+    // still spins (and a flick spins on), and a drag off the rim moves.
     let moving = false;
     let lastClient = { x: 0, y: 0 };
     const spans = (): { x: number; y: number; cx: number; cy: number } => {
@@ -231,7 +233,7 @@ export function DnaCanvas(props: Props) {
       moved = pointers.size > 1;
       held = pointers.size === 1 && !turning ? grip(first.x, first.y) : null;
       // (The rim's reach is the one a two-finger swipe goes by: see `wheel` below.)
-      moving = !!held && !!wheelRef.current && rimTangent(wheelRef.current, first.x, first.y).away > rimReach();
+      moving = !!held && !!wheelRef.current && (e.pointerType !== 'touch' || rimTangent(wheelRef.current, first.x, first.y).away > rimReach());
       if (moving) held = null;
       lastClient = { x: e.clientX, y: e.clientY };
       heldAngle = held ? Math.atan2(first.x - held.cx, held.cy - first.y) : 0;

@@ -264,8 +264,8 @@ export function Pane(p: Props) {
               )}
               <div><dt>↑ ↓, held</dt><dd>{wheel ? 'spin the wheel' : 'travel along the sequence'}</dd></div>
               <div><dt>← →</dt><dd>the pace: a step toward 5′ or 3′, through a hold</dd></div>
-              <div><dt>{wheel ? 'Swipe or drag on the rim' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way (or flick)' : 'travel along the sequence'}</dd></div>
-              {wheel && <div><dt>Drag off the rim</dt><dd>move the wheel about the window (Home: back)</dd></div>}
+              <div><dt>{wheel ? 'Swipe on the rim' : 'Drag or swipe'}</dt><dd>{wheel ? 'spin the wheel that way' : 'travel along the sequence'}</dd></div>
+              {wheel && <div><dt>Click and drag</dt><dd>move the wheel about the window (Home: back)</dd></div>}
             </dl>
           )}
 

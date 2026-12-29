@@ -223,11 +223,13 @@ function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room:
  * writing follows the rim's curve and is foreshortened with the bar. */
 function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: BarLabel, colour: string): void {
   const centre = surfaceAt(wh, cam, l.mid, l.on, l.ppi);
-  // Writing is turned to read left to right, the right way up, so it has to turn over where its
-  // bar passes upright, and where its side passes edge-on. It is faint there, and gone at the
-  // turn itself: it fades out and comes back, and is never seen to flip.
+  // Writing is turned to read left to right, the right way up, so on a wheel seen face-on it has
+  // to turn over where its bar passes upright, at the wheel's two sides. It is faint there, and
+  // gone at the turn itself: it fades out and comes back, and is not seen to flip. On a wheel
+  // turned in space nothing is faded: what is nearest the viewer is written at full strength,
+  // however its bar lies (the owner, 29 Dec 2026).
   const upright = centre.along < 1e-6 ? 0 : Math.abs(centre.ax) / centre.along;
-  const seen = l.share * smoothstep(0.03, 0.12, upright) * smoothstep(0.05, 0.18, centre.tall);
+  const seen = l.share * (wh.yaw === 0 && wh.pitch === 0 ? smoothstep(0.03, 0.12, upright) : 1);
   if (seen < 0.01) return;
   ctx.save();
   ctx.globalAlpha *= seen;
@@ -1154,8 +1156,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const seenMid = (a + b) / 2 - 0.5;
       // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
       // on that one, and on the bar, not beside it, wherever the bar is long enough for it.
-      // Where two sides are as near as each other the name is on both, each fainter: it passes
-      // from one to the other and does not jump.
+      // The nearest side's is always at full strength; as another side comes level with it the
+      // name comes up on that one too, so it passes from one to the other and does not jump.
       const ranked = sides.map((on) => ({ on, z: rimDepth(wh, cam, seenMid, on.o, on.k) })).sort((u, v) => v.z - u.z);
       const best = ranked[0];
       const fit = best && room >= 14 ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
@@ -1171,8 +1173,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
-      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share }];
-      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 1 - share });
+      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: 1 }];
+      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) });
       return out;
     };
     if (sink) {
