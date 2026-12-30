@@ -16,7 +16,7 @@ import {
 import { codingPieces, codonAt, frameNumber, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { FAR_GONE, awayAlong, bendFor, farFade, genesBeside, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
+import { FAR_GONE, bendFor, farFade, genesBeside, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -598,8 +598,20 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     // side is followed until it leaves the window or is lost in the distance.
     if (turned && !(seq.circular && wh.k > 0 && to - from >= n - 1e-6)) {
       const far = rimFarReach(wh, cam, winLeft, winTop, winLeft + W * away, winBottom);
-      if (awayAlong(wh) < 0) from = Math.min(from, cam.centre - far);
-      else to = Math.max(to, cam.centre + far);
+      // (Tipped to face the rim, both sides go away from the viewer alike, and meet at the far
+      // side: each is followed as far, so that the ring has no gap there. What comes toward the
+      // viewer and passes them is left out piece by piece, as before.)
+      // (While the rim is still closing, a turn of it is longer than the sequence, which goes
+      // round again: `far` is by the rim, to its foot, not by the sequence's length.)
+      from = Math.min(from, cam.centre - far);
+      to = Math.max(to, cam.centre + far);
+    } else if (turned) {
+      // All of it is in view, turned. While the rim is still closing, a whole turn of it is
+      // longer than the sequence: the turn is drawn whole, the sequence going round again, so
+      // that the ring has no gap at its far side (the owner, 29 Dec 2026).
+      const half = (Math.PI * wh.rho) / p;
+      from = Math.min(from, cam.centre - half);
+      to = Math.max(to, cam.centre + half);
     }
     // (The ruler's numbers stand outside the amino acids' rows while those are there.)
     const Rr = Math.max(Rb, lv.ladder * R);
@@ -616,16 +628,20 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null, true, rows);
     } else {
-      // Turned, the rim's pieces and the genes' are painted together from the farthest to the
-      // nearest: the genes' bars are solid (the owner, 17 Dec 2026), so a bar hides what is
-      // behind it, rim or gene, and the rim hides a bar behind it.
+      // Turned, the pieces are painted from the farthest to the nearest, the genes' first and
+      // then the rim's over them, and the genes' names last: a gene's bar is solid and hides a
+      // gene behind it (the owner, 17 Dec 2026), but nothing stands in front of the rim: the
+      // whole ring is always to be seen (the owner, 29 Dec 2026; a bar near the viewer was a
+      // large dark box with the ring gone behind it).
       const pieces: Piece[] = [];
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces, true, rows);
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       if (ladder) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      paintPieces(ctx, wh, cam, pieces, () => true);
+      paintPieces(ctx, wh, cam, pieces, (q) => q.gene && !q.label);
+      paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
+      paintPieces(ctx, wh, cam, pieces, (q) => !!q.label);
     }
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
