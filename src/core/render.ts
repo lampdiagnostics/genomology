@@ -1562,7 +1562,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const read = smoothstep(4.5, 6, (fit.size / geneScale) * seenAt) * (1 - smoothstep(1.3, 1.7, 1 + wh.standing * (backed - 1)));
       if (read < 0.02) return [];
       const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW * read }];
-      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW * read });
+      // (On one side only, the one facing the viewer: the owner, 30 Dec 2026. It used to come up on a
+      // second side too as that came level with the first.)
+      void second; void share;
       return out;
     };
     if (sink) {
@@ -1586,15 +1588,25 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         };
         // The beam, from the molecule's surface up to the bar.
         if (beam && tied > 0.01 && swing < 0.99) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1 * tied * (1 - swing), colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
-        // Of its top and its underside, the nearer; and its side toward the viewer.
-        const top = rimDepth(wh, cam, mid, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, mid, oc - half * uo, kMid - half * uk) ? 1 : -1;
-        const tO = oc + top * half * uo;
-        const tK = kMid + top * half * uk;
-        const zTread = rimDepth(wh, cam, mid, tO, tK);
-        const zFace = rimDepth(wh, cam, mid, fO, fK);
-        nearest = Math.max(nearest, zFace, zTread);
-        put({ z: zTread, gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: tO - deep * vo, k0: tK - deep * vk, o1: tO + deep * vo, k1: tK + deep * vk });
-        put({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: fO - half * uo, k0: fK - half * uk, o1: fO + half * uo, k1: fK + half * uk });
+        // All four of its long sides, each at its own depth: those turned away are painted
+        // first and are covered by the nearer ones, so none is ever missing, whichever way the
+        // box is seen (the owner, 30 Dec 2026: only two were drawn, chosen for the place looked at).
+        let zFace = -Infinity;
+        let faceO = fO;
+        let faceK = fK;
+        for (const e of [-1, 1]) {
+          const cO = oc + e * deep * vo;
+          const cK = kMid + e * deep * vk;
+          const z = rimDepth(wh, cam, mid, cO, cK);
+          if (z > zFace) { zFace = z; faceO = cO; faceK = cK; }
+          nearest = Math.max(nearest, z);
+          put({ z, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: cO - half * uo, k0: cK - half * uk, o1: cO + half * uo, k1: cK + half * uk });
+          const tO = oc + e * half * uo;
+          const tK = kMid + e * half * uk;
+          const zT = rimDepth(wh, cam, mid, tO, tK);
+          nearest = Math.max(nearest, zT);
+          put({ z: zT, gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: tO - deep * vo, k0: tK - deep * vk, o1: tO + deep * vo, k1: tK + deep * vk });
+        }
         // Its two ends, closed.
         for (const end of s === 0 ? (steps === 1 ? [i0, i1] : [i0]) : s === steps - 1 ? [i1] : []) {
           put({
@@ -1606,15 +1618,20 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         if (g) {
           // Its bright edges.
           const edge = css(shade(colour, 0.25));
-          for (const e of [-1, 1]) put({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: fO + e * half * uo, k0: fK + e * half * uk, o1: fO + e * half * uo, k1: fK + e * half * uk, line: true });
+          for (const e of [-1, 1]) put({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: faceO + e * half * uo, k0: faceK + e * half * uk, o1: faceO + e * half * uo, k1: faceK + e * half * uk, line: true });
         }
       }
       if (g) {
         const m = (a + b) / 2 - 0.5;
-        const top = rimDepth(wh, cam, m, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, m, oc - half * uo, kMid - half * uk) ? 1 : -1;
-        // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
-        for (const label of write([{ o: fO, k: fK, uo, uk, level }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk, level }], 0)) {
-          // (Not on a bar that is left out, behind the near half of a tipped ring.)
+        // (Painted after the whole of its own bar, so no piece of the bar lies over it. On
+        // whichever of the four sides is nearest the viewer where the name is.)
+        const sidesOf: Surface[] = [];
+        for (const e of [-1, 1]) {
+          sidesOf.push({ o: oc + e * deep * vo, k: kMid + e * deep * vk, uo, uk, level });
+          sidesOf.push({ o: oc + e * half * uo, k: kMid + e * half * uk, uo: -e * vo, uk: -e * vk, level });
+        }
+        void m;
+        for (const label of write(sidesOf, 0)) {
           const shown = nearHalf(wh, cam, label.mid, edge);
           // (Its depth is that of its own bar's nearest part, a hair nearer, so no part of its own bar
           // lies over it; whatever is in front of the bar is painted over the name too. Nothing is ever seen through a solid thing: the owner, 30 Dec 2026.)
