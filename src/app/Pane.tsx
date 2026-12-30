@@ -1,7 +1,7 @@
 // The window's controls, condensed as in sp4cetime:
 //   top left      the title pill: name, position, and the lines chosen in ☰ More
 //   top right     a row of round buttons: Home · Open · ☰ (? How to is the first thing in ☰ More)
-//   bottom centre the dock: toward 5′, hold or move, toward 3′, and the pace
+//   bottom left   the dock (bottom centre on a phone): toward 5′, hold or move, toward 3′, and the pace
 //   bottom right  the scale (a button: the next scale out), with a line under it while the picture is magnified (whether it is stretched is said under the title, when Showing is listed)
 //   ☰ More        everything else: the sequence and its file, go to, look,
 //                 and what is listed under the title
