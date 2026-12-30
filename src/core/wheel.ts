@@ -157,16 +157,15 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   // (Evenly with the zoom, so that it begins to turn as soon as the view widens from there.)
   const rising = fits < faced ? Math.max(0, Math.min(1, Math.log(faced / Math.max(cam.pxPerBp, 1e-9)) / Math.log(faced / fits))) : 0;
   const standing = Math.max(smoothstep(0.5, 0.85, lift), rising);
-  // (The place looked at goes down as the circle rises over it: it ends at the bottom of the standing wheel.)
-  const axisY = y0 + R * lift * standing;
+  // (The place looked at goes up as the circle comes to stand under it: it ends at the top of the standing wheel.)
+  const axisY = y0 - R * lift * standing * Math.cos(facingRim(cam.pxPerBp, 1, from));
   const pitch = cam.roll - facingRim(cam.pxPerBp, standing, from);
   const turn = quarterTurn(standing);
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the
   // window, it is held by its top instead: the base pair in the title stays put, at its own size.
   const hold = 1 - standing;
   const top = turnPoint(0, -rho, 0, yaw, pitch);
-  // (The place looked at is always at its own size: depth is reckoned from it.)
-  const z0 = top[2];
+  const z0 = top[2] * (TIPS ? 1 : hold);
   const pivotX = top[0] * hold;
   const pivotY = top[1] * hold;
   const ox = width / 2;
@@ -328,10 +327,16 @@ export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pi
  * through a second quarter, its far side rising, until it faces the viewer with that place
  * at the bottom. No quarter turn in its own plane follows.) */
 export const FACE_RIM = Math.PI / 2;
+const TIPS: boolean = false;
 /** Over how much of the zoom above where it begins to curve the straight molecule is rolled: this many times. */
 const ROLL_OVER = 1.4;
 /** How far the wheel is tipped at a width zoom: `from` is where it begins to curve, px per base pair. */
 export function facingRim(pxPerBp: number, standing: number, from = BEND_FROM): number {
+  // (Not now: the owner, 29 Dec 2026, last of all. The molecule curves in the plane of the
+  // window, its ends going down, and the place looked at is at the top of the standing circle,
+  // with the 5′ genes, which are over the straight molecule, outside it. The tip is nothing;
+  // TIPS true has it back.)
+  if (!TIPS) return 0;
   const rolled = 1 - smoothstep(Math.log(from), Math.log(from * ROLL_OVER), Math.log(Math.max(pxPerBp, 1e-9)));
   return FACE_RIM * (rolled + Math.max(0, Math.min(1, standing)));
 }

@@ -124,7 +124,7 @@ const RUNG_GAP = 0.035;
 const GENE_LANE = 17;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between
  * levels: close to the rim, and close together (the owner, 29 Dec 2026; they were 46 and 4). */
-const GENE_LIFT = 8;
+const GENE_LIFT = 4;
 const GENE_LEVEL_GAP = 2;
 /** How far inside the window's top and bottom the letters, and the genes, are kept when the molecule is taller than the window. */
 const LETTER_MARGIN = 118;
@@ -169,7 +169,7 @@ const GENES_OVER_AMINO = 114;
  * gone: over these widths, px per base pair, evenly by the zoom (the owner, 29 Dec 2026: with no
  * sudden shift; it used to come in between 3.4 and 3). It does not depend on whether the
  * writing is shown, so hiding the writing moves nothing. */
-const CLEAR_OF_ROWS: readonly [number, number] = [0.9, 3.4];
+const CLEAR_OF_ROWS: readonly [number, number] = [2.5, 4.2];
 export function clearOfRows(pxPerBp: number, aminoAcids: boolean | undefined, openPx?: number): number {
   if (!aminoAcids) return 0;
   return smoothstep(Math.log(CLEAR_OF_ROWS[0]), Math.log(CLEAR_OF_ROWS[1]), Math.log(Math.max(pxPerBp, 1e-9))) * rowsBelowOpening(pxPerBp, openPx);
@@ -442,7 +442,7 @@ function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
  * otherwise fit in `room` px (but not below FIT_MIN_RADIUS, nor below the camera's own if that is less). */
 function fittedHeight(input: Fitted, lv: Levels, room: number): number {
   const own = input.camera.pxPerAng;
-  const sum = (pa: number): number => { const [u, d] = reach(input, lv, pa); return u + d; };
+  const sum = (pa: number): number => { const [u, d] = reach(input, lv, pa); return 2 * Math.max(u, d); };
   if (sum(own) <= room) return own;
   let lo = Math.min(own, FIT_MIN_RADIUS / OUTER_RADIUS);
   if (sum(lo) >= room) return lo;
@@ -555,7 +555,11 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   const cam: Camera = { ...asked.camera, pxPerAng: fitted + (asked.camera.pxPerAng - fitted) * bent };
   const input: FrameInput = { ...asked, camera: cam };
   const [reachUp, reachDown] = reach(input, lv, cam.pxPerAng);
-  const midY = reachUp + reachDown <= room ? safeTop + reachUp + (room - reachUp - reachDown) / 2 : safeTop + (room * reachUp) / (reachUp + reachDown);
+  // (The molecule is always in the middle of that space, and does not move as what is drawn
+  // with it comes and goes: the owner, 29 Dec 2026. It is made shorter until the taller of
+  // what is over it and what is under it fits its half, so nothing reaches the controls.)
+  void reachUp; void reachDown;
+  const midY = safeTop + room / 2;
   const pan = input.pan ?? { x: 0, y: 0 };
   // The window's edges in the picture's own co-ordinates, and how much of the picture may be in it.
   const away = Math.max(1 / 8, input.away ?? 1); // (under 1: the viewer has flown nearer, and the picture is drawn larger)
@@ -1333,6 +1337,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const LANE = GENE_LANE * geneScale;
   const GAP = GENE_LEVEL_GAP * geneScale;
   const half = LANE / 2;
+  // The beams that tie a bar to the molecule are not there while the bars float over the amino
+  // acids' rows: they come in as the bars come down to the molecule (the owner, 29 Dec 2026).
+  const tied = 1 - clearOfRows(p, input.aminoAcids, input.openPx);
   // Turned, a bar keeps upright as it is seen, whatever way the wheel is tipped (the owner,
   // 29 Dec 2026: the bars used to tip with the wheel, lean forward, and then swing over to its
   // upper face). In the rim's section (out, back) `u` is the way that is up on the screen where
@@ -1481,10 +1488,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // view, and is at the other end as that leaves (the owner, 29 Dec 2026: a long gene's name
       // used to wait in its middle). "The view" is the stretch across the window by the viewer.
       // On the wheel standing whole, every gene is all in view, and its name is in its middle.
-      const span = Math.min((input.width * Math.max(1 / 8, input.away ?? 1)) / p, wh.k > 0 ? (2 * Math.PI * wh.rho) / p : Infinity);
-      const gone = Math.min(1, Math.max(0, (cam.centre + span / 2 - A) / (B - A + span)));
-      const across = A + gone * (B - A);
-      const seenMid = across + ((A + B) / 2 - across) * wh.standing - 0.5;
+      // (The owner, later the same day: the name stays in the middle of its bar for as long as
+      // all of it can be seen there; when the middle is leaving the window the name stays at
+      // the window's edge, sliding along the bar, until it comes to the bar's end. See `mid`.)
+      const backedBy = Math.max(1 / 8, input.away ?? 1);
+      const span = Math.min((input.width * backedBy) / p, wh.k > 0 ? (2 * Math.PI * wh.rho) / p : Infinity);
+      const viewMid = cam.centre - ((input.pan?.x ?? 0) * backedBy) / p;
+      const seenMid = Math.min(B, Math.max(A, Math.min(viewMid + span / 2, Math.max(viewMid - span / 2, (A + B) / 2)))) - 0.5;
       // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
       // on that one, and on the bar, not beside it, wherever the bar is long enough for it.
       // The nearest side's is always at full strength; as another side comes level with it the
@@ -1502,7 +1512,12 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const halfText = (ctx.measureText(fit.text).width / 2 + 3 * textScale) / ppi;
       const lo = A - 0.5 + halfText + (g.strand === -1 ? trim / ppi : 0);
       const hi = B - 0.5 - halfText - (g.strand === 1 ? trim / ppi : 0);
-      const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
+      // (In the window: the middle of the bar, brought in from the window's edge by half the
+      // name and a little; on the standing wheel, where all is in view, the middle.)
+      const edge = halfText + 10 / ppi;
+      const inView = Math.min(viewMid + span / 2 - edge, Math.max(viewMid - span / 2 + edge, (A + B) / 2 - 0.5));
+      const sticky = inView + ((A + B) / 2 - 0.5 - inView) * wh.standing;
+      const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, sticky));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
       // (Too small to read, it fades out.)
@@ -1537,7 +1552,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
           });
         };
         // The beam, from the molecule's surface up to the bar.
-        if (beam) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
+        if (beam && tied > 0.01) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1 * tied, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
         // Of its top and its underside, the nearer; and its side toward the viewer.
         const top = rimDepth(wh, cam, mid, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, mid, oc - half * uo, kMid - half * uk) ? 1 : -1;
         const tO = oc + top * half * uo;
@@ -1583,8 +1598,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       }
     };
     // The beam.
-    if (beam) {
-      ctx.fillStyle = css(colour, 0.1);
+    if (beam && tied > 0.01) {
+      ctx.fillStyle = css(colour, 0.1 * tied);
       ctx.beginPath();
       along(a, b, foot, true);
       along(b, a, inner, false);
@@ -1600,8 +1615,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.fill();
       continue;
     }
-    if (beam) {
-      ctx.strokeStyle = css(colour, 0.32);
+    if (beam && tied > 0.01) {
+      ctx.strokeStyle = css(colour, 0.32 * tied);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(...rimPoint(wh, cam, a - 0.5, foot));
@@ -1612,8 +1627,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     }
     // Where the gene is projected from: a line along its strand's side of the molecule (or, while
     // the amino acids are there, along the row it is read in).
-    if (beam && Math.abs(foot) < Math.abs(inner) - 1) {
-      ctx.strokeStyle = css(shade(colour, 0.25), 0.7);
+    if (beam && tied > 0.01 && Math.abs(foot) < Math.abs(inner) - 1) {
+      ctx.strokeStyle = css(shade(colour, 0.25), 0.7 * tied);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       along(a, b, foot, true);

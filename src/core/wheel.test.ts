@@ -39,8 +39,8 @@ describe('the wheel', () => {
         expect(rimAngle(w, c, c.centre + n)).toBeCloseTo(2 * Math.PI, 9);
         const [x, y] = rimPoint(w, c, c.centre, 0);
         expect(x).toBeCloseTo(W / 2, 6);
-        // (The place looked at is at the bottom of the standing wheel: the circle has tipped up over it.)
-        expect(y).toBeCloseTo(H / 2 + w.rho, 6);
+        // (The place looked at is at the top of the standing wheel.)
+        expect(y).toBeCloseTo(H / 2 - w.rho, 6);
       }),
     );
   });
@@ -75,13 +75,14 @@ describe('the wheel', () => {
     expect(facingRim(3, 0)).toBe(0);
     expect(facingRim(4, 0)).toBe(0);
     const whole = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), roll: 0.5 }, n, 1400, 800, 1400, 400);
-    // Standing whole it has been tipped right over, to face the viewer; it is not turned in its own plane.
-    expect(whole.pitch).toBeCloseTo(0.5 - Math.PI, 12);
+    // Standing whole it is seen the camera's own way; it is not turned in its own plane.
+    expect(whole.pitch).toBeCloseTo(0.5, 12);
     expect(whole.turn).toBe(0);
     expect(wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400).turn).toBe(0);
     // Larger than the window, with nothing of the camera's own, it is seen nearly from its own plane, its top toward the viewer.
     const facing = wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400);
-    expect(facing.pitch).toBeCloseTo(-FACE_RIM, 12);
+    expect(facing.pitch).toBeCloseTo(0, 12);
+    expect(FACE_RIM).toBeCloseTo(Math.PI / 2, 12); // (kept, for the tip that is not used now)
   });
   it('the place in the middle of the window stays there until the wheel comes to stand', () => {
     const n = 5_000_000;
@@ -194,8 +195,8 @@ describe('looking along the rim: only what has gone past the viewer is not drawn
         expect(rimInFront(w, c, c.centre + round * N)).toBe(1);
       }),
     );
-    // Swung without a tip, it is whole up to three times as close as the widest view.
-    for (const deg of [45, 70, 90, -90]) for (const times of [2, 3]) {
+    // Swung without a tip, it is whole up to twice as close as the widest view (while it is a true circle).
+    for (const deg of [45, 70, 90, -90]) for (const times of [1.5, 2]) {
       const { c, w } = view(wheelPxPerBp(N, 1400, 800) * times, (deg * Math.PI) / 180);
       for (let k = 0; k < 40; k++) expect(rimInFront(w, c, c.centre + (k / 40) * N)).toBe(1);
     }

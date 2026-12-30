@@ -114,19 +114,21 @@ describe('atom balls', () => {
 });
 
 describe('standing clear of the amino acids\' rows', () => {
-  it('is whole while the rows are there (from 3.4 px a base pair in), nothing far out, and nothing without the rows', () => {
-    for (const p of [3.4, 4, 8, 12, 40]) expect(clearOfRows(p, true)).toBe(1);
-    for (const p of [0.9, 0.5, 0.01, 0]) expect(clearOfRows(p, true)).toBe(0);
-    expect(clearOfRows(3, true)).toBeGreaterThan(0.95); // (the rows are just going at 3)
+  it('is whole while the rows are there (from 4.2 px a base pair in), nothing far out, and nothing without the rows', () => {
+    for (const p of [4.2, 5, 8, 12, 40]) expect(clearOfRows(p, true)).toBe(1);
+    for (const p of [2.5, 0.9, 0.5, 0.01, 0]) expect(clearOfRows(p, true)).toBe(0);
+    // (The genes come down as the rows go, between 4 and 3: most of the way by the time they have gone.)
+    expect(clearOfRows(3, true)).toBeLessThan(0.4);
+    expect(clearOfRows(4, true)).toBeGreaterThan(0.9);
     expect(clearOfRows(5, false)).toBe(0);
     expect(clearOfRows(5, undefined)).toBe(0);
   });
-  it('never falls as the view closes in, and has no sudden step: a hundredth of a zoom moves it by under a hundredth', () => {
+  it('never falls as the view closes in, and has no sudden step: a hundredth of a zoom moves it by under three hundredths', () => {
     fc.assert(fc.property(fc.double({ min: 0.05, max: 20, noNaN: true }), (p) => {
       const a = clearOfRows(p, true);
       const b = clearOfRows(p * 1.01, true);
       expect(b).toBeGreaterThanOrEqual(a);
-      expect(b - a).toBeLessThan(0.02);
+      expect(b - a).toBeLessThan(0.03);
     }));
   });
 });
