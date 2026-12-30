@@ -200,6 +200,12 @@ interface BarLabel { readonly text: string; readonly size: number; readonly mid:
  * Writing is turned back by it; a gene's name, which follows its bar, goes by it to stay the
  * right way up as it is seen. */
 let turnedBy = 0;
+/** While a frame is being drawn: how many times its own size writing is set in the picture, so
+ * that it keeps its size on the screen when the viewer has flown nearer or farther and the
+ * picture is drawn larger or smaller (the owner, 29 Dec 2026: letters, amino acids, numbers and
+ * names stay the same legible size at every zoom; the genes' bars keep their thickness). Not
+ * past half as large again, backing away, where writing would run into itself. */
+let textScale = 1;
 
 /** How that side lies on the screen at index i: where, and the screen vectors of one px
  * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
@@ -229,11 +235,13 @@ function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room:
   if (always ? at.along <= 0 : at.along < 0.5 || at.tall <= 0) return null;
   const least = always ? LABEL_LEAST : Math.max(LABEL_MIN, LABEL_SEEN / at.tall);
   if (least > LABEL_MAX) return null;
-  ctx.font = geneFont(LABEL_MAX);
+  // (Sizes are in the picture's own px: textScale times what is seen.)
+  const most = LABEL_MAX * textScale;
+  ctx.font = geneFont(most);
   for (const text of texts) {
     const w = ctx.measureText(text).width;
-    const size = Math.min(LABEL_MAX, (LABEL_MAX * room) / Math.max(w, 1));
-    if (size >= least) return { text, size };
+    const size = Math.min(most, (most * room) / Math.max(w, 1));
+    if (size >= least * textScale) return { text, size };
   }
   return null;
 }
@@ -270,7 +278,8 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
     ctx.save();
     ctx.transform(f.ax, f.ay, f.bx, f.by, f.x, f.y);
     // (A name lies in its bar's side: it is not turned level, as other writing is in an upright frame.)
-    if (turnedBy !== 0 && typeof CanvasRenderingContext2D !== 'undefined') CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
+    // (And it is already set at the size it is to be seen at.)
+    if (typeof CanvasRenderingContext2D !== 'undefined') CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
     else ctx.fillText(ch, 0, 0.5);
     ctx.restore();
   });
@@ -436,7 +445,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
   const own = typeof CanvasRenderingContext2D === 'undefined' ? null : CanvasRenderingContext2D.prototype;
   const write = (how: 'fillText' | 'strokeText') => (text: string, x: number, y: number, most?: number): void => {
     if (!own) return;
-    if (turnedBy === 0) {
+    if (turnedBy === 0 && textScale === 1) {
       if (most === undefined) own[how].call(ctx, text, x, y);
       else own[how].call(ctx, text, x, y, most);
       return;
@@ -444,6 +453,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-turnedBy);
+    ctx.scale(textScale, textScale);
     if (most === undefined) own[how].call(ctx, text, 0, 0);
     else own[how].call(ctx, text, 0, 0, most);
     ctx.restore();
@@ -462,6 +472,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, asked: FrameInput): Fra
     return drawFrameLying(ctx, asked);
   } finally {
     turnedBy = 0;
+    textScale = 1;
     if (own) {
       // (The context's own ways of writing are its prototype's again.)
       delete (ctx as { fillText?: unknown }).fillText;
@@ -516,6 +527,7 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     ctx.scale(1 / away, 1 / away);
     ctx.translate(-W / 2, -H / 2);
   }
+  textScale = Math.min(away, 1.5);
   const halfChord = (y: number): number =>
     round ? Math.sqrt(Math.max(0, radius * radius - (y - H / 2) * (y - H / 2))) : W / 2;
 
@@ -721,6 +733,7 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     ctx.translate(-wh.cx, -wh.cy);
     turnedBy -= wh.turn;
   }
+  textScale = 1;
   // The map of a file's sequences, at the top edge of the window at every zoom. Its pieces
   // come first, so they win a click.
   if (away !== 1) {
@@ -1150,13 +1163,16 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // background (as it looked when it was see-through over it), so the molecule stays the brighter thing.
   const ground = parseColour(theme.background);
   const solid = (c: RGBA, share: number): string => css(mix(ground, c, share));
-  const half = GENE_LANE / 2;
+  // (Flown nearer or farther, a bar keeps its thickness on the screen, as writing keeps its size: textScale.)
+  const LANE = GENE_LANE * textScale;
+  const GAP = GENE_LEVEL_GAP * textScale;
+  const half = LANE / 2;
   // Turned, a bar stands off the edge of the rim that is nearer the viewer: level with the
   // wheel's front face or with its back one, whichever is turned toward them (it changes over
   // as the viewer passes the wheel's edge). Which of the bar's own two faces is seen goes with that.
   const frontNear = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2] >= 0;
-  const kOver = !sink ? 0 : (frontNear ? 0 : 2 * Rb - GENE_LANE) + GENE_LANE / 2; // (the middle of a bar that floats over the rim's edge)
-  const deep = sink ? GENE_LANE / 2 : 0;
+  const kOver = !sink ? 0 : (frontNear ? 0 : 2 * Rb - LANE) + LANE / 2; // (the middle of a bar that floats over the rim's edge)
+  const deep = sink ? LANE / 2 : 0;
   // Seen from the wheel's edge, bars over the rim would stand between the viewer and the rim:
   // there they float beside it instead, off its two faces (wheel.ts, genesBeside), swung round
   // the rim a quarter turn: those of the outer edge off the front face, those of the inner off the back.
@@ -1167,9 +1183,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // window, near its top and bottom (over the molecule), three levels deep.
   const pan = input.pan ?? { x: 0, y: 0 };
   const room = (side: 1 | -1): number => wh.k !== 0 || wh.pitch !== 0 ? Infinity
-    : Math.max(60, (side > 0 ? wh.axisY + pan.y : input.height - wh.axisY - pan.y) - GENE_MARGIN - half - 2 * (GENE_LANE + GENE_LEVEL_GAP));
+    : Math.max(60, (side > 0 ? wh.axisY + pan.y : input.height - wh.axisY - pan.y) - GENE_MARGIN - half - 2 * (LANE + GAP));
   const baseOf = (side: 1 | -1): number => Math.min(Rb + GENE_LIFT + (rows?.lift ?? 0), room(side));
-  const outOf = (side: 1 | -1, lane: number): number => side * (baseOf(side) + lane * (GENE_LANE + GENE_LEVEL_GAP) + half);
+  const outOf = (side: 1 | -1, lane: number): number => side * (baseOf(side) + lane * (LANE + GAP) + half);
   const stretchAt = (o: number): number => 1 + (wh.k === 0 ? 0 : o / wh.rho);
   const beside: Beside[] = [];
   const written = new Set<string>(); // (a name is not written twice in one view)
@@ -1285,21 +1301,29 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const A = g.start + lapOf * n;
       const B = g.end + lapOf * n;
       const room = (B - A) * ppi * 0.94 - 6 - trim;
-      const seenMid = (a + b) / 2 - 0.5;
+      // Where along the gene: as the gene goes by, its name goes across it. It is at the end
+      // that comes into view first as that end arrives, crosses the bar as the bar crosses the
+      // view, and is at the other end as that leaves (the owner, 29 Dec 2026: a long gene's name
+      // used to wait in its middle). "The view" is the stretch across the window by the viewer.
+      // On the wheel standing whole, every gene is all in view, and its name is in its middle.
+      const span = Math.min((input.width * Math.max(1 / 8, input.away ?? 1)) / p, wh.k > 0 ? (2 * Math.PI * wh.rho) / p : Infinity);
+      const gone = Math.min(1, Math.max(0, (cam.centre + span / 2 - A) / (B - A + span)));
+      const across = A + gone * (B - A);
+      const seenMid = across + ((A + B) / 2 - across) * wh.standing - 0.5;
       // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
       // on that one, and on the bar, not beside it, wherever the bar is long enough for it.
       // The nearest side's is always at full strength; as another side comes level with it the
       // name comes up on that one too, so it passes from one to the other and does not jump.
       const ranked = sides.map((on) => ({ on, z: rimDepth(wh, cam, seenMid, on.o, on.k) })).sort((u, v) => v.z - u.z);
       const best = ranked[0];
-      const fit = best && room >= 14 ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
+      const fit = best && room >= 14 * textScale ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
       if (!fit || !best) {
         beside.push({ arc, mid: seenMid, o: oc, k: kMid, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
         return [];
       }
       written.add(fit.text);
       ctx.font = geneFont(fit.size);
-      const halfText = (ctx.measureText(fit.text).width / 2 + 3) / ppi;
+      const halfText = (ctx.measureText(fit.text).width / 2 + 3 * textScale) / ppi;
       const lo = A - 0.5 + halfText + (g.strand === -1 ? trim / ppi : 0);
       const hi = B - 0.5 - halfText - (g.strand === 1 ? trim / ppi : 0);
       const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
@@ -1434,6 +1458,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const placed: [number, number, number, number][] = [];
     ctx.save();
     ctx.globalAlpha = alpha;
+    // (The plate is sized for the writing as it is seen: writing keeps its size on the screen.)
+    const ts = textScale;
     ctx.font = geneFont(LABEL_BESIDE);
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -1448,13 +1474,14 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const far = Math.hypot(px - qx, py - qy);
       const dx = far < 1.5 ? 0 : (px - qx) / far;
       const dy = far < 1.5 ? 1 : (py - qy) / far;
-      const w = ctx.measureText(l.text).width;
-      for (const reach of [40, 58, 78, 100]) {
+      const w = ctx.measureText(l.text).width * ts;
+      for (const reach0 of [40, 58, 78, 100]) {
+        const reach = reach0 * ts;
         const tx = px + dx * reach;
         const ty = py + dy * reach;
-        const x0 = dx > 0.35 ? tx + 4 : dx < -0.35 ? tx - 4 - w : tx - w / 2;
-        const yc = ty + (Math.abs(dx) > 0.35 ? 0 : dy * 9);
-        const box: [number, number, number, number] = [x0 - 3, yc - 8, x0 + w + 3, yc + 8];
+        const x0 = dx > 0.35 ? tx + 4 * ts : dx < -0.35 ? tx - 4 * ts - w : tx - w / 2;
+        const yc = ty + (Math.abs(dx) > 0.35 ? 0 : dy * 9 * ts);
+        const box: [number, number, number, number] = [x0 - 3 * ts, yc - 8 * ts, x0 + w + 3 * ts, yc + 8 * ts];
         if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) continue;
         if (placed.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3])) continue;
         placed.push(box);
