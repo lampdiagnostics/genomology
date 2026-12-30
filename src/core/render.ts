@@ -121,7 +121,7 @@ const RUNG_GAP = 0.035;
  * molecule (the owner, 17 Dec 2026: 13, from 18), and thick enough for a name that can be read
  * (29 Dec 2026: 16, with the name at up to 12.5 px and the bar in more of its own colour, after
  * "faded into the background" and "too small to read"). */
-const GENE_LANE = 20;
+const GENE_LANE = 17;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between
  * levels: close to the rim, and close together (the owner, 29 Dec 2026; they were 46 and 4). */
 const GENE_LIFT = 8;
@@ -215,11 +215,11 @@ const geneFont = (size: number): string => `600 ${size}px ${GENE_FONT}`;
 /** A name on a bar is set at up to LABEL_MAX px, shrunk to fit down to LABEL_MIN, and must
  * be seen at least LABEL_SEEN px tall and not squeezed along to under half its width;
  * otherwise it is written beside the bar instead. */
-const LABEL_MAX = 16;
-const LABEL_MIN = 12;
+const LABEL_MAX = 13;
+const LABEL_MIN = 10;
 /** On a turned bar a name is shrunk to fit down to this. */
-const LABEL_LEAST = 11;
-const LABEL_SEEN = 10;
+const LABEL_LEAST = 9;
+const LABEL_SEEN = 9;
 const LABEL_BESIDE = 14;
 
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
@@ -285,19 +285,19 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
 }
 
 /** The first of `texts` that can be set on a bar with `room` px along it, and the size to set it at. */
-function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room: number, at: { along: number; tall: number }, always = false): { text: string; size: number } | null {
+function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room: number, at: { along: number; tall: number }, always = false, unit = textScale): { text: string; size: number } | null {
   // (`always`: on a turned bar the name is written on the side nearest the viewer however that
   // side is seen, thin or slanted, so long as the bar is long enough to hold it.)
   if (always ? at.along <= 0 : at.along < 0.5 || at.tall <= 0) return null;
   const least = always ? LABEL_LEAST : Math.max(LABEL_MIN, LABEL_SEEN / at.tall);
   if (least > LABEL_MAX) return null;
-  // (Sizes are in the picture's own px: textScale times what is seen.)
-  const most = LABEL_MAX * textScale;
+  // (Sizes are in the picture's own px: `unit` times what is seen.)
+  const most = LABEL_MAX * unit;
   ctx.font = geneFont(most);
   for (const text of texts) {
     const w = ctx.measureText(text).width;
     const size = Math.min(most, (most * room) / Math.max(w, 1));
-    if (size >= least * textScale) return { text, size };
+    if (size >= least * unit) return { text, size };
   }
   return null;
 }
@@ -1080,6 +1080,9 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const { camera: cam, theme, seq } = input;
   const { uo, uk, Ck, tip, reach } = sectionFrame(wh, Rb, turned);
   const up = reach(uo, uk);
+  // (It goes as the molecule curves, and is gone before the circle: the owner, 29 Dec 2026.)
+  const stays = 1 - smoothstep(0.1, 0.55, wh.bend);
+  if (stays < 0.01) return;
   const level: Level = { ck: Ck, tip };
   const at = (i: number, t: number): [number, number] => {
     const g = levelAt(wh, cam, i, level);
@@ -1124,7 +1127,7 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       room = !written.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3]);
       if (room) written.push(box);
     }
-    ctx.globalAlpha = seenHere * (room ? 1 : 0.5);
+    ctx.globalAlpha = stays * seenHere * (room ? 1 : 0.5);
     // A hair's breadth, from the molecule's edge out to the number: it passes behind the genes'
     // bars, and is not drawn over the molecule (the owner, 29 Dec 2026).
     ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : hair;
@@ -1318,8 +1321,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     return (0.299 * r + 0.587 * g + 0.114 * b) / top > 0.6 ? '#0b0d12' : '#ffffff';
   };
   // (Flown nearer or farther, a bar keeps its thickness on the screen, as writing keeps its size: textScale.)
-  const LANE = GENE_LANE * textScale;
-  const GAP = GENE_LEVEL_GAP * textScale;
+  // (But not round the standing wheel, backed away from: there the bars grow smaller with the
+  // circle, and a name goes when it can no longer be read. The owner, 29 Dec 2026.)
+  const backed = Math.max(1, input.away ?? 1);
+  const geneScale = textScale / (1 + wh.standing * (Math.min(backed, 1.5) - 1));
+  const seenAt = 1 / (1 + wh.standing * (backed - 1)); // (how large a name set for the bar is seen)
+  const LANE = GENE_LANE * geneScale;
+  const GAP = GENE_LEVEL_GAP * geneScale;
   const half = LANE / 2;
   // Turned, a bar keeps upright as it is seen, whatever way the wheel is tipped (the owner,
   // 29 Dec 2026: the bars used to tip with the wheel, lean forward, and then swing over to its
@@ -1475,7 +1483,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // name comes up on that one too, so it passes from one to the other and does not jump.
       const ranked = sides.map((on) => ({ on, z: rimDepth(wh, cam, seenMid, on.o, on.k) })).sort((u, v) => v.z - u.z);
       const best = ranked[0];
-      const fit = best && room >= 14 * textScale ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
+      const fit = best && room >= 14 * geneScale ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink, geneScale) : null;
       if (!fit || !best) {
         // (A name is written on its bar or not at all: none stands off in space on a plate with
         // a line to its gene, as they did. The owner, 29 Dec 2026.)
@@ -1489,8 +1497,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
-      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW }];
-      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW });
+      // (Too small to read, it fades out.)
+      const read = smoothstep(6.5, 8.5, (fit.size / geneScale) * seenAt);
+      if (read < 0.02) return [];
+      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW * read }];
+      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW * read });
       return out;
     };
     if (sink) {

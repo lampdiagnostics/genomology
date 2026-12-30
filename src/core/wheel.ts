@@ -23,9 +23,11 @@ import { smoothstep } from './colour';
 /** The standing wheel's radius, as a share of the window's shorter side. */
 export const WHEEL_FILL = 0.27;
 /** The rim starts to curve below the upper width (px per base pair) and is a true circle from
- * the lower, easing evenly over the steps of zoom between (three octaves). A short sequence's
+ * the lower, easing evenly over the steps of zoom between. (From 3 px a base pair, the owner,
+ * 29 Dec 2026, where it was 5: above it the molecule lies flat and straight from edge to edge
+ * of the window with its genes and the letters straight over it, as at the Atoms level.) A short sequence's
  * circle is true a little before its widest view, and its curve starts that much sooner. */
-const BEND_FROM = 5;
+const BEND_FROM = 3;
 const BEND_FULL = 0.6;
 /** The rim's greatest width across, as a share of the standing wheel's radius. */
 export const RIM_MAX = 0.3;
@@ -308,7 +310,11 @@ export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pi
  * where the amino acids' rows have gone), and goes again as the whole wheel comes to stand in
  * the window; as it goes, the wheel turns a quarter in its own plane, so that the place set out
  * from is at its right-hand side. */
-export const FACE_RIM = Math.PI / 2;
+/* (Not now: the owner, 29 Dec 2026, later the same day. Seen from its edge the ring and what
+ * stood over it never lay quite straight; the convention is a flat, straight stretch at one
+ * width, and from there the molecule curves in its own plane and turns the place set out from
+ * round to 3 o'clock. The tip is kept at nothing; set FACE_RIM to a quarter turn to have it back.) */
+export const FACE_RIM: number = 0;
 const FACE_FROM: readonly [number, number] = [1.5, 3];
 export function facingRim(pxPerBp: number, standing: number): number {
   return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - smoothstep(0, STAND_UP, standing));
