@@ -140,6 +140,9 @@ const LETTER_ROOM = 0.66;
  * pairs still fits), and go between these widths, px per base pair. (Below 5 the rim has begun to
  * bend, and the rows bend with it.) */
 const AMINO_FADE: readonly [number, number] = [3, 4];
+/** The genes' names are written over this stretch of the widening view (px per base pair): done
+ * where the amino acids' letters begin to fade (AMINO_FADE), so both are seen together a while. */
+const NAMES_ARRIVE: readonly [number, number] = [AMINO_FADE[1], 5.5];
 /** With the amino acids shown, the genes come in sooner, between these widths (they are all
  * there at the lower one): while the sequence's own letters can still just be seen, among the
  * atoms, so that genes and amino acids are together over a long stretch of zoom before the rows go. */
@@ -1343,7 +1346,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const glow = items.length <= 80;
   // The genes' names come in as the amino acids' letters go (the owner, 29 Dec 2026): the
   // letters keep their size until they have no room, and fade; then the names are written.
-  const nameW = input.aminoAcids ? 1 - smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 1;
+  // (The two overlap briefly: the names are fully written before the letters start to go, so
+  // that for a moment both are read together; the owner, 29 Dec 2026.)
+  const nameW = input.aminoAcids ? 1 - smoothstep(NAMES_ARRIVE[0], NAMES_ARRIVE[1], p) : 1;
   // A gene has one name on it: on the longest of its pieces in view.
   const longest = new Map<Thing, Item>();
   for (const it of items) {
