@@ -16,7 +16,7 @@ import {
 import { codingPieces, codonAt, frameNumber, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { FAR_GONE, bendFor, farFade, genesBeside, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
+import { FAR_GONE, bendFor, farFade, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -187,6 +187,8 @@ const GENE_MARGIN = 44;
  * depth, the farthest first: a four-cornered patch between positions a and b along the rim,
  * from (o0, k0) to (o1, k1) across it (px outward, px behind the face). */
 interface Piece {
+  /** (A cap that is not square to the rim: its second and fourth corners, out and back.) */
+  readonly quad?: readonly [number, number, number, number];
   readonly z: number;
   readonly gene: boolean;
   readonly alpha: number;
@@ -222,7 +224,8 @@ const LABEL_BESIDE = 14;
 
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
  * across which outward varies) or a tread (across which depth varies). */
-interface Surface { readonly o: number; readonly k: number; readonly face: boolean }
+/** A side of a bar to write on: a point of it (out, back), and which way in the rim's section is the writing's top. */
+interface Surface { readonly o: number; readonly k: number; readonly uo: number; readonly uk: number }
 interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number; readonly share: number }
 
 /** While a frame is being drawn: how far the picture is turned on the screen, radians clockwise
@@ -244,16 +247,19 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
   const [x, y] = rimPoint(wh, cam, i, on.o, on.k);
   const p0 = rimPoint(wh, cam, i - d, on.o, on.k);
   const p1 = rimPoint(wh, cam, i + d, on.o, on.k);
-  const q0 = on.face ? rimPoint(wh, cam, i, on.o + 3, on.k) : rimPoint(wh, cam, i, on.o, on.k - 3);
-  const q1 = on.face ? rimPoint(wh, cam, i, on.o - 3, on.k) : rimPoint(wh, cam, i, on.o, on.k + 3);
+  const q0 = rimPoint(wh, cam, i, on.o + 3 * on.uo, on.k + 3 * on.uk);
+  const q1 = rimPoint(wh, cam, i, on.o - 3 * on.uo, on.k - 3 * on.uk);
   let ax = (p1[0] - p0[0]) / 3;
   let ay = (p1[1] - p0[1]) / 3;
   let bx = (q1[0] - q0[0]) / 6;
   let by = (q1[1] - q0[1]) / 6;
-  const rev = like ? like.rev : ax * Math.cos(turnedBy) - ay * Math.sin(turnedBy) < 0;
-  if (rev) { ax = -ax; ay = -ay; bx = -bx; by = -by; }
-  const flip = like ? like.flip : ax * by - ay * bx < 0;
-  if (flip) { bx = -bx; by = -by; }
+  // The foot of the writing is always toward the molecule, its top away from it (the owner,
+  // 29 Dec 2026: going round an upright molecule or a wheel, a name used to turn over to stay
+  // the right way up on the screen). Which way it runs along the bar follows from that: the
+  // way in which it is not mirrored.
+  const rev = like ? like.rev : ax * by - ay * bx < 0;
+  if (rev) { ax = -ax; ay = -ay; }
+  const flip = false;
   const along = Math.hypot(ax, ay);
   return { x, y, ax, ay, bx, by, rev, flip, along, tall: along < 1e-6 ? 0 : Math.abs(ax * by - ay * bx) / along };
 }
@@ -333,9 +339,9 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
     ctx.beginPath();
     if (q.cap) {
       ctx.moveTo(...rimPoint(wh, cam, q.a, q.o0, q.k0));
-      ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k0));
+      ctx.lineTo(...rimPoint(wh, cam, q.a, q.quad ? q.quad[0] : q.o1, q.quad ? q.quad[1] : q.k0));
       ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k1));
-      ctx.lineTo(...rimPoint(wh, cam, q.a, q.o0, q.k1));
+      ctx.lineTo(...rimPoint(wh, cam, q.a, q.quad ? q.quad[2] : q.o0, q.quad ? q.quad[3] : q.k1));
       ctx.closePath();
       ctx.fill();
       continue;
@@ -1257,26 +1263,27 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const LANE = GENE_LANE * textScale;
   const GAP = GENE_LEVEL_GAP * textScale;
   const half = LANE / 2;
-  // Turned, a bar stands off the edge of the rim that is nearer the viewer: level with the
-  // wheel's front face or with its back one, whichever is turned toward them (it changes over
-  // as the viewer passes the wheel's edge). Which of the bar's own two faces is seen goes with that.
-  const frontNear = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2] >= 0;
-  // Which of the rim's two faces is the upper one on the screen. Seen from the wheel's edge,
-  // forward genes stand off that face, on top of the ring, whichever way the wheel is tipped
-  // (the owner, 29 Dec 2026: they used to go underneath when the top was tipped toward the
-  // viewer); reverse genes off the other.
-  const frontUp = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[1] < 0;
-  // (The middle of a bar that floats over the rim's edge: the edge by the rim's upper face, the
-  // one the bars stand off when the wheel is seen from its edge, so that going from one to the
-  // other they only swing over that corner and never tip toward the other face first.)
-  const kOver = !sink ? 0 : (frontUp ? 0 : 2 * Rb - LANE) + LANE / 2;
+  // Turned, a bar keeps upright as it is seen, whatever way the wheel is tipped (the owner,
+  // 29 Dec 2026: the bars used to tip with the wheel, lean forward, and then swing over to its
+  // upper face). In the rim's section (out, back) `u` is the way that is up on the screen where
+  // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
+  // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
+  // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
+  const eo = turnPoint(0, -1, 0, wh.yaw, wh.pitch);
+  const ek = turnPoint(0, 0, -1, wh.yaw, wh.pitch);
+  let uo = -eo[1];
+  let uk = -ek[1];
+  const uLen = Math.hypot(uo, uk);
+  if (!sink || uLen < 1e-3) { uo = 1; uk = 0; } else { uo /= uLen; uk /= uLen; }
+  let vo = -uk;
+  let vk = uo;
+  if (vo * eo[2] + vk * ek[2] < 0) { vo = -vo; vk = -vk; }
+  // (The middle of the rim's band, about which the bars keep their distance: at its face when
+  // face-on, where depth is not seen, and at the middle of its depth once tipped, as the ladder is.)
+  const tipW = sink ? Math.min(1, 3 * Math.abs(ek[1])) : 0;
+  const Ck = Rb * tipW;
+  const reach = (dO: number, dK: number): number => Rb * Math.abs(dO) + (dK < 0 ? Ck : 2 * Rb * tipW - Ck) * Math.abs(dK);
   const deep = sink ? LANE / 2 : 0;
-  // Seen from the wheel's edge, bars over the rim would stand between the viewer and the rim:
-  // there they float beside it instead, off its two faces (wheel.ts, genesBeside), swung round
-  // the rim a quarter turn: those of the outer edge off the front face, those of the inner off the back.
-  const round = sink ? (genesBeside(wh.yaw, wh.pitch) * Math.PI) / 2 : 0;
-  const cosR = Math.cos(round);
-  const sinR = Math.sin(round);
   // Straight and level, with the molecule taller than the window, the genes stay in the
   // window, near its top and bottom (over the molecule), three levels deep.
   const pan = input.pan ?? { x: 0, y: 0 };
@@ -1365,11 +1372,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const g = it.thing;
     const over = outOf(side, it.lane); // (where it floats over the rim's edge)
     const off = Math.abs(over) - Rb; // (how far the bar's middle is from the rim's surface)
-    const oc = over * cosR;
-    const kMid = kOver + ((side > 0 === frontUp ? -off : 2 * Rb + off) - kOver) * sinR;
-    const kFront = kMid - deep;
-    const kBack = kMid + deep;
-    const kNear = frontNear ? kFront : kBack;
+    const dO = side * uo;
+    const dK = side * uk;
+    const hold = reach(dO, dK);
+    const oc = dO * (hold + off); // (the bar's middle: out, and back)
+    const kMid = Ck + dK * (hold + off);
+    const fO = oc + deep * vo; // (the middle of its side toward the viewer)
+    const fK = kMid + deep * vk;
     const oLo = oc - half;
     const oHi = oc + half;
     // The beam runs from the molecule's surface (no beam when the gene is over the molecule) to
@@ -1384,10 +1393,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         footOver = surface + (from0 - surface) * rows.w;
       }
     }
-    const foot = footOver * cosR;
-    const footK = kOver + ((side > 0 === frontUp ? 0 : 2 * Rb) - kOver) * sinR;
-    const inner = oc - side * half * cosR;
-    const innerK = kMid + side * deep * sinR;
+    const footOut = (hold * Math.abs(footOver)) / Math.max(Rb, 1e-6);
+    const foot = dO * footOut;
+    const footK = Ck + dK * footOut;
+    const inner = oc - dO * half;
+    const innerK = kMid - dK * half;
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
     // (What is far off and small keeps no name.)
@@ -1450,30 +1460,34 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         if (fade < 0.02) continue;
         // The beam, from the molecule's surface up to the bar.
         if (beam) sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
-        // Of each pair of the bar's opposite sides, the nearer.
-        const zHi = rimDepth(wh, cam, mid, oHi, kMid);
-        const zLo = rimDepth(wh, cam, mid, oLo, kMid);
-        const o = zHi > zLo ? oHi : oLo;
-        const zFace = rimDepth(wh, cam, mid, oc, kNear);
-        nearest = Math.max(nearest, zFace, zHi, zLo);
-        sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
-        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
+        // Of its top and its underside, the nearer; and its side toward the viewer.
+        const top = rimDepth(wh, cam, mid, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, mid, oc - half * uo, kMid - half * uk) ? 1 : -1;
+        const tO = oc + top * half * uo;
+        const tK = kMid + top * half * uk;
+        const zTread = rimDepth(wh, cam, mid, tO, tK);
+        const zFace = rimDepth(wh, cam, mid, fO, fK);
+        nearest = Math.max(nearest, zFace, zTread);
+        sink.push({ z: zTread, gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: tO - deep * vo, k0: tK - deep * vk, o1: tO + deep * vo, k1: tK + deep * vk });
+        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: fO - half * uo, k0: fK - half * uk, o1: fO + half * uo, k1: fK + half * uk });
         // Its two ends, closed.
         for (const end of s === 0 ? (steps === 1 ? [i0, i1] : [i0]) : s === steps - 1 ? [i1] : []) {
-          sink.push({ z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.68), a: end, b: end, o0: oLo, k0: kFront, o1: oHi, k1: kBack, cap: true });
+          sink.push({
+            z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.68), a: end, b: end, cap: true,
+            o0: oc - half * uo - deep * vo, k0: kMid - half * uk - deep * vk, quad: [oc + half * uo - deep * vo, kMid + half * uk - deep * vk, oc - half * uo + deep * vo, kMid - half * uk + deep * vk],
+            o1: oc + half * uo + deep * vo, k1: kMid + half * uk + deep * vk,
+          });
         }
         if (g) {
           // Its bright edges.
           const edge = css(shade(colour, 0.25));
-          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: oLo, k0: kNear, o1: oLo, k1: kNear, line: true });
-          sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: oHi, k0: kNear, o1: oHi, k1: kNear, line: true });
+          for (const e of [-1, 1]) sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: fO + e * half * uo, k0: fK + e * half * uk, o1: fO + e * half * uo, k1: fK + e * half * uk, line: true });
         }
       }
       if (g) {
         const m = (a + b) / 2 - 0.5;
-        const tread = rimDepth(wh, cam, m, oHi, kMid) > rimDepth(wh, cam, m, oLo, kMid) ? oHi : oLo;
+        const top = rimDepth(wh, cam, m, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, m, oc - half * uo, kMid - half * uk) ? 1 : -1;
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
-        for (const label of write([{ o: oc, k: kNear, face: true }, { o: tread, k: kMid, face: false }], 0)) {
+        for (const label of write([{ o: fO, k: fK, uo, uk }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk }], 0)) {
           sink.push({ z: nearest + 0.5, gene: true, alpha, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
         }
       }
@@ -1549,7 +1563,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    for (const label of write([{ o: oc, k: 0, face: true }], Math.min(9, (sp.end - sp.start) * ppi * 0.4))) drawBarLabel(ctx, wh, cam, label, inkOn(colour, 0.62));
+    for (const label of write([{ o: oc, k: 0, uo: 1, uk: 0 }], Math.min(9, (sp.end - sp.start) * ppi * 0.4))) drawBarLabel(ctx, wh, cam, label, inkOn(colour, 0.62));
   }
   ctx.restore();
 

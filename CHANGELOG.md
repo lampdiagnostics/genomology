@@ -10,6 +10,8 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- Gene bars stay upright as they are seen while the wheel tips: they no longer lean forward with it and swing over, and a name stays on the side toward the viewer.
+- A gene's name always has its foot toward the molecule; it no longer turns over to stay the right way up on the screen as it goes by (upright, or round the wheel).
 - Widening the view, the genes' names are written right behind their bars, well before the amino acids' letters fade, so the two are read together a good while.
 - Widening the view, the backbone coils stay inside the rim's band as they fade into it (they stood out below it while the wheel tipped), and gene bars go straight to the rim's upper face with no lean toward the other face first.
 - **Genes on top of the ring, written as the letters are:** the genes' bars come in as the atoms go, zooming out (between 8.5 and 6 px a base pair), beside the molecule: beyond the amino acids' rows while those are there, and right against the molecule otherwise. With the ring tipped toward you they stand on top of it (they used to swing underneath). A name is written on its bar or not at all: none stands off in space on a plate with a line to its gene. A gene's name is in the same typeface and at the same size as the sequence's letters and the amino acids (16 px, monospace; it was a condensed face at up to 12.5), on a bar as tall as a row of amino acids (20 px).
