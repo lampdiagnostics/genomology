@@ -7,12 +7,12 @@ const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxP
 
 describe('the wheel', () => {
   it('is drawn straight until its circle would be about three times the window, and curves in gradually below', () => {
-    // (PhiX174 in this window stands at 0.252 px a base pair: a true circle from 0.403, straight from 0.806 up.)
-    const bends = [0.81, 0.72, 0.64, 0.56, 0.5, 0.44, 0.4, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
+    // (PhiX174 in this window stands at 0.252 px a base pair: a true circle from 0.645, straight from 0.806 up.)
+    const bends = [0.81, 0.78, 0.75, 0.72, 0.69, 0.66, 0.64, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
     expect(bends[0]).toBe(0);
     expect(bends[6]).toBe(1);
     bends.forEach((b, k) => { if (k > 0) expect(b).toBeGreaterThanOrEqual(bends[k - 1]!); });
-    // No step of zoom between brings in more than two fifths of the curve.
+    // No step of zoom of a twenty-fifth between brings in more than two fifths of the curve.
     bends.slice(0, 7).forEach((b, k) => { if (k > 0) expect(b - bends[k - 1]!).toBeLessThan(0.4); });
     // A sequence too short to reach 0.6 px a base pair is a whole circle at its widest view all the same.
     expect(wheelFor(cam(10, wheelPxPerBp(900, 1400, 800)), 900, 1400, 800, 1400, 400).bend).toBe(1);
