@@ -1635,15 +1635,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       ctx.lineTo(...rimPoint(wh, cam, b - 0.5, inner));
       ctx.stroke();
     }
-    // Where the gene is projected from: a line along its strand's side of the molecule (or, while
-    // the amino acids are there, along the row it is read in).
-    if (beam && tied > 0.01 && Math.abs(foot) < Math.abs(inner) - 1) {
-      ctx.strokeStyle = css(shade(colour, 0.25), 0.7 * tied);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      along(a, b, foot, true);
-      ctx.stroke();
-    }
+    // (No line along the foot of the beam, where it meets the molecule or the gene's row: the
+    // owner, 30 Dec 2026. The beam is only its faint curtain and its two ends.)
     // The gene: an arrow bent to the rim, its head at the end it is read toward (where that end is in view).
     const sp = g;
     const lap = Math.floor((a - sp.start) / n);
