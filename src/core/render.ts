@@ -346,11 +346,31 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
 interface Beside { readonly arc: number; readonly mid: number; readonly o: number; readonly k: number; readonly text: string; readonly colour: RGBA }
 
 
-function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, pieces: readonly Piece[], pick: (q: Piece) => boolean): void {
+/** Turned by hand, the half of the wheel that is farther from the viewer than its hub is shaded
+ * toward the background, the more the farther (up to FAR_SHADE), and the nearer half is left
+ * bright: what is behind is there, and does not draw the eye (the owner, 30 Dec 2026). Face-on,
+ * and along the straight molecule, nothing is shaded. */
+const FAR_SHADE = 0.6;
+function farShade(wh: Wheel, cam: Camera, i: number): number {
+  if (wh.k === 0 || (wh.yaw === 0 && wh.pitch === 0)) return 0;
+  return FAR_SHADE * smoothstep(0.05, 0.6, -rimDepth(wh, cam, i, 0, 0) / wh.rho);
+}
+
+function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, pieces: readonly Piece[], pick: (q: Piece) => boolean, ground: string): void {
   ctx.save();
   for (const q of pieces) {
     if (!pick(q)) continue;
-    ctx.globalAlpha = q.alpha;
+    const dim = farShade(wh, cam, (q.a + q.b) / 2);
+    // (A patch is painted, and then the background's colour over it, as strongly as it is shaded.)
+    const shaded = (): void => {
+      ctx.fill();
+      if (dim > 0.01) {
+        ctx.fillStyle = ground;
+        ctx.globalAlpha = q.alpha * dim;
+        ctx.fill();
+      }
+    };
+    ctx.globalAlpha = q.label || q.line ? q.alpha * (1 - dim * 0.8) : q.alpha;
     ctx.fillStyle = q.colour;
     if (q.label) {
       drawBarLabel(ctx, wh, cam, q.label, q.colour);
@@ -363,7 +383,7 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
       ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k1));
       ctx.lineTo(...rimPoint(wh, cam, q.a, q.quad ? q.quad[2] : q.o0, q.quad ? q.quad[3] : q.k1));
       ctx.closePath();
-      ctx.fill();
+      shaded();
       continue;
     }
     ctx.moveTo(...rimPoint(wh, cam, q.a, q.o0, q.k0));
@@ -377,7 +397,7 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
     ctx.lineTo(...rimPoint(wh, cam, q.b, q.o1, q.k1));
     ctx.lineTo(...rimPoint(wh, cam, q.a, q.o1, q.k1));
     ctx.closePath();
-    ctx.fill();
+    shaded();
   }
   ctx.restore();
 }
@@ -742,7 +762,7 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       // seen, never before its own stretch of it, and inside a tipped ring it is in front of the
       // far side, which rises behind it. The owner's convention of 29 Dec 2026, evening.)
       // (And the names with them, each just over its own bar's side, so that what is nearer hides it.)
-      paintPieces(ctx, wh, cam, pieces, () => true);
+      paintPieces(ctx, wh, cam, pieces, () => true, theme.background);
     }
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
