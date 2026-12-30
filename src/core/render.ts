@@ -2012,8 +2012,16 @@ function drawAtoms(ctx: CanvasRenderingContext2D, input: FrameInput, from: numbe
   const BINS = 8 + Math.round(16 * turned);
   const depthMin = -(OUTER_RADIUS + END_ON_DEPTH * turned);
   const depthMax = OUTER_RADIUS + RISE * turned;
+  // The layers of depth go with the molecule, not with the window: swung round, an atom's depth
+  // changes as the molecule travels, and with layers fixed in the window each bond kept
+  // crossing from one layer to the next, where it is painted in another order among its
+  // neighbours, so the sticks flashed and glittered as it moved (the owner, 30 Dec 2026). With
+  // the layers' edges carried along, what is in a layer together stays together.
+  const binWidth = (depthMax - depthMin) / BINS;
+  const carried = cam.centre * RISE * sn;
+  const firstBin = Math.floor((depthMin - carried) / binWidth);
   const depthBin = (depth: number): number => {
-    const b = Math.floor(((depth - depthMin) / (depthMax - depthMin)) * BINS);
+    const b = Math.floor((depth - carried) / binWidth) - firstBin;
     return b < 0 ? 0 : b >= BINS ? BINS - 1 : b;
   };
 
