@@ -1623,13 +1623,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       }
       if (g) {
         const m = (a + b) / 2 - 0.5;
-        // (Painted after the whole of its own bar, so no piece of the bar lies over it. On
-        // whichever of the four sides is nearest the viewer where the name is.)
-        const sidesOf: Surface[] = [];
-        for (const e of [-1, 1]) {
-          sidesOf.push({ o: oc + e * deep * vo, k: kMid + e * deep * vk, uo, uk, level });
-          sidesOf.push({ o: oc + e * half * uo, k: kMid + e * half * uk, uo: -e * vo, uk: -e * vk, level });
-        }
+        // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
+        // The name is on one side of its box always, and goes with the box: the side that is
+        // toward the viewer where they are looking, which is the box's front face-on and, once
+        // the box has gone round the rim's corner, what was its top. So it changes sides once
+        // in a quarter turn, with the box, and at no other time (the owner, 30 Dec 2026: it went
+        // to whichever side was nearest, and so changed at 45° as well).
+        const sidesOf: Surface[] = [{ o: oc + deep * vo, k: kMid + deep * vk, uo, uk, level }];
         void m;
         for (const label of write(sidesOf, 0)) {
           const shown = nearHalf(wh, cam, label.mid, edge);
