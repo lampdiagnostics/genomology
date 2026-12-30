@@ -321,12 +321,6 @@ export function App() {
       vel.up = glide(vel.up, want('w', 's'), dt, weight);
       vel.tilt = glide(vel.tilt, want('turn:arrowup', 'turn:arrowdown'), dt, weight);
       vel.swing = glide(vel.swing, want('turn:arrowright', 'turn:arrowleft'), dt, weight);
-      // Let go, a turn does not glide on: it comes to rest at the nearest 45° (view.settleTurn).
-      if ((vel.tilt || vel.swing) && !TURN_KEYS.some((t) => held.has(`turn:${t}`))) {
-        vel.tilt = 0;
-        vel.swing = 0;
-        view.settleTurn();
-      }
       const { spin, zoom, near, round, up, tilt, swing } = vel;
       // ↑ and ↓ spin the wheel: the sequence goes round under the viewer, whose view stays put.
       // Along the straight molecule the same keys carry you along it.

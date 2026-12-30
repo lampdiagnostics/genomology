@@ -284,13 +284,15 @@ export function rimFarReach(w: Wheel, cam: Camera, x0: number, y0: number, x1: n
 export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pivotX' | 'pivotY' | 'ox' | 'oy'>;
 
 /** Zooming out (the owner, 29 Dec 2026). As the molecule bends, the viewer comes to face its rim:
- * the wheel is tipped until it is seen nearly from its own plane, so that the place in the
+ * the wheel is tipped until it is seen from its own plane exactly, at a right angle (head-on:
+ * only its leading edge is seen, and that hides the rest of the circle behind it; it was 84°,
+ * which showed the far side in the distance), so that the place in the
  * middle of the window stays there, nearest the viewer, and the rest curves away into the
  * distance on both sides. The tip comes in between these widths, px per base pair (the higher is
  * where the amino acids' rows have gone), and goes again as the whole wheel comes to stand in
  * the window; as it goes, the wheel turns a quarter in its own plane, so that the place set out
  * from is at its right-hand side. */
-export const FACE_RIM = (84 * Math.PI) / 180;
+export const FACE_RIM = Math.PI / 2;
 const FACE_FROM: readonly [number, number] = [1.5, 3];
 export function facingRim(pxPerBp: number, standing: number): number {
   return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - smoothstep(0, STAND_UP, standing));

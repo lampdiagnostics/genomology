@@ -311,18 +311,6 @@ export class ViewController {
     }
     this.changed();
   }
-  /** A turn of the view comes to rest at the nearest eighth of a turn about each axis (level,
-   * upright, and the 45° between), so that the molecule need not be coaxed level or upright by
-   * hand (the owner, 29 Dec 2026). Called when a turning gesture ends. */
-  settleTurn(): void {
-    const step = Math.PI / 4;
-    const roll = this.rollTw ? this.rollTw.to : this.camera().roll;
-    const yaw = this.yawTw ? this.yawTw.to : this.camera().yaw ?? 0;
-    const dRoll = Math.round(roll / step) * step - roll;
-    const dYaw = Math.round(yaw / step) * step - yaw;
-    if (Math.abs(dRoll) > 1e-6) this.rollBy(dRoll, true);
-    if (Math.abs(dYaw) > 1e-6) this.yawBy(dYaw, true);
-  }
   /** Swing to the nearest view at this angle (radians, within one turn): 0 side-on, ±π/2 end-on. */
   yawTo(angle: number): void {
     const y = this.yawTw ? this.yawTw.to : this.camera().yaw ?? 0;

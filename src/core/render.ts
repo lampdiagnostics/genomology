@@ -670,7 +670,10 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     // (And beyond the genes, which lie close to the rim, once the rows have gone.)
     const genesShown = hasGenes ? Math.max(lv.blocks, earlyGenes) : 0;
     const genesOut = seq.genes.length > 0 ? GENE_LIFT + geneLevels(seq, input.geneSides === 'strand')[0] * (GENE_LANE + GENE_LEVEL_GAP) * textScale + 2 : 0;
-    drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr) + (1 - clearW) * genesShown * genesOut, false);
+    // (No marks or numbers round the whole genome for now, from where the viewer turns to face
+    // the rim outward: the owner, 29 Dec 2026, who will say how they come back.)
+    const ruled = smoothstep(Math.log(RULER_GOES[0]), Math.log(RULER_GOES[1]), Math.log(Math.max(p, 1e-9)));
+    if (ruled > 0.01) drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr) + (1 - clearW) * genesShown * genesOut, false, ruled);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
     const geneAlpha = Math.max(lv.blocks, earlyGenes);
@@ -1009,7 +1012,10 @@ function marksAt(wh: Wheel, cam: Camera, i: number): number {
   return smoothstep(0.25, 0.5, rimScale(wh, cam, i));
 }
 
-function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, inward: boolean): void {
+/** The ruler's marks and numbers go between these widths, px per base pair, zooming out. */
+const RULER_GOES: readonly [number, number] = [1.5, 3];
+
+function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, inward: boolean, strength = 1): void {
   const { camera: cam, theme, seq } = input;
   const step = niceStep(cam.pxPerBp, 90);
   ctx.save();
@@ -1045,7 +1051,7 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       room = !written.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3]);
       if (room) written.push(box);
     }
-    ctx.globalAlpha = seenHere * (room ? 1 : 0.5);
+    ctx.globalAlpha = strength * seenHere * (room ? 1 : 0.5);
     const d = dSide; // which side of the rim the marks and numbers are on
     const [x0, y0] = rimPoint(wh, cam, i, t.origin ? -d * (Rb + 8) : d * (Rb + 3));
     const [x1, y1] = rimPoint(wh, cam, i, d * (Rb + (room ? 11 : 7)));
