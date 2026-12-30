@@ -10,6 +10,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- **No skewing as the wheel comes to stand:** it now does one thing at a time. First it tips up from edge-on until it faces you, your place at its top; only then, face-on, does it turn a quarter so that your place is at its right. (The two used to happen together, which showed a slanted ellipse rolling over as it opened.)
 - **Genes you can see, names you can read:** a gene's bar is in more of its own colour (it was toned most of the way to the background, and tipped toward you it all but vanished), a little thicker (16 px, from 13), and its name is larger (up to 12.5 px, from 10.5), in black or white, whichever reads better on the bar.
 - **The ruler's numbers never run into each other:** where the marks close up (round the sides of a tipped ring), a number is left out wherever it would touch one already written; its mark stays, shorter and fainter. The numbers nearest you are the ones kept.
 - **Letters keep their size as you zoom out:** with Shift + scroll the sequence's letters and the amino acids stay at one legible size for as long as they have room side by side (they used to shrink with the zoom, the amino acids to little more than half), and then fade; a gene's name fades in as the amino acids' letters go.

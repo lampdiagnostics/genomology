@@ -135,7 +135,7 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const axisY = y0 - R * lift * standing;
   // (The top of the rim is brought toward the viewer: a tip about the level axis, with the camera's own.)
   const pitch = cam.roll - facingRim(cam.pxPerBp, standing);
-  const turn = (Math.PI / 2) * standing;
+  const turn = quarterTurn(standing);
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the
   // window, it is held by its top instead: the base pair in the title stays put, at its own size.
   const hold = 1 - standing;
@@ -293,7 +293,15 @@ export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pi
 export const FACE_RIM = (84 * Math.PI) / 180;
 const FACE_FROM: readonly [number, number] = [1.5, 3];
 export function facingRim(pxPerBp: number, standing: number): number {
-  return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - standing);
+  return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - smoothstep(0, STAND_UP, standing));
+}
+/** Coming to stand, the wheel does one thing at a time, each a turn a real wheel could make
+ * before a real viewer (the owner, 29 Dec 2026: no skewing): first it is tipped up to face the
+ * viewer (over this share of its coming to stand), and only then, face-on, does it turn a
+ * quarter in its own plane. (The two together were a slanted ellipse rolling as it opened.) */
+const STAND_UP = 0.6;
+export function quarterTurn(standing: number): number {
+  return (Math.PI / 2) * smoothstep(STAND_UP, 1, standing);
 }
 
 /** How the rim moves across the screen for each radian the wheel turns (px), at the point of
