@@ -316,15 +316,10 @@ function fitOnBar(ctx: CanvasRenderingContext2D, texts: readonly string[], room:
  * writing follows the rim's curve and is foreshortened with the bar. */
 function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: BarLabel, colour: string): void {
   const centre = surfaceAt(wh, cam, l.mid, l.on, l.ppi);
-  // Writing is turned to read left to right, the right way up, so on a wheel seen face-on it has
-  // to turn over where its bar passes upright, at the wheel's two sides. It is faint there, and
-  // gone at the turn itself: it fades out and comes back, and is not seen to flip. On a wheel
-  // turned in space nothing is faded: what is nearest the viewer is written at full strength,
-  // however its bar lies (the owner, 29 Dec 2026).
-  // (Along a straight molecule shown upright a name runs down its bar, the one piece of writing
-  // that is read sideways: it is not faded there.)
-  const upright = centre.along < 1e-6 ? 0 : Math.abs(centre.ax * Math.cos(turnedBy) - centre.ay * Math.sin(turnedBy)) / centre.along;
-  const seen = l.share * (wh.yaw === 0 && wh.pitch === 0 && wh.k > 0 ? smoothstep(0.03, 0.12, upright) : 1);
+  // (A name used to fade out and back where its bar passed upright on a wheel seen face-on, to
+  // hide its turning over there. It turns over at 45° now, in one frame, and nothing is faded:
+  // the owner, 30 Dec 2026.)
+  const seen = l.share;
   if (seen < 0.01) return;
   ctx.save();
   ctx.globalAlpha *= seen;
