@@ -1421,7 +1421,10 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   for (const it of items) {
     if (!it.thing) continue;
     const was = longest.get(it.thing);
-    if (!was || it.b - it.a > was.b - was.a) longest.set(it.thing, it);
+    // (Of two, the one nearer the place looked at: while the rim is closing the sequence goes
+    // round it more than once, and the far copy of a gene is not the one to name.)
+    const off = (x: Item): number => Math.max(0, x.a - cam.centre, cam.centre - x.b);
+    if (!was || off(it) < off(was) - 1e-6 || (Math.abs(off(it) - off(was)) <= 1e-6 && it.b - it.a > was.b - was.a)) longest.set(it.thing, it);
   }
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -1523,6 +1526,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         // (Level over the rim: see Level.)
         const lvl = levelAt(wh, cam, mid, level);
         const put = (q: Piece): void => {
+          // (A bar is reckoned nearer than it is by the rim's own thickness and more: it stands
+          // up from its own stretch of the rim and is never behind that, whose upper side would
+          // otherwise be painted over it when the ring is tipped; the far side of the ring,
+          // a whole ring away, is still behind it, and the near side still before a far bar.)
+          q = { ...q, z: q.z + 3 * Rb };
           sink.push(lvl === 1 ? q : {
             ...q, o0: q.o0 * lvl, k0: Ck + (q.k0 - Ck) * lvl, o1: q.o1 * lvl, k1: Ck + (q.k1 - Ck) * lvl,
             ...(q.quad ? { quad: [q.quad[0] * lvl, Ck + (q.quad[1] - Ck) * lvl, q.quad[2] * lvl, Ck + (q.quad[3] - Ck) * lvl] as const } : {}),
