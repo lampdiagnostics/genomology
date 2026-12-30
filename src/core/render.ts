@@ -728,8 +728,10 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       pieces.sort((u, v) => u.z - v.z);
       const ladder = lv.ladder > 0.001;
       if (ladder) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
-      paintPieces(ctx, wh, cam, pieces, (q) => q.gene && !q.label);
-      paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
+      // (By depth, the genes' bars and the rim together: a bar stands up from the rim as it is
+      // seen, never before its own stretch of it, and inside a tipped ring it is in front of the
+      // far side, which rises behind it. The owner's convention of 29 Dec 2026, evening.)
+      paintPieces(ctx, wh, cam, pieces, (q) => !q.label);
       paintPieces(ctx, wh, cam, pieces, (q) => !!q.label);
     }
     if (seq.parts) {
@@ -1057,7 +1059,7 @@ function marksAt(wh: Wheel, cam: Camera, i: number): number {
  * `Ck` how far back the middle of the rim's band is taken to be (its face when face-on, where
  * depth is not seen; the middle of its depth once tipped, as the ladder is); and `reach`, how
  * far the band of half-thickness `Rb` goes from that middle in a direction of the section. */
-function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk: number; vo: number; vk: number; Ck: number; tip: number; reach: (dO: number, dK: number) => number } {
+function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk: number; vo: number; vk: number; Ck: number; tip: number; edge: number; reach: (dO: number, dK: number) => number } {
   const eo = turnPoint(0, -1, 0, wh.yaw, wh.pitch);
   const ek = turnPoint(0, 0, -1, wh.yaw, wh.pitch);
   let uo = -eo[1];
@@ -1068,8 +1070,10 @@ function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk:
   let vk = uo;
   if (vo * eo[2] + vk * ek[2] < 0) { vo = -vo; vk = -vk; }
   const tipW = turned ? Math.min(1, 3 * Math.abs(ek[1])) : 0;
+  // (How nearly from its very edge the wheel is seen: there its far half lies behind its near one.)
+  const edge = turned ? smoothstep(0.9, 0.995, Math.abs(ek[1])) : 0;
   const Ck = Rb * tipW;
-  return { uo, uk, vo, vk, Ck, tip: tipW, reach: (dO, dK) => Rb * Math.abs(dO) + (dK < 0 ? Ck : 2 * Rb * tipW - Ck) * Math.abs(dK) };
+  return { uo, uk, vo, vk, Ck, tip: tipW, edge, reach: (dO, dK) => Rb * Math.abs(dO) + (dK < 0 ? Ck : 2 * Rb * tipW - Ck) * Math.abs(dK) };
 }
 
 /** The ruler round the rim, at every width (the owner, 29 Dec 2026): each mark a very thin
@@ -1078,12 +1082,12 @@ function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk:
  * way; turned, marks and numbers stand up from the rim as the genes' bars do (sectionFrame). */
 function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, beyond: number, turned: boolean): void {
   const { camera: cam, theme, seq } = input;
-  const { uo, uk, Ck, tip, reach } = sectionFrame(wh, Rb, turned);
+  const { uo, uk, Ck, edge, reach } = sectionFrame(wh, Rb, turned);
   const up = reach(uo, uk);
   // (It goes as the molecule curves, and is gone before the circle: the owner, 29 Dec 2026.)
   const stays = 1 - smoothstep(0.1, 0.55, wh.bend);
   if (stays < 0.01) return;
-  const level: Level = { ck: Ck, tip };
+  const level: Level = { ck: Ck, tip: edge };
   const at = (i: number, t: number): [number, number] => {
     const g = levelAt(wh, cam, i, level);
     return rimPoint(wh, cam, i, uo * t * g, Ck + uk * t * g);
@@ -1110,7 +1114,7 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     // (A mark that has gone past the viewer is not drawn; far off, where the numbers would crowd on each other, they thin and go.)
     // (Tipped, the far half of a ring lies behind the near one as it is seen, and its marks
     // would stand among the near half's genes: only the near half is marked.)
-    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i) * nearHalf(wh, cam, i, tip);
+    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i) * nearHalf(wh, cam, i, edge);
     if (seenHere < 0.02) continue;
     const text = t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label);
     const [lx, ly] = at(i, up + beyond + 22);
@@ -1198,7 +1202,7 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   // the same behind, and a tread outside and inside.
   const thick = 2 * Rb;
   const frame = sectionFrame(wh, Rb, !!sink);
-  const level: Level = { ck: frame.Ck, tip: frame.tip };
+  const level: Level = { ck: frame.Ck, tip: frame.edge };
   ctx.save();
   ctx.globalAlpha = alpha;
   // Turned, a block far off is drawn small: there the blocks are of more base pairs each, so
@@ -1335,8 +1339,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
   // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
   // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
-  const { uo, uk, vo, vk, Ck, tip, reach } = sectionFrame(wh, Rb, !!sink);
-  const level: Level = { ck: Ck, tip };
+  const { uo, uk, vo, vk, Ck, edge, reach } = sectionFrame(wh, Rb, !!sink);
+  const level: Level = { ck: Ck, tip: edge };
   const deep = sink ? LANE / 2 : 0;
   // Straight and level, with the molecule taller than the window, the genes stay in the
   // window, near its top and bottom (over the molecule), three levels deep.
@@ -1410,7 +1414,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // letters keep their size until they have no room, and fade; then the names are written.
   // (The two overlap briefly: the names are fully written before the letters start to go, so
   // that for a moment both are read together; the owner, 29 Dec 2026.)
-  const nameW = input.aminoAcids ? 1 - smoothstep(NAMES_ARRIVE[0], NAMES_ARRIVE[1], p) : 1;
+  // (And go again as the whole circle comes to fill the window: the owner, 29 Dec 2026.)
+  const nameW = (input.aminoAcids ? 1 - smoothstep(NAMES_ARRIVE[0], NAMES_ARRIVE[1], p) : 1) * (1 - smoothstep(0.45, 0.9, wh.standing));
   // A gene has one name on it: on the longest of its pieces in view.
   const longest = new Map<Thing, Item>();
   for (const it of items) {
@@ -1513,7 +1518,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const i1 = a - 0.5 + (len * (s + 1)) / steps + (steps > 1 && s < steps - 1 ? 0.2 / p : 0);
         const mid = (i0 + i1) / 2;
         // (Going away, the bar thins with the rim and is lost in the distance with it.)
-        const fade = farFade(rimScale(wh, cam, mid)) * rimInFront(wh, cam, mid) * nearHalf(wh, cam, mid, tip);
+        const fade = farFade(rimScale(wh, cam, mid)) * rimInFront(wh, cam, mid) * nearHalf(wh, cam, mid, edge);
         if (fade < 0.02) continue;
         // (Level over the rim: see Level.)
         const lvl = levelAt(wh, cam, mid, level);
@@ -1554,7 +1559,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
         for (const label of write([{ o: fO, k: fK, uo, uk, level }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk, level }], 0)) {
           // (Not on a bar that is left out, behind the near half of a tipped ring.)
-          const shown = nearHalf(wh, cam, label.mid, tip);
+          const shown = nearHalf(wh, cam, label.mid, edge);
           if (shown > 0.05) sink.push({ z: nearest + 0.5, gene: true, alpha: alpha * shown, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
         }
       }

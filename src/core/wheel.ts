@@ -23,11 +23,11 @@ import { smoothstep } from './colour';
 /** The standing wheel's radius, as a share of the window's shorter side. */
 export const WHEEL_FILL = 0.27;
 /** The rim starts to curve below the upper width (px per base pair) and is a true circle from
- * the lower, easing evenly over the steps of zoom between. (From 3 px a base pair, the owner,
- * 29 Dec 2026, where it was 5: above it the molecule lies flat and straight from edge to edge
- * of the window with its genes and the letters straight over it, as at the Atoms level.) A short sequence's
+ * the lower, easing evenly over the steps of zoom between. (From 1.2 px a base pair, the owner,
+ * 29 Dec 2026, where it was 5: above it the molecule lies straight from edge to edge of the
+ * window with its genes straight over it; by 1.2 the ladder has become the blocks, lod.ts.) A short sequence's
  * circle is true a little before its widest view, and its curve starts that much sooner. */
-const BEND_FROM = 3;
+const BEND_FROM = 1.2;
 const BEND_FULL = 0.6;
 /** The rim's greatest width across, as a share of the standing wheel's radius. */
 export const RIM_MAX = 0.3;
@@ -112,7 +112,11 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
   // in, their near ends drawn farther from the middle of the window than their far ends).
   // Distance tells only as the wheel is turned away from face-on, and fully from about 30°.
   if (wheel.yaw === 0 && wheel.pitch === 0) return [wheel.ox + (x - wheel.pivotX), wheel.oy + (y - wheel.pivotY), z];
-  const told = smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw) * Math.cos(wheel.pitch)));
+  // (Nor does it tell along a straight molecule, which only rolls about its own length: it comes in as the rim curves.)
+  const told = Math.max(
+    smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw))),
+    smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw) * Math.cos(wheel.pitch))) * smoothstep(0, 0.25, wheel.bend ?? 1),
+  );
   const q = 1 + (nearer(z, wheel) - 1) * told;
   return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
 }
@@ -128,14 +132,13 @@ export function bendFor(pxPerBp: number, length: number, radius: number): number
  * to fit). `homeY`: where its hub stands, where that is not the middle of the window. */
 /** From how many times the width at which the wheel stands (px per base pair) it may begin to turn up. */
 const RISE_FROM = 8;
-/** How far the view widens, head-on and at rest, before the wheel begins to turn up: this many times. */
-const REST = 1.3;
 export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number, radius?: number, homeY?: number): Wheel {
   const R = radius ?? wheelRadius(visibleWidth, height);
   const bend = bendFor(cam.pxPerBp, length, R);
   const yaw = cam.yaw ?? 0;
   const eye = EYE * R;
-  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch: cam.roll, turn: 0, eye, z0: 0, rimMax: Infinity, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
+  const from = bendsFrom(length, R);
+  if (bend <= 0) return { bend: 0, k: 0, rho: Infinity, cx: width / 2, cy: midY, axisY: midY, standing: 0, yaw, pitch: cam.roll - facingRim(cam.pxPerBp, 0, from), turn: 0, eye, z0: 0, rimMax: Infinity, pivotX: 0, pivotY: 0, ox: width / 2, oy: midY };
   const k = (bend * 2 * Math.PI) / (rimLength(length) * cam.pxPerBp);
   const rho = 1 / k;
   // The place in the middle of the window stays there while the wheel is larger than the
@@ -150,25 +153,25 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const fits = (2 * Math.PI * R) / (0.85 * rimLength(length)); // (px per base pair at which it stands)
   // (Not from farther than RISE_FROM times the width at which it stands: a wheel far larger than
   // the window is held by its top, and turned up from there it would leave the window.)
-  // (After a rest: for a short part of the zoom, REST, the view stays head-on, the molecule and
-  // all that rides on it dead straight across the window, for travelling along it. The owner, 29 Dec 2026.)
-  const faced = Math.min(FACE_FROM[0] / REST, fits * RISE_FROM);
+  const faced = Math.min(from, fits * RISE_FROM);
   // (Evenly with the zoom, so that it begins to turn as soon as the view widens from there.)
   const rising = fits < faced ? Math.max(0, Math.min(1, Math.log(faced / Math.max(cam.pxPerBp, 1e-9)) / Math.log(faced / fits))) : 0;
   const standing = Math.max(smoothstep(0.5, 0.85, lift), rising);
-  const axisY = y0 - R * lift * standing;
-  // (The top of the rim is brought toward the viewer: a tip about the level axis, with the camera's own.)
-  const pitch = cam.roll - facingRim(cam.pxPerBp, standing);
+  // (The place looked at goes down as the circle rises over it: it ends at the bottom of the standing wheel.)
+  const axisY = y0 + R * lift * standing;
+  const pitch = cam.roll - facingRim(cam.pxPerBp, standing, from);
   const turn = quarterTurn(standing);
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the
   // window, it is held by its top instead: the base pair in the title stays put, at its own size.
   const hold = 1 - standing;
   const top = turnPoint(0, -rho, 0, yaw, pitch);
-  const z0 = top[2] * hold;
+  // (The place looked at is always at its own size: depth is reckoned from it.)
+  const z0 = top[2];
   const pivotX = top[0] * hold;
   const pivotY = top[1] * hold;
   const ox = width / 2;
-  const oy = axisY + rho * (1 - hold);
+  // (Its hub, as the wheel would lie with no turn of the camera's own: so that standing, however turned, it is about the middle of the window.)
+  const oy = axisY + rho * Math.cos(facingRim(cam.pxPerBp, standing, from)) * (1 - hold);
   const q = nearer(0, { eye, z0 }); // (the hub, for cx and cy)
   return { bend, k, rho, cx: ox - pivotX * q, cy: oy - pivotY * q, axisY, standing, yaw, pitch, turn, eye, z0, rimMax: ((RIM_MAX / 2) * R) / (bend * bend * bend), pivotX, pivotY, ox, oy };
 }
@@ -305,7 +308,7 @@ export function rimFarReach(w: Wheel, cam: Camera, x0: number, y0: number, x1: n
 }
 
 /** What is needed to find a place on the wheel as it is drawn. */
-export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pivotX' | 'pivotY' | 'ox' | 'oy'>;
+export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pivotX' | 'pivotY' | 'ox' | 'oy'> & { readonly bend?: number };
 
 /** Zooming out (the owner, 29 Dec 2026). As the molecule bends, the viewer comes to face its rim:
  * the wheel is tipped until it is seen from its own plane exactly, at a right angle (head-on:
@@ -316,22 +319,32 @@ export type WheelView = Pick<Wheel, 'rho' | 'yaw' | 'pitch' | 'eye' | 'z0' | 'pi
  * where the amino acids' rows have gone), and goes again as the whole wheel comes to stand in
  * the window; as it goes, the wheel turns a quarter in its own plane, so that the place set out
  * from is at its right-hand side. */
-/* (Not now: the owner, 29 Dec 2026, later the same day. Seen from its edge the ring and what
- * stood over it never lay quite straight; the convention is a flat, straight stretch at one
- * width, and from there the molecule curves in its own plane and turns the place set out from
- * round to 3 o'clock. The tip is kept at nothing; set FACE_RIM to a quarter turn to have it back.) */
-export const FACE_RIM: number = 0;
-const FACE_FROM: readonly [number, number] = [1.5, 3];
-export function facingRim(pxPerBp: number, standing: number): number {
-  return FACE_RIM * (1 - smoothstep(Math.log(FACE_FROM[0]), Math.log(FACE_FROM[1]), Math.log(Math.max(pxPerBp, 1e-9)))) * (1 - smoothstep(0, STAND_UP, standing));
+/* (The owner, 29 Dec 2026, last of all: the molecule stays straight until it is drawn as blocks
+ * and its genes' names are read; then it becomes round as the whole circle tips upward to fill
+ * the window, and the place looked at simply goes down to 6 o'clock. So: while it is still
+ * straight it is rolled a quarter about its own length (which is not seen: it looks the same,
+ * and what rides on it stays over it); from where it begins to curve it is therefore a hoop
+ * seen from its edge, lying away into the distance; and as it comes to stand it is tipped on
+ * through a second quarter, its far side rising, until it faces the viewer with that place
+ * at the bottom. No quarter turn in its own plane follows.) */
+export const FACE_RIM = Math.PI / 2;
+/** Over how much of the zoom above where it begins to curve the straight molecule is rolled: this many times. */
+const ROLL_OVER = 1.4;
+/** How far the wheel is tipped at a width zoom: `from` is where it begins to curve, px per base pair. */
+export function facingRim(pxPerBp: number, standing: number, from = BEND_FROM): number {
+  const rolled = 1 - smoothstep(Math.log(from), Math.log(from * ROLL_OVER), Math.log(Math.max(pxPerBp, 1e-9)));
+  return FACE_RIM * (rolled + Math.max(0, Math.min(1, standing)));
+}
+/** Where a sequence's rim begins to curve, px per base pair (see bendFor). */
+export function bendsFrom(length: number, radius: number): number {
+  return (Math.max(BEND_FULL, (1.25 * 2 * Math.PI * radius) / rimLength(length)) * BEND_FROM) / BEND_FULL;
 }
 /** Coming to stand, the wheel does one thing at a time, each a turn a real wheel could make
  * before a real viewer (the owner, 29 Dec 2026: no skewing): first it is tipped up to face the
  * viewer (over this share of its coming to stand), and only then, face-on, does it turn a
  * quarter in its own plane. (The two together were a slanted ellipse rolling as it opened.) */
-const STAND_UP = 0.6;
-export function quarterTurn(standing: number): number {
-  return (Math.PI / 2) * smoothstep(STAND_UP, 1, standing);
+export function quarterTurn(_standing: number): number {
+  return 0;
 }
 
 /** How the rim moves across the screen for each radian the wheel turns (px), at the point of

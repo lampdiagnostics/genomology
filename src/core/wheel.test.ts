@@ -6,8 +6,8 @@ import { FAR_GONE, PAST_FROM, PAST_GONE, awayAlong, faceOn, farFade, genesBeside
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
 describe('the wheel', () => {
-  it('is drawn straight from 3 px a base pair up, and curves in gradually below', () => {
-    const bends = [3, 2.2, 1.6, 1.2, 0.8, 0.6, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
+  it('is drawn straight from 1.2 px a base pair up, and curves in gradually below', () => {
+    const bends = [1.2, 1.05, 0.92, 0.8, 0.7, 0.6, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
     expect(bends[0]).toBe(0);
     expect(bends[5]).toBe(1);
     bends.forEach((b, k) => { if (k > 0) expect(b).toBeGreaterThanOrEqual(bends[k - 1]!); });
@@ -15,6 +15,7 @@ describe('the wheel', () => {
     bends.slice(0, 6).forEach((b, k) => { if (k > 0) expect(b - bends[k - 1]!).toBeLessThan(0.4); });
     // A sequence too short to reach 0.6 px a base pair is a whole circle at its widest view all the same.
     expect(wheelFor(cam(10, wheelPxPerBp(900, 1400, 800)), 900, 1400, 800, 1400, 400).bend).toBe(1);
+    // (Face-on from 1.7 px a base pair up: between there and 1.2 the straight molecule is rolled about its own length.)
     for (const px of [3, 5, 6.5, 34, 160]) {
       const w = wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400);
       expect(w.k).toBe(0);
@@ -38,7 +39,8 @@ describe('the wheel', () => {
         expect(rimAngle(w, c, c.centre + n)).toBeCloseTo(2 * Math.PI, 9);
         const [x, y] = rimPoint(w, c, c.centre, 0);
         expect(x).toBeCloseTo(W / 2, 6);
-        expect(y).toBeCloseTo(H / 2 - w.rho, 6);
+        // (The place looked at is at the bottom of the standing wheel: the circle has tipped up over it.)
+        expect(y).toBeCloseTo(H / 2 + w.rho, 6);
       }),
     );
   });
@@ -73,9 +75,9 @@ describe('the wheel', () => {
     expect(facingRim(3, 0)).toBe(0);
     expect(facingRim(4, 0)).toBe(0);
     const whole = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), roll: 0.5 }, n, 1400, 800, 1400, 400);
-    expect(whole.pitch).toBe(0.5);
-    // Standing whole it is turned a quarter in its own plane; larger than the window, not at all.
-    expect(whole.turn).toBeCloseTo(Math.PI / 2, 12);
+    // Standing whole it has been tipped right over, to face the viewer; it is not turned in its own plane.
+    expect(whole.pitch).toBeCloseTo(0.5 - Math.PI, 12);
+    expect(whole.turn).toBe(0);
     expect(wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400).turn).toBe(0);
     // Larger than the window, with nothing of the camera's own, it is seen nearly from its own plane, its top toward the viewer.
     const facing = wheelFor(cam(0, 0.05), n, 1400, 800, 1400, 400);
