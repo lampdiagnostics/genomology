@@ -115,8 +115,11 @@ const ELEMENT_SHIFT = [0, 0.55, 1, 1.6];
 const BINS = 8;
 /** The gap left at the middle of a base pair's two bars, as a share of the pair's length each side. */
 const RUNG_GAP = 0.035;
-/** A gene's bar is this thick, px (and as deep, turned): slim, so that the genes do not crowd the molecule (the owner, 17 Dec 2026; it was 18). */
-const GENE_LANE = 13;
+/** A gene's bar is this thick, px (and as deep, turned): slim, so that the genes do not crowd the
+ * molecule (the owner, 17 Dec 2026: 13, from 18), and thick enough for a name that can be read
+ * (29 Dec 2026: 16, with the name at up to 12.5 px and the bar in more of its own colour, after
+ * "faded into the background" and "too small to read"). */
+const GENE_LANE = 16;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between levels. */
 const GENE_LIFT = 46;
 const GENE_LEVEL_GAP = 4;
@@ -189,11 +192,11 @@ const geneFont = (size: number): string => `600 ${size}px ${GENE_FONT}`;
 /** A name on a bar is set at up to LABEL_MAX px, shrunk to fit down to LABEL_MIN, and must
  * be seen at least LABEL_SEEN px tall and not squeezed along to under half its width;
  * otherwise it is written beside the bar instead. */
-const LABEL_MAX = 10.5;
-const LABEL_MIN = 8;
+const LABEL_MAX = 12.5;
+const LABEL_MIN = 9.5;
 /** On a turned bar a name is shrunk to fit down to this. */
-const LABEL_LEAST = 7;
-const LABEL_SEEN = 7;
+const LABEL_LEAST = 9;
+const LABEL_SEEN = 8.5;
 const LABEL_BESIDE = 12;
 
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
@@ -990,29 +993,50 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   ctx.lineWidth = 1;
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  for (const t of rulerTicks(input, from, to, step, 70)) {
+  // No two numbers are written over each other (the owner, 29 Dec 2026): seen at a slant the
+  // marks close up, and there a number is left out wherever it would touch one already written.
+  // The origin's is written first, then the others from the title's position outward, so the
+  // ones kept are those nearest the viewer; a mark without its number is a shorter, fainter one.
+  const written: [number, number, number, number][] = [];
+  const cosT = Math.cos(turnedBy);
+  const sinT = Math.sin(turnedBy);
+  const marks = rulerTicks(input, from, to, step, 70).sort((u, v) => Number(v.origin) - Number(u.origin) || Math.abs(u.index - cam.centre) - Math.abs(v.index - cam.centre));
+  for (const t of marks) {
     const i = t.origin ? t.index - 0.5 : t.index;
     // (A mark that has gone past the viewer is not drawn; far off, where the numbers would crowd on each other, they thin and go.)
     const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i);
     if (seenHere < 0.02) continue;
-    ctx.globalAlpha = seenHere;
-    const d = inward ? -1 : 1; // which side of the rim the marks and numbers are on
+    const dSide = inward ? -1 : 1;
+    const text = t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label);
+    const [lx, ly] = rimPoint(wh, cam, i, dSide * (Rb + 22));
+    const sideways = Math.sin(rimAngle(wh, cam, i)) * dSide;
+    const align = sideways > 0.3 ? 'left' : sideways < -0.3 ? 'right' : 'center';
+    let room = true;
+    if (input.labels) {
+      // (As it is seen: the picture may be turned, and writing is level and at its own size.)
+      const wide = ctx.measureText(text).width * textScale + 10 * textScale;
+      const high = 15 * textScale;
+      const sx = lx * cosT - ly * sinT + (align === 'left' ? wide / 2 : align === 'right' ? -wide / 2 : 0);
+      const sy = lx * sinT + ly * cosT;
+      const box: [number, number, number, number] = [sx - wide / 2, sy - high / 2, sx + wide / 2, sy + high / 2];
+      room = !written.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3]);
+      if (room) written.push(box);
+    }
+    ctx.globalAlpha = seenHere * (room ? 1 : 0.5);
+    const d = dSide; // which side of the rim the marks and numbers are on
     const [x0, y0] = rimPoint(wh, cam, i, t.origin ? -d * (Rb + 8) : d * (Rb + 3));
-    const [x1, y1] = rimPoint(wh, cam, i, d * (Rb + 11));
+    const [x1, y1] = rimPoint(wh, cam, i, d * (Rb + (room ? 11 : 7)));
     ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : theme.gridLabel;
     ctx.setLineDash(t.origin ? [4, 3] : []);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
-    if (input.labels) {
+    if (input.labels && room) {
       // Numbers stand upright, set off from the rim on the side they are on.
-      const a = rimAngle(wh, cam, i);
-      const side = Math.sin(a) * d;
-      const [x, y] = rimPoint(wh, cam, i, d * (Rb + 22));
-      ctx.textAlign = side > 0.3 ? 'left' : side < -0.3 ? 'right' : 'center';
+      ctx.textAlign = align;
       ctx.fillStyle = t.origin ? theme.origin : theme.gridLabel;
-      ctx.fillText(t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label), x, y);
+      ctx.fillText(text, lx, ly);
     }
   }
   ctx.restore();
@@ -1180,6 +1204,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // background (as it looked when it was see-through over it), so the molecule stays the brighter thing.
   const ground = parseColour(theme.background);
   const solid = (c: RGBA, share: number): string => css(mix(ground, c, share));
+  // A name is written in black or in white, whichever reads better on its bar's colour (RGB
+  // of 0 … 255; the bar's lightness as the eye weighs it).
+  const inkOn = (c: RGBA, share: number): string => {
+    const [r, g, b] = mix(ground, c, share);
+    const top = Math.max(r, g, b) > 1.5 ? 255 : 1;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / top > 0.6 ? '#0b0d12' : '#ffffff';
+  };
   // (Flown nearer or farther, a bar keeps its thickness on the screen, as writing keeps its size: textScale.)
   const LANE = GENE_LANE * textScale;
   const GAP = GENE_LEVEL_GAP * textScale;
@@ -1372,11 +1403,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const o = zHi > zLo ? oHi : oLo;
         const zFace = rimDepth(wh, cam, mid, oc, kNear);
         nearest = Math.max(nearest, zFace, zHi, zLo);
-        sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * fade, colour: solid(colour, 0.34), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
-        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.48), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
+        sink.push({ z: Math.max(zHi, zLo), gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: o, k0: kFront, o1: o, k1: kBack });
+        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: oLo, k0: kNear, o1: oHi, k1: kNear });
         // Its two ends, closed.
         for (const end of s === 0 ? (steps === 1 ? [i0, i1] : [i0]) : s === steps - 1 ? [i1] : []) {
-          sink.push({ z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.4), a: end, b: end, o0: oLo, k0: kFront, o1: oHi, k1: kBack, cap: true });
+          sink.push({ z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.68), a: end, b: end, o0: oLo, k0: kFront, o1: oHi, k1: kBack, cap: true });
         }
         if (g) {
           // Its bright edges.
@@ -1390,7 +1421,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const tread = rimDepth(wh, cam, m, oHi, kMid) > rimDepth(wh, cam, m, oLo, kMid) ? oHi : oLo;
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
         for (const label of write([{ o: oc, k: kNear, face: true }, { o: tread, k: kMid, face: false }], 0)) {
-          sink.push({ z: nearest + 0.5, gene: true, alpha, colour: theme.ink, a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
+          sink.push({ z: nearest + 0.5, gene: true, alpha, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
         }
       }
       continue;
@@ -1455,7 +1486,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     along(bodyB, bodyA, oLo, false);
     if (headAtStart) ctx.lineTo(...rimPoint(wh, cam, a - 0.5, oc));
     ctx.closePath();
-    ctx.fillStyle = solid(colour, 0.4);
+    ctx.fillStyle = solid(colour, 0.62);
     ctx.fill();
     if (glow) {
       ctx.shadowColor = css(colour, 0.9);
@@ -1465,7 +1496,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     ctx.lineWidth = 1.25;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    for (const label of write([{ o: oc, k: 0, face: true }], Math.min(9, (sp.end - sp.start) * ppi * 0.4))) drawBarLabel(ctx, wh, cam, label, theme.ink);
+    for (const label of write([{ o: oc, k: 0, face: true }], Math.min(9, (sp.end - sp.start) * ppi * 0.4))) drawBarLabel(ctx, wh, cam, label, inkOn(colour, 0.62));
   }
   ctx.restore();
 
