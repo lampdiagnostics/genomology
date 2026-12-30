@@ -102,9 +102,9 @@ export function DnaCanvas(props: Props) {
         // (At once on the first frame, where they are there from the start, and with reduced motion.)
         const dur = !drawn || matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : REVEAL_MS;
         if (title) topS = settleToward(topS, Math.max(0, title.bottom - box.top) + 10, t0, dur);
-        // (In the corner, over the scale, the dock is not under the molecule: the space kept at
+        // (In a corner the dock is not under the molecule: the space kept at
         // the bottom is then as much as at the top, so the molecule is in the middle of the window.)
-        const cornered = !!dock && dock.left > box.left + box.width * 0.6;
+        const cornered = !!dock && Math.abs((dock.left + dock.right) / 2 - (box.left + box.width / 2)) > box.width * 0.2;
         if (dock && !cornered) bottomS = settleToward(bottomS, Math.max(0, box.bottom - dock.top) + 10, t0, dur);
         else if (cornered && title) bottomS = settleToward(bottomS, Math.max(0, title.bottom - box.top) + 10, t0, dur);
       }

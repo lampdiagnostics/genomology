@@ -7,8 +7,8 @@ const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxP
 
 describe('the wheel', () => {
   it('is drawn straight until its circle would be about three times the window, and curves in gradually below', () => {
-    // (PhiX174 in this window stands at 0.252 px a base pair: a true circle from 0.554, straight from 0.832 up.)
-    const bends = [0.84, 0.79, 0.74, 0.69, 0.64, 0.59, 0.55, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
+    // (PhiX174 in this window stands at 0.252 px a base pair: a true circle from 0.806, straight from 1.21 up.)
+    const bends = [1.22, 1.15, 1.08, 1.0, 0.93, 0.86, 0.8, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
     expect(bends[0]).toBe(0);
     expect(bends[6]).toBe(1);
     bends.forEach((b, k) => { if (k > 0) expect(b).toBeGreaterThanOrEqual(bends[k - 1]!); });
@@ -110,10 +110,9 @@ describe('the wheel', () => {
     const small = (px: number) => wheelFor(cam(0, px), 5386, 1280, 800, 1280, 400).standing;
     expect(small(1.6)).toBe(0);
     // (Head-on from 1.5 px a base pair, it rests there a while before it turns up.)
-    expect(small(1.2)).toBe(0);
-    expect(small(0.9)).toBe(0); // (still straight)
-    expect(small(0.5)).toBeGreaterThan(0.05);
-    expect(small(0.35)).toBeGreaterThan(small(0.5));
+    expect(small(1.3)).toBe(0);
+    expect(small(0.9)).toBeGreaterThan(0.05);
+    expect(small(0.5)).toBeGreaterThan(small(0.9));
     expect(small(wheelPxPerBp(5386, 1280, 800))).toBeCloseTo(1, 6);
     // (A large one stays held by its top, edge-on, until it is within a few times the window.)
     expect(wheelFor(cam(0, 0.05), 5_000_000, 1400, 800, 1400, 400).standing).toBe(0);
@@ -126,8 +125,8 @@ describe('the wheel', () => {
   });
   it('zoomed in a little, offers only the stretch near the top', () => {
     const n = 5_000_000;
-    // (Just curving, at 3.1 times the widest view's width: the wheel is far larger than the window.)
-    const px = 3.1 * wheelPxPerBp(n, 1400, 800);
+    // (Just curving, at 4.6 times the widest view's width: the wheel is far larger than the window.)
+    const px = 4.6 * wheelPxPerBp(n, 1400, 800);
     const c = cam(n / 2, px);
     const w = wheelFor(c, n, 1400, 800, 1400, 400);
     expect(w.k).toBeGreaterThan(0);

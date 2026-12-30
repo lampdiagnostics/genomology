@@ -32,7 +32,9 @@ const BEND_FULL = 0.6;
 /** The circle is closed from this many times the widest view's width: while it is still too
  * large for its far side to be in the window, so the gap that closes there is never seen (the
  * owner, 30 Dec 2026; it was 1.25, and the gap showed at the bottom of the window). */
-export const CLOSED_AT = 2.2;
+/* (3.2, not 2.2: where the wheel is made smaller to leave room for its genes, 2.2 times its
+ * radius was within the window's height, and the closing gap came into view at the bottom.) */
+export const CLOSED_AT = 3.2;
 /* (A little more gradual, the owner again: over half as much zoom again, from 3.3 to 2.2 times
  * the widest view's width; it was a quarter, from 3.2 to 2.56.) */
 /* (And closed at once: the owner, later the same night, "close the circle completely at the

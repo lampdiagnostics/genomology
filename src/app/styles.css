@@ -86,16 +86,16 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 8px rgba(0,0,0,0.25); }
 .wb[aria-pressed="true"], .wb.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
 .watch-row { position: absolute; z-index: 3; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 8px; }
-/* The play and direction buttons sit over the scale, in the bottom right corner (the owner, 30 Dec 2026: they were at the bottom, in the middle, under the circle). On a phone they are where they were. */
-.dock { position: absolute; z-index: 3; right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; }
-.phone .dock { right: auto; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
-.dock .pace { position: absolute; right: calc(100% + 12px); white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--bg); }
+/* The play and direction buttons sit in the bottom left corner (the owner, 30 Dec 2026: they were at the bottom, in the middle, under the circle; then, briefly, over the scale). On a phone they are where they were. */
+.dock { position: absolute; z-index: 3; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; }
+.phone .dock { left: 50%; transform: translateX(-50%); }
+.dock .pace { position: absolute; left: calc(100% + 12px); white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--bg); }
 .scale-corner { position: absolute; z-index: 3; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .scale-btn { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-height: 44px; padding: 8px 10px 6px; border: 1px solid transparent; background: transparent; border-radius: 10px; }
 .scale-btn:hover:not(:disabled) { border-color: var(--panel-border); background: var(--panel); }
 .scale-bar { display: block; height: 7px; border: 1.5px solid var(--ink); border-top: none; min-width: 20px; }
 .scale-text { font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px var(--bg); }
-.review { position: absolute; z-index: 3; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; opacity: 1; transition: opacity 1.2s ease; }
+.review { position: absolute; z-index: 3; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(68px + env(safe-area-inset-bottom, 0px)); padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer; opacity: 1; transition: opacity 1.2s ease; }
 .review.gone { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .review { transition: none; } }
 .hints { position: absolute; z-index: 2; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(54px + env(safe-area-inset-bottom, 0px)); margin: 0; display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 11.5px; max-width: 420px; pointer-events: none; text-shadow: 0 1px 3px var(--bg); }
