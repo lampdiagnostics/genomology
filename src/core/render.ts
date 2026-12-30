@@ -1523,7 +1523,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
       // (Too small to read, it fades out.)
-      const read = smoothstep(4.5, 6, (fit.size / geneScale) * seenAt);
+      // (And backed away from the standing circle until it is about half the window's size, it
+      // has gone: between 1.3 and 1.7 times away. The owner, 30 Dec 2026.)
+      const read = smoothstep(4.5, 6, (fit.size / geneScale) * seenAt) * (1 - smoothstep(1.3, 1.7, 1 + wh.standing * (backed - 1)));
       if (read < 0.02) return [];
       const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW * read }];
       if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW * read });

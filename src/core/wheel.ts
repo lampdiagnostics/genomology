@@ -29,6 +29,10 @@ export const WHEEL_FILL = 0.27;
  * circle is true a little before its widest view, and its curve starts that much sooner. */
 const BEND_FROM = 1.2;
 const BEND_FULL = 0.6;
+/** The circle is closed from this many times the widest view's width: while it is still too
+ * large for its far side to be in the window, so the gap that closes there is never seen (the
+ * owner, 30 Dec 2026; it was 1.25, and the gap showed at the bottom of the window). */
+const CLOSED_AT = 1.6;
 /** The rim's greatest width across, as a share of the standing wheel's radius. */
 export const RIM_MAX = 0.3;
 const BEND_OCTAVES = Math.log(BEND_FROM / BEND_FULL);
@@ -129,7 +133,7 @@ export function bendFor(pxPerBp: number, length: number, radius: number): number
   // twice the window, then closes and comes to the middle quickly. The owner, 29 Dec 2026,
   // night: a long sequence's circle was true from 0.6 px a base pair, far larger than the
   // window, and spent most of the zoom out of it.)
-  const full = (1.25 * 2 * Math.PI * radius) / rimLength(length);
+  const full = (CLOSED_AT * 2 * Math.PI * radius) / rimLength(length);
   return 1 - smoothstep(0, BEND_OCTAVES, Math.log(Math.max(pxPerBp, 1e-9) / full));
 }
 
@@ -352,7 +356,7 @@ export function facingRim(pxPerBp: number, standing: number, from = BEND_FROM): 
 }
 /** Where a sequence's rim begins to curve, px per base pair (see bendFor). */
 export function bendsFrom(length: number, radius: number): number {
-  return (((1.25 * 2 * Math.PI * radius) / rimLength(length)) * BEND_FROM) / BEND_FULL;
+  return (((CLOSED_AT * 2 * Math.PI * radius) / rimLength(length)) * BEND_FROM) / BEND_FULL;
 }
 /** Coming to stand, the wheel does one thing at a time, each a turn a real wheel could make
  * before a real viewer (the owner, 29 Dec 2026: no skewing): first it is tipped up to face the
