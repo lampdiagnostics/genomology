@@ -147,6 +147,12 @@ const AMINO_FADE: readonly [number, number] = [3, 4];
  * beyond what is written there: the sequence's letters and the ruler's numbers at the Atoms
  * level (GENES_OVER_LETTERS from the molecule's own radius), and the amino acids' rows too while
  * those are there (GENES_OVER_AMINO). Nothing where neither is written: right beside the molecule. */
+/** The genes come in between these widths, px per base pair, zooming out: all there by the
+ * lower, none while the molecule is seen as atoms. */
+const GENES_ARRIVE: readonly [number, number] = [6, 8.5];
+function genesArrive(pxPerBp: number): number {
+  return 1 - smoothstep(GENES_ARRIVE[0], GENES_ARRIVE[1], pxPerBp);
+}
 const GENES_OVER_LETTERS = 48;
 function genesBeyond(atoms: number, clearW: number, R: number, Rg: number): number {
   const out = GENES_OVER_LETTERS + (GENES_OVER_AMINO - GENES_OVER_LETTERS) * clearW;
@@ -392,7 +398,7 @@ function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
   const lift = (to: number, from: number, w: number): number => from + Math.max(0, to - from) * w;
   let up = lift(R + 14 + 3 * AMINO_ROW + 8 + 28, Rg + 28 + 12 * lv.atoms, clearW);
   let down = lift(R + 18 + 3 * AMINO_ROW + 8 + 18, Rg + 16 + 18 * lv.atoms, clearW);
-  const genes = 1; // (the genes are shown at every zoom)
+  const genes = genesArrive(p);
   if (genes > 0) {
     const [above, below] = geneLevels(input.seq, input.geneSides === 'strand');
     const base = Rg + GENE_LIFT + genesBeyond(lv.atoms, clearW, R, Rg);
@@ -629,8 +635,8 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   // With the amino acids shown the genes come in sooner, while the rows are there, and float
   // clear of the rows: each gene's beam rises from the row it is read in. As the rows go the
   // genes settle toward the molecule, and their beams come down to the strand they are on.
-  // (The genes are shown at every zoom, the opening view too: the owner, 29 Dec 2026.)
-  const earlyGenes = 1;
+  // (The genes come in as the atoms go, zooming out, and not before: the owner, 29 Dec 2026.)
+  const earlyGenes = genesArrive(p);
   const hasGenes = seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0;
   const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001 || clearW > 0.001 || lv.atoms > 0.001
     ? { w: footW, lift: genesBeyond(lv.atoms, clearW, R, Rg), top: cy - rowTop, bottom: rowBottom - cy }
@@ -1236,6 +1242,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // wheel's front face or with its back one, whichever is turned toward them (it changes over
   // as the viewer passes the wheel's edge). Which of the bar's own two faces is seen goes with that.
   const frontNear = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[2] >= 0;
+  // Which of the rim's two faces is the upper one on the screen. Seen from the wheel's edge,
+  // forward genes stand off that face, on top of the ring, whichever way the wheel is tipped
+  // (the owner, 29 Dec 2026: they used to go underneath when the top was tipped toward the
+  // viewer); reverse genes off the other.
+  const frontUp = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[1] < 0;
   const kOver = !sink ? 0 : (frontNear ? 0 : 2 * Rb - LANE) + LANE / 2; // (the middle of a bar that floats over the rim's edge)
   const deep = sink ? LANE / 2 : 0;
   // Seen from the wheel's edge, bars over the rim would stand between the viewer and the rim:
@@ -1331,7 +1342,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const over = outOf(side, it.lane); // (where it floats over the rim's edge)
     const off = Math.abs(over) - Rb; // (how far the bar's middle is from the rim's surface)
     const oc = over * cosR;
-    const kMid = kOver + ((side > 0 ? -off : 2 * Rb + off) - kOver) * sinR;
+    const kMid = kOver + ((side > 0 === frontUp ? -off : 2 * Rb + off) - kOver) * sinR;
     const kFront = kMid - deep;
     const kBack = kMid + deep;
     const kNear = frontNear ? kFront : kBack;
@@ -1350,7 +1361,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       }
     }
     const foot = footOver * cosR;
-    const footK = kOver + ((side > 0 ? 0 : 2 * Rb) - kOver) * sinR;
+    const footK = kOver + ((side > 0 === frontUp ? 0 : 2 * Rb) - kOver) * sinR;
     const inner = oc - side * half * cosR;
     const innerK = kMid + side * deep * sinR;
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
@@ -1386,7 +1397,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const best = ranked[0];
       const fit = best && room >= 14 * textScale ? fitOnBar(ctx, names, room, surfaceAt(wh, cam, seenMid, best.on, ppi), !!sink) : null;
       if (!fit || !best) {
-        beside.push({ arc, mid: seenMid, o: oc, k: kMid, text: names[0]!.length > 30 ? names[1]! : names[0]!, colour });
+        // (A name is written on its bar or not at all: none stands off in space on a plate with
+        // a line to its gene, as they did. The owner, 29 Dec 2026.)
         return [];
       }
       written.add(fit.text);
