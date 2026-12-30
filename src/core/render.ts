@@ -720,7 +720,7 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     // the molecule a hoop of square section, a gene a box, with a little depth to be seen
     // (wheel.ts, `seen`); they come in over the flat ones as the rim begins to curve (the owner,
     // 30 Dec 2026). Turned by hand they are solid at once.
-    const solidW = turned ? 1 : smoothstep(0, 0.3, wh.bend);
+    const solidW = turned ? 1 : smoothstep(0, 0.12, wh.bend);
     if (solidW < 1) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
@@ -741,8 +741,8 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       // (By depth, the genes' bars and the rim together: a bar stands up from the rim as it is
       // seen, never before its own stretch of it, and inside a tipped ring it is in front of the
       // far side, which rises behind it. The owner's convention of 29 Dec 2026, evening.)
-      paintPieces(ctx, wh, cam, pieces, (q) => !q.label);
-      paintPieces(ctx, wh, cam, pieces, (q) => !!q.label);
+      // (And the names with them, each just over its own bar's side, so that what is nearer hides it.)
+      paintPieces(ctx, wh, cam, pieces, () => true);
     }
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
@@ -1554,11 +1554,6 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         // (Level over the rim: see Level.)
         const lvl = levelAt(wh, cam, mid, level);
         const put = (q: Piece): void => {
-          // (A bar is reckoned nearer than it is by the rim's own thickness and more: it stands
-          // up from its own stretch of the rim and is never behind that, whose upper side would
-          // otherwise be painted over it when the ring is tipped; the far side of the ring,
-          // a whole ring away, is still behind it, and the near side still before a far bar.)
-          q = { ...q, z: q.z + 3 * Rb };
           sink.push(lvl === 1 ? q : {
             ...q, o0: q.o0 * lvl, k0: Ck + (q.k0 - Ck) * lvl, o1: q.o1 * lvl, k1: Ck + (q.k1 - Ck) * lvl,
             ...(q.quad ? { quad: [q.quad[0] * lvl, Ck + (q.quad[1] - Ck) * lvl, q.quad[2] * lvl, Ck + (q.quad[3] - Ck) * lvl] as const } : {}),
@@ -1596,6 +1591,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         for (const label of write([{ o: fO, k: fK, uo, uk, level }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk, level }], 0)) {
           // (Not on a bar that is left out, behind the near half of a tipped ring.)
           const shown = nearHalf(wh, cam, label.mid, edge);
+          // (Its depth is that of its own bar's nearest part, a hair nearer, so no part of its own bar
+          // lies over it; whatever is in front of the bar is painted over the name too. Nothing is ever seen through a solid thing: the owner, 30 Dec 2026.)
           if (shown > 0.05) sink.push({ z: nearest + 0.5, gene: true, alpha: alpha * shown, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
         }
       }
