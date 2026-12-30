@@ -107,7 +107,13 @@ function nearer(z: number, w: Pick<Wheel, 'eye' | 'z0'>): number {
 /** A point given in the wheel's own frame (see turnPoint) as it is seen: screen x and y, and depth. */
 export function seen(u: number, v: number, w: number, wheel: WheelView): [number, number, number] {
   const [x, y, z] = turnPoint(u, v, w, wheel.yaw, wheel.pitch);
-  const q = wheel.yaw === 0 && wheel.pitch === 0 && w === 0 ? 1 : nearer(z, wheel);
+  // Face-on, nothing is drawn larger for being nearer (the owner, 29 Dec 2026: the base pairs
+  // of the straight molecule, upright at the Atoms level, leaned every way as the ladder came
+  // in, their near ends drawn farther from the middle of the window than their far ends).
+  // Distance tells only as the wheel is turned away from face-on, and fully from about 30°.
+  if (wheel.yaw === 0 && wheel.pitch === 0) return [wheel.ox + (x - wheel.pivotX), wheel.oy + (y - wheel.pivotY), z];
+  const told = smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw) * Math.cos(wheel.pitch)));
+  const q = 1 + (nearer(z, wheel) - 1) * told;
   return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
 }
 

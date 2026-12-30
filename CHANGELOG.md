@@ -10,6 +10,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- The base pairs stay upright as you zoom out from the atoms: seen face-on, nothing is drawn larger for being nearer, so their near ends no longer lean out toward the window's edges.
 - **Zooming out, by one convention (this replaces the head-on view below):** down to 3 px a base pair the molecule lies flat and straight from edge to edge of the window, with the genes' bars, their names and the letters straight over it, as at the Atoms level. From there it curves in its own plane, the ruler fades out, and the circle comes to stand with the place you set out from at 3 o'clock. It is no longer tipped to be seen from its edge.
 - **Genes a little smaller:** bars 17 px (20), names up to 13 px (16). Backed away from the standing circle, the bars grow smaller with it and a name fades out when it can no longer be read.
 - **Head-on, everything over the rim is level:** the genes' bars and the ruler lie straight over the straight molecule (they curved down toward it as they went away round the ring), and the far half of the ring's genes and marks, which lie behind the near half, are left out.
