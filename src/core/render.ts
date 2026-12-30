@@ -121,7 +121,7 @@ const RUNG_GAP = 0.035;
  * molecule (the owner, 17 Dec 2026: 13, from 18), and thick enough for a name that can be read
  * (29 Dec 2026: 16, with the name at up to 12.5 px and the bar in more of its own colour, after
  * "faded into the background" and "too small to read"). */
-const GENE_LANE = 16;
+const GENE_LANE = 20;
 /** How far off the molecule's surface the nearest level of genes floats, px, and the gap between
  * levels: close to the rim, and close together (the owner, 29 Dec 2026; they were 46 and 4). */
 const GENE_LIFT = 8;
@@ -143,7 +143,15 @@ const AMINO_FADE: readonly [number, number] = [3, 4];
 /** With the amino acids shown, the genes come in sooner, between these widths (they are all
  * there at the lower one): while the sequence's own letters can still just be seen, among the
  * atoms, so that genes and amino acids are together over a long stretch of zoom before the rows go. */
-const GENES_WITH_AMINO: readonly [number, number] = [8.5, 11];
+/** How much farther out than right beside the molecule the genes' nearest level lies, to be
+ * beyond what is written there: the sequence's letters and the ruler's numbers at the Atoms
+ * level (GENES_OVER_LETTERS from the molecule's own radius), and the amino acids' rows too while
+ * those are there (GENES_OVER_AMINO). Nothing where neither is written: right beside the molecule. */
+const GENES_OVER_LETTERS = 48;
+function genesBeyond(atoms: number, clearW: number, R: number, Rg: number): number {
+  const out = GENES_OVER_LETTERS + (GENES_OVER_AMINO - GENES_OVER_LETTERS) * clearW;
+  return Math.max(atoms, clearW) * Math.max(0, R + out - (Rg + GENE_LIFT));
+}
 /** How far out from the molecule's axis, beyond its radius, the genes' nearest level begins while the amino acids' rows are there. */
 const GENES_OVER_AMINO = 114;
 /** What stands clear of the amino acids' rows (the genes, the ruler's numbers) stays clear while
@@ -187,20 +195,20 @@ interface Piece {
   readonly cap?: boolean;
 }
 
-/** The typeface of the genes' names: a narrow, even-stroked one that stays readable small,
- * bent round a rim and seen at a slant (Barlow Semi Condensed, carried with the app; the
- * others stand in until it has loaded, or for letters it lacks). */
-export const GENE_FONT = '"Barlow Semi Condensed", "Avenir Next Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif';
+/** The typeface of the genes' names: the one the sequence's letters and the amino acids are
+ * written in, at their size (the owner, 29 Dec 2026; it was Barlow Semi Condensed, smaller,
+ * which is still carried with the app and no longer used on the canvas). */
+export const GENE_FONT = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 const geneFont = (size: number): string => `600 ${size}px ${GENE_FONT}`;
 /** A name on a bar is set at up to LABEL_MAX px, shrunk to fit down to LABEL_MIN, and must
  * be seen at least LABEL_SEEN px tall and not squeezed along to under half its width;
  * otherwise it is written beside the bar instead. */
-const LABEL_MAX = 12.5;
-const LABEL_MIN = 9.5;
+const LABEL_MAX = 16;
+const LABEL_MIN = 12;
 /** On a turned bar a name is shrunk to fit down to this. */
-const LABEL_LEAST = 9;
-const LABEL_SEEN = 8.5;
-const LABEL_BESIDE = 12;
+const LABEL_LEAST = 11;
+const LABEL_SEEN = 10;
+const LABEL_BESIDE = 14;
 
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
  * across which outward varies) or a tread (across which depth varies). */
@@ -384,10 +392,10 @@ function reach(input: Fitted, lv: Levels, pxPerAng: number): [number, number] {
   const lift = (to: number, from: number, w: number): number => from + Math.max(0, to - from) * w;
   let up = lift(R + 14 + 3 * AMINO_ROW + 8 + 28, Rg + 28 + 12 * lv.atoms, clearW);
   let down = lift(R + 18 + 3 * AMINO_ROW + 8 + 18, Rg + 16 + 18 * lv.atoms, clearW);
-  const genes = Math.max(lv.blocks, input.aminoAcids ? 1 - smoothstep(GENES_WITH_AMINO[0], GENES_WITH_AMINO[1], p) : 0);
+  const genes = 1; // (the genes are shown at every zoom)
   if (genes > 0) {
     const [above, below] = geneLevels(input.seq, input.geneSides === 'strand');
-    const base = Rg + GENE_LIFT + clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT));
+    const base = Rg + GENE_LIFT + genesBeyond(lv.atoms, clearW, R, Rg);
     if (above > 0) up = lift(base + above * (GENE_LANE + GENE_LEVEL_GAP) + 6, up, genes);
     if (below > 0) down = lift(base + below * (GENE_LANE + GENE_LEVEL_GAP) + 6, down, genes);
   }
@@ -621,10 +629,11 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   // With the amino acids shown the genes come in sooner, while the rows are there, and float
   // clear of the rows: each gene's beam rises from the row it is read in. As the rows go the
   // genes settle toward the molecule, and their beams come down to the strand they are on.
-  const earlyGenes = input.aminoAcids ? 1 - smoothstep(GENES_WITH_AMINO[0], GENES_WITH_AMINO[1], p) : 0;
+  // (The genes are shown at every zoom, the opening view too: the owner, 29 Dec 2026.)
+  const earlyGenes = 1;
   const hasGenes = seq.genes.length > 0 || (seq.overlays?.length ?? 0) > 0;
-  const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001 || clearW > 0.001
-    ? { w: footW, lift: clearW * Math.max(0, R + GENES_OVER_AMINO - (Rg + GENE_LIFT)), top: cy - rowTop, bottom: rowBottom - cy }
+  const rowsFor = (Rg: number): GeneRows | null => aminoW > 0.001 || clearW > 0.001 || lv.atoms > 0.001
+    ? { w: footW, lift: genesBeyond(lv.atoms, clearW, R, Rg), top: cy - rowTop, bottom: rowBottom - cy }
     : null;
 
   if (lv.atoms <= 0) {
