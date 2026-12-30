@@ -140,9 +140,10 @@ const LETTER_ROOM = 0.66;
  * pairs still fits), and go between these widths, px per base pair. (Below 5 the rim has begun to
  * bend, and the rows bend with it.) */
 const AMINO_FADE: readonly [number, number] = [3, 4];
-/** The genes' names are written over this stretch of the widening view (px per base pair): done
- * where the amino acids' letters begin to fade (AMINO_FADE), so both are seen together a while. */
-const NAMES_ARRIVE: readonly [number, number] = [AMINO_FADE[1], 5.5];
+/** The genes' names are written over this stretch of the widening view (px per base pair): right
+ * behind the genes' bars themselves (GENES_ARRIVE), so a bar is not long without its name, and well
+ * before the amino acids' letters fade (AMINO_FADE), so the two are read together a good while. */
+const NAMES_ARRIVE: readonly [number, number] = [5.5, 7];
 /** With the amino acids shown, the genes come in sooner, between these widths (they are all
  * there at the lower one): while the sequence's own letters can still just be seen, among the
  * atoms, so that genes and amino acids are together over a long stretch of zoom before the rows go. */
