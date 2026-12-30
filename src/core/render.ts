@@ -13,7 +13,7 @@ import {
   baseAt, complement, countRange, geneLanes, geneSpan, partIndexAt, wrapIndex,
   type Base, type Composition, type Part as SequencePart, type Sequence, type Span,
 } from './sequence';
-import { codingPieces, codonAt, frameNumber, type CodingPiece } from './translate';
+import { codingPieces, codonAt, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
 import { FAR_GONE, bendFor, farFade, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
@@ -2307,7 +2307,7 @@ function drawLetters(
 
 function drawAminoAcids(
   ctx: CanvasRenderingContext2D, input: FrameInput, from: number, to: number, yTop: number, yBottom: number, alpha: number, yaw: number,
-  halfChord: (y: number) => number, genes: number, wh: Wheel | null, axisY: number,
+  _halfChord: (y: number) => number, genes: number, wh: Wheel | null, axisY: number,
 ): void {
   if (alpha < 0.02) return;
   const { camera: cam, theme, seq, width: W } = input;
@@ -2433,37 +2433,9 @@ function drawAminoAcids(
       ctx.fillText(aa, xAt(mid), y + 0.5);
     }
   }
-  // Each row's frame number at its left end inside the window, and again just past an origin in
-  // view where a circle's rows run on with other numbers. (Not while the rows are bent.)
-  if (yaw === 0 && !bent) {
-    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    const pan = input.pan ?? { x: 0, y: 0 };
-    const tag = (strand: 1 | -1, row: 0 | 1 | 2, at: number, x: number): void => {
-      const y = rowY(strand, row);
-      const text = `${strand === 1 ? '+' : '−'}${frameNumber(seq, at, strand, row)}`;
-      const w = ctx.measureText(text).width + 8;
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = theme.background;
-      ctx.fillRect(x - 3, y - 8, w, 16);
-      ctx.fillStyle = theme.muted;
-      ctx.fillText(text, x + 1, y + 0.5);
-    };
-    const renumbers = seq.circular && !seq.linear && !seq.parts && n % 3 !== 0;
-    for (const strand of [1, -1] as const) {
-      for (const row of [0, 1, 2] as const) {
-        const y = rowY(strand, row);
-        const edge = W / 2 - pan.x - halfChord(y + pan.y) + 8;
-        const atEdge = cam.centre + (edge - W / 2) / cam.pxPerBp;
-        tag(strand, row, seq.circular ? atEdge : Math.max(0, Math.min(n - 1, atEdge)), edge);
-        if (!renumbers) continue;
-        for (let lap = Math.ceil(atEdge / n); lap * n < hi; lap++) {
-          const x = xAt(lap * n - 0.5) + 6;
-          if (x > edge + 40) tag(strand, row, lap * n, x);
-        }
-      }
-    }
-  }
+  // (The rows are not numbered +1 … −3 at their ends, as they were: the owner, 29 Dec 2026. Round
+  // a circle whose length is not a multiple of three the numbers change places at the origin, and
+  // the small tags lay over the letters. A gene's own row is marked by its colour instead.)
   ctx.restore();
 }
 

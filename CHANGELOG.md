@@ -10,6 +10,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- The small +1 … −3 tags at the ends of the amino acids' rows are gone: they lay over the letters and changed places at the origin.
 - Gene bars stay upright as they are seen while the wheel tips: they no longer lean forward with it and swing over, and a name stays on the side toward the viewer.
 - A gene's name always has its foot toward the molecule; it no longer turns over to stay the right way up on the screen as it goes by (upright, or round the wheel).
 - Widening the view, the genes' names are written right behind their bars, well before the amino acids' letters fade, so the two are read together a good while.
