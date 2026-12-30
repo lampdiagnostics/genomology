@@ -99,9 +99,9 @@ describe('the glide of a held key', () => {
       v = next;
       frames++;
     }
-    // (Still moving a second after it is let go; stopped within two.)
-    expect(frames).toBeGreaterThan(60);
-    expect(frames).toBeLessThan(120);
+    // (Still moving a third of a second after it is let go; stopped within two thirds.)
+    expect(frames).toBeGreaterThan(20);
+    expect(frames).toBeLessThan(40);
   });
 
   it('with reduced motion there is no glide', () => {

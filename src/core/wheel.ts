@@ -122,14 +122,13 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
   // Distance tells only as the wheel is turned away from face-on, and fully from about 30°.
   // (Face-on it tells only round the curved rim, where the molecule and its genes are solid
   // things with depth: the owner, 30 Dec 2026. Never along the straight molecule.)
-  if (wheel.yaw === 0 && wheel.pitch === 0) {
-    const q = 1 + (nearer(z, wheel) - 1) * smoothstep(0, 0.3, wheel.bend ?? 0);
-    return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
-  }
-  // (Nor does it tell along a straight molecule, which only rolls about its own length: it comes in as the rim curves.)
+  // (Round the curved rim it tells as much however the wheel is turned: turned a little from
+  // face-on it used to tell less than face-on, so the depth of things went and came back as a
+  // turn began. The owner, 30 Dec 2026. Along a straight molecule it tells only when swung.)
+  const faceOnNow = wheel.yaw === 0 && wheel.pitch === 0;
   const told = Math.max(
-    smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw))),
-    smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw) * Math.cos(wheel.pitch))) * smoothstep(0, 0.25, wheel.bend ?? 1),
+    faceOnNow ? 0 : smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw))),
+    smoothstep(0, 0.3, wheel.bend ?? (faceOnNow ? 0 : 1)),
   );
   const q = 1 + (nearer(z, wheel) - 1) * told;
   return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];

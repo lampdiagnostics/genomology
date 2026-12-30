@@ -21,7 +21,7 @@ const FLY_KEYS = ['w', 'a', 's', 'd', 'f', 'z', 'x'];
 /** The arrows, at every zoom (the owner, 18 Dec 2026): ↑ and ↓, held, spin the wheel, or carry
  * you along the straight molecule, this many px a second (↑ toward 3′, as ▶▶ goes); ← and → set
  * the pace, as ◀◀ and ▶▶ do. With Shift, ↑ and ↓ zoom. */
-const SPIN_RATE = 300;
+const SPIN_RATE = 220;
 const SPIN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 /** (With Shift, ↑ and ↓ zoom.) */
 const ZOOM_KEYS = ['arrowup', 'arrowdown'];
@@ -32,8 +32,8 @@ const TURN_RATE = 1.1;
 const TAP_MS = 260;
 const TURN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 /** How fast Shift + ↑ ↓ zoom, and Z and X bring the viewer nearer and farther: e-folds a second. */
-const FLY_ZOOM = 0.85;
-const FLY_SPEED = 520;
+const FLY_ZOOM = 0.7;
+const FLY_SPEED = 380;
 
 /** What H (or a tap) hides: nothing, the controls, the controls and the labels. */
 export type Hidden = 0 | 1 | 2;

@@ -117,8 +117,10 @@ export function stepPace(speed: number, playing: boolean, direction: 1 | -1): { 
 /** Flying by a held key has a little weight (the owner, 18 Dec 2026): it picks up quickly when a
  * key goes down and comes slowly to a stop when it is let go. How long each takes to cover all
  * but 1/e of the way, in seconds. */
-export const GLIDE_UP = 0.12;
-export const GLIDE_DOWN = 0.4;
+/* (The owner, 30 Dec 2026: a press moved too far and bounced; it now picks up a little more
+ * slowly and stops three times as soon, so a tap is a small move. They were 0.12 and 0.4.) */
+export const GLIDE_UP = 0.18;
+export const GLIDE_DOWN = 0.12;
 /** The speed `dt` seconds on, heading from `v` toward `target`: an exponential approach, so the
  * same whatever the frame rate (two half steps are one whole one). Under a fiftieth of full
  * speed, and wanted still, it is still. `weight` 0 (reduced motion): there at once. */
