@@ -65,6 +65,8 @@ export interface FrameInput {
   readonly openPx?: number;
   /** The molecule is shown upright, top to bottom (its start at the top), with all the writing still level. `width` and `height` are then the window's height and width: the picture is laid out lying, as always, and turned a quarter. */
   readonly upright?: boolean;
+  /** How many times its size the whole picture is drawn, to fit the window (fitFor's scale; 1: its own size). */
+  readonly shrunk?: number;
 }
 
 export const ATOM_SIZE_MIN = 0.15;
@@ -120,9 +122,10 @@ const RUNG_GAP = 0.035;
  * (29 Dec 2026: 16, with the name at up to 12.5 px and the bar in more of its own colour, after
  * "faded into the background" and "too small to read"). */
 const GENE_LANE = 16;
-/** How far off the molecule's surface the nearest level of genes floats, px, and the gap between levels. */
-const GENE_LIFT = 46;
-const GENE_LEVEL_GAP = 4;
+/** How far off the molecule's surface the nearest level of genes floats, px, and the gap between
+ * levels: close to the rim, and close together (the owner, 29 Dec 2026; they were 46 and 4). */
+const GENE_LIFT = 8;
+const GENE_LEVEL_GAP = 2;
 /** How far inside the window's top and bottom the letters, and the genes, are kept when the molecule is taller than the window. */
 const LETTER_MARGIN = 118;
 /** The height of a row of amino acids; there are three above the letters and three below. */
@@ -426,7 +429,7 @@ export function fitFor(a: Fitted & { width: number; height: number; round: boole
   // The whole wheel: its rim (as thick as it may be), the genes outside it, and a little clear, within the free space and the window's width.
   const usual = wheelRadius(a.round ? Math.min(W, H) - 12 : W, H);
   const [above] = geneLevels(a.seq, a.geneSides === 'strand');
-  const outside = above > 0 ? GENE_LIFT + above * (GENE_LANE + GENE_LEVEL_GAP) + 8 : 34;
+  const outside = above > 0 ? GENE_LIFT + above * (GENE_LANE + GENE_LEVEL_GAP) + 36 : 34; // (and the ruler's numbers beyond them)
   const circle = Math.min(W, H) - 12 - 2 * Math.abs(top + room / 2 - H / 2);
   const half = Math.max(40, Math.min(room, a.round ? circle : W) / 2 - FIT_EDGE);
   const thick = 1 + RIM_MAX / 2;
@@ -536,7 +539,9 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     ctx.scale(1 / away, 1 / away);
     ctx.translate(-W / 2, -H / 2);
   }
-  textScale = Math.min(away, 1.5);
+  // (And where the whole picture is drawn smaller to fit the window, writing and the genes' bars
+  // are not made smaller with it, down to three fifths.)
+  textScale = Math.min(away, 1.5) / Math.max(0.6, Math.min(1, input.shrunk ?? 1));
   const halfChord = (y: number): number =>
     round ? Math.sqrt(Math.max(0, radius * radius - (y - H / 2) * (y - H / 2))) : W / 2;
 
@@ -647,7 +652,10 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     }
     // (The ruler's numbers stand outside the amino acids' rows while those are there.)
     const Rr = Math.max(Rb, lv.ladder * R);
-    drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), false);
+    // (And beyond the genes, which lie close to the rim, once the rows have gone.)
+    const genesShown = hasGenes ? Math.max(lv.blocks, earlyGenes) : 0;
+    const genesOut = seq.genes.length > 0 ? GENE_LIFT + geneLevels(seq, input.geneSides === 'strand')[0] * (GENE_LANE + GENE_LEVEL_GAP) * textScale + 2 : 0;
+    drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr) + (1 - clearW) * genesShown * genesOut, false);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
     const geneAlpha = Math.max(lv.blocks, earlyGenes);
@@ -1994,8 +2002,37 @@ const laneCache = { apart: new WeakMap<Sequence, number[]>(), together: new Weak
 function lanesOf(seq: Sequence, apart: boolean): number[] {
   const cache = apart ? laneCache.apart : laneCache.together;
   let l = cache.get(seq);
-  if (!l) cache.set(seq, (l = geneLanes(seq, apart)));
+  if (!l) cache.set(seq, (l = apart ? frameLanes(seq) : geneLanes(seq, false)));
   return l;
+}
+/** A gene's level is its reading frame (the owner, 29 Dec 2026): on each side of the molecule the
+ * genes are stacked close in three levels, one a frame, in the order of the amino acids' rows
+ * (0 nearest the molecule), forward genes outside and reverse genes inside. Two genes of one
+ * frame that overlap cannot both be on its level (one read inside another, as A* in A): the
+ * longer keeps it, and the other goes on a level beyond the three. */
+function frameLanes(seq: Sequence): number[] {
+  const n = seq.bases.length;
+  const spans = spansOf(seq);
+  const lanes = new Array<number>(seq.genes.length).fill(0);
+  const overlap = (a: Span, b: Span): boolean => (seq.circular ? [-n, 0, n] : [0]).some((d) => a.start < b.end + d && b.start + d < a.end);
+  for (const strand of [1, -1] as const) {
+    const taken: Span[][] = [];
+    const own = seq.genes.map((g, k) => (g.strand === strand ? k : -1)).filter((k) => k >= 0)
+      .sort((a, b) => spans[b]!.end - spans[b]!.start - (spans[a]!.end - spans[a]!.start));
+    for (const k of own) {
+      const sp = spans[k]!;
+      const first = piecesOf(seq)[k]?.[0];
+      const row = first ? geneRowAt(seq, k, Math.floor((first.start + first.end) / 2)) ?? 0 : 0;
+      let lane: number = row;
+      if ((taken[lane] ?? []).some((t) => overlap(t, sp))) {
+        lane = 3;
+        while ((taken[lane] ?? []).some((t) => overlap(t, sp))) lane++;
+      }
+      (taken[lane] ??= []).push(sp);
+      lanes[k] = lane;
+    }
+  }
+  return lanes;
 }
 
 const spanCache = new WeakMap<Sequence, Span[]>();

@@ -125,7 +125,7 @@ export function DnaCanvas(props: Props) {
       // (The magnifier enlarges the finished picture; nothing about what is drawn changes.)
       ctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
       const info = drawFrame(ctx, {
-        width: lw / f, height: lh / f, upright: p.upright, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+        width: lw / f, height: lh / f, upright: p.upright, shrunk: f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
         round: p.round, labels: p.labels, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
       });
       hits.current = info.partHits;
@@ -153,7 +153,7 @@ export function DnaCanvas(props: Props) {
           bctx.clearRect(0, 0, bare.width, bare.height);
           bctx.setTransform(dpr * f * view.mag, 0, 0, dpr * f * view.mag, dpr * f * view.magX, dpr * f * view.magY);
           drawFrame(bctx, {
-            width: lw / f, height: lh / f, upright: p.upright, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
+            width: lw / f, height: lh / f, upright: p.upright, shrunk: f, camera: view.camera(t0), theme: p.theme, seq: p.seq, comp: p.comp,
             round: p.round, labels: false, sprites, atomSize: p.atomSize, shading: p.shading, aminoAcids: p.aminoAcids, openPx: view.maxPx, geneSides: p.geneSides, pan: { x: view.panX, y: view.panY }, away: view.away, ...fitted,
           });
           const ease = fade * fade * (3 - 2 * fade);
