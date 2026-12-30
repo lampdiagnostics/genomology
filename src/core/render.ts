@@ -1194,6 +1194,8 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   // Turned, the rim is a hoop as thick as it is wide: the face (the two strands, as face-on),
   // the same behind, and a tread outside and inside.
   const thick = 2 * Rb;
+  const frame = sectionFrame(wh, Rb, !!sink);
+  const level: Level = { ck: frame.Ck, tip: frame.tip };
   ctx.save();
   ctx.globalAlpha = alpha;
   // Turned, a block far off is drawn small: there the blocks are of more base pairs each, so
@@ -1219,7 +1221,9 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
     }
     const mid = (a + b) / 2 - 0.5;
     const add = (o0: number, k0: number, o1: number, k1: number, c: RGBA): void => {
-      sink.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), gene: false, alpha: alpha * fade, colour: css(c), a: a - 0.5, b: b - 0.5 + lap, o0, k0, o1, k1 });
+      // (Seen from its edge the rim is as thick all the way across the window: see Level.)
+      const g = levelAt(wh, cam, mid, level);
+      sink.push({ z: rimDepth(wh, cam, mid, (o0 + o1) / 2, (k0 + k1) / 2), gene: false, alpha: alpha * fade, colour: css(c), a: a - 0.5, b: b - 0.5 + lap, o0: o0 * g, k0: level.ck + (k0 - level.ck) * g, o1: o1 * g, k1: level.ck + (k1 - level.ck) * g });
     };
     add(0, 0, Rb, 0, upper);
     add(-Rb, 0, 0, 0, lower);

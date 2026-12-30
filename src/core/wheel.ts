@@ -120,6 +120,8 @@ export function bendFor(pxPerBp: number, length: number, radius: number): number
  * to fit). `homeY`: where its hub stands, where that is not the middle of the window. */
 /** From how many times the width at which the wheel stands (px per base pair) it may begin to turn up. */
 const RISE_FROM = 8;
+/** How far the view widens, head-on and at rest, before the wheel begins to turn up: this many times. */
+const REST = 1.3;
 export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number, radius?: number, homeY?: number): Wheel {
   const R = radius ?? wheelRadius(visibleWidth, height);
   const bend = bendFor(cam.pxPerBp, length, R);
@@ -140,7 +142,9 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const fits = (2 * Math.PI * R) / (0.85 * rimLength(length)); // (px per base pair at which it stands)
   // (Not from farther than RISE_FROM times the width at which it stands: a wheel far larger than
   // the window is held by its top, and turned up from there it would leave the window.)
-  const faced = Math.min(FACE_FROM[0], fits * RISE_FROM);
+  // (After a rest: for a short part of the zoom, REST, the view stays head-on, the molecule and
+  // all that rides on it dead straight across the window, for travelling along it. The owner, 29 Dec 2026.)
+  const faced = Math.min(FACE_FROM[0] / REST, fits * RISE_FROM);
   // (Evenly with the zoom, so that it begins to turn as soon as the view widens from there.)
   const rising = fits < faced ? Math.max(0, Math.min(1, Math.log(faced / Math.max(cam.pxPerBp, 1e-9)) / Math.log(faced / fits))) : 0;
   const standing = Math.max(smoothstep(0.5, 0.85, lift), rising);
