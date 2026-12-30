@@ -66,6 +66,10 @@ interface Props {
   comp: Composition;
   info: FrameInfo | null;
   themes: readonly Theme[];
+  /** The sequences shipped with the app, and which is shown when no file is open. */
+  models: readonly Sequence[];
+  model: number;
+  pickModel: (k: number) => void;
   theme: Theme;
   setTheme: (id: string) => void;
   round: boolean;
@@ -283,7 +287,13 @@ export function Pane(p: Props) {
               <div className="panel-name">{part ? `${part.name} · ${seq.title}` : seq.title}</div>
               <div className="row wrap">
                 <button onClick={p.chooseFile}>Open a file…</button>
-                {opened && <button onClick={p.closeFile}>Back to PhiX174</button>}
+                {opened && <button onClick={p.closeFile}>Back to {p.models[p.model]?.name ?? 'PhiX174'}</button>}
+              </div>
+              <div className="row">
+                <select aria-label="Model sequence" value={opened ? -1 : p.model} onChange={(e) => p.pickModel(Number(e.target.value))}>
+                  {opened && <option value={-1}>(your file)</option>}
+                  {p.models.map((s, k) => <option key={k} value={k}>{s.title} ({formatBp(s.bases.length)})</option>)}
+                </select>
               </div>
               {parts && (
                 <div className="row">

@@ -158,7 +158,12 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   const rising = fits < faced ? Math.max(0, Math.min(1, Math.log(faced / Math.max(cam.pxPerBp, 1e-9)) / Math.log(faced / fits))) : 0;
   const standing = Math.max(smoothstep(0.5, 0.85, lift), rising);
   // (The place looked at goes up as the circle comes to stand under it: it ends at the top of the standing wheel.)
-  const axisY = y0 - R * lift * standing * Math.cos(facingRim(cam.pxPerBp, 1, from));
+  // (Early: it is there by two fifths of the way to standing, while the circle is still far
+  // larger than the window, so that the rest of the circle comes up into the window under it
+  // as it shrinks, and is whole in the middle of the window sooner. The owner, 29 Dec 2026:
+  // the top stayed in the middle until the circle nearly fitted, most of it out of the window below.)
+  const risen = TIPS ? lift * standing : Math.max(lift * standing, smoothstep(0, 0.4, standing) * Math.min(1, lift * 4));
+  const axisY = y0 - R * risen * Math.cos(facingRim(cam.pxPerBp, 1, from));
   const pitch = cam.roll - facingRim(cam.pxPerBp, standing, from);
   const turn = quarterTurn(standing);
   // Standing, the wheel turns about its hub, in the middle of the window. Larger than the

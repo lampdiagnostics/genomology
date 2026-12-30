@@ -1422,7 +1422,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // (The two overlap briefly: the names are fully written before the letters start to go, so
   // that for a moment both are read together; the owner, 29 Dec 2026.)
   // (And go again as the whole circle comes to fill the window: the owner, 29 Dec 2026.)
-  const nameW = (input.aminoAcids ? 1 - smoothstep(NAMES_ARRIVE[0], NAMES_ARRIVE[1], p) : 1) * (1 - smoothstep(0.45, 0.9, wh.standing));
+  // (They stay while the whole circle fills the window; backed away from it, they grow smaller
+  // with their bars, and then fade: `read`, below. The owner, 29 Dec 2026, night.)
+  const nameW = input.aminoAcids ? 1 - smoothstep(NAMES_ARRIVE[0], NAMES_ARRIVE[1], p) : 1;
   // A gene has one name on it: on the longest of its pieces in view.
   const longest = new Map<Thing, Item>();
   for (const it of items) {
@@ -1521,7 +1523,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
       // (Too small to read, it fades out.)
-      const read = smoothstep(6.5, 8.5, (fit.size / geneScale) * seenAt);
+      const read = smoothstep(4.5, 6, (fit.size / geneScale) * seenAt);
       if (read < 0.02) return [];
       const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW * read }];
       if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW * read });

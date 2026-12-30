@@ -8,7 +8,7 @@ import { levelName, presetPxPerAng } from '../core/lod';
 import { glide } from '../core/motion';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
-import { DEFAULT_SEQUENCE, THEMES } from './data';
+import { MODELS, THEMES } from './data';
 import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
@@ -48,7 +48,8 @@ const openingPx = (): number => (window.innerWidth < 700 ? 26 : 34);
 
 export function App() {
   const [opened, setOpened] = useState<OpenedFile | null>(null);
-  const seq = opened ? opened.seq : DEFAULT_SEQUENCE;
+  const [model, setModel] = useState(0);
+  const seq = opened ? opened.seq : (MODELS[model] ?? MODELS[0]!);
   const comp = useMemo(() => buildComposition(seq), [seq]);
   const [themeId, setThemeId] = useState('dark');
   const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0]!;
@@ -476,7 +477,7 @@ export function App() {
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
-        opened={opened} pickPart={pickPart}
+        opened={opened} pickPart={pickPart} models={MODELS} model={model} pickModel={(k) => { setOpened(null); setModel(k); }}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />
       {pathsOpen && hidden === 0 && !quiet && <PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} />}
