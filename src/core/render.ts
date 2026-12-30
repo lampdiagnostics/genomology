@@ -1553,8 +1553,17 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // all of it can be seen there; when the middle is leaving the window the name stays at
       // the window's edge, sliding along the bar, until it comes to the bar's end. See `mid`.)
       const backedBy = Math.max(1 / 8, input.away ?? 1);
-      const span = Math.min((input.width * backedBy) / p, wh.k > 0 ? (2 * Math.PI * wh.rho) / p : Infinity);
-      const viewMid = cam.centre - ((input.pan?.x ?? 0) * backedBy) / p;
+      // (Round a wheel turned by hand, what is "in view" is the half of it nearer the viewer:
+      // seen from its edge, the stretch a quarter of the way round each side of its nearest
+      // point. So a box coming round from behind has its name at its leading end at once, the
+      // name stays in the middle while the middle is in front, and goes to the other end as the
+      // box goes behind: the owner, 30 Dec 2026. Face-on and standing, all of it is in view.)
+      const round = wh.k > 0 ? (2 * Math.PI * wh.rho) / p : Infinity;
+      const edgeOn = wh.k > 0 ? 1 - Math.abs(frontN[2]) : 0;
+      const nearestAt = edgeOn > 1e-3 ? Math.atan2(turnPoint(1, 0, 0, wh.yaw, wh.pitch)[2], -turnPoint(0, 1, 0, wh.yaw, wh.pitch)[2]) : 0;
+      // (A third of the way round, not half: at the very sides the boxes are seen end-on, and a name there is not read.)
+      const span = Math.min((input.width * backedBy) / p, round * (1 - (2 / 3) * edgeOn));
+      const viewMid = cam.centre - ((input.pan?.x ?? 0) * backedBy) / p + (wh.k > 0 ? (edgeOn * nearestAt * wh.rho) / p : 0);
       const seenMid = Math.min(B, Math.max(A, Math.min(viewMid + span / 2, Math.max(viewMid - span / 2, (A + B) / 2)))) - 0.5;
       // Of the bar's sides, the one nearest the viewer (the owner, 17 Dec 2026): the name is
       // on that one, and on the bar, not beside it, wherever the bar is long enough for it.
@@ -1577,7 +1586,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // name and a little; on the standing wheel, where all is in view, the middle.)
       const edge = halfText + 10 / ppi;
       const inView = Math.min(viewMid + span / 2 - edge, Math.max(viewMid - span / 2 + edge, (A + B) / 2 - 0.5));
-      const sticky = inView + ((A + B) / 2 - 0.5 - inView) * wh.standing;
+      // (Round a turned wheel the name goes across its box as the box goes across the front: at
+      // the box's leading end as that end comes round into view, and at its other end as that
+      // leaves. Kept in the middle it was mostly round the bend while the box arrived.)
+      const gone = Math.min(1, Math.max(0, (viewMid + span / 2 - A) / (B - A + span)));
+      const crossing = A + gone * (B - A) - 0.5;
+      const turnedW = smoothstep(0, 0.3, edgeOn);
+      const sticky = wh.k > 0 && edgeOn < 0.02 && span >= round * 0.98 ? (A + B) / 2 - 0.5 : inView + (crossing - inView) * turnedW;
       const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, sticky));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;

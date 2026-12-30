@@ -290,14 +290,14 @@ export function Pane(p: Props) {
                 {opened && <button onClick={p.closeFile}>Back to {p.models[p.model]?.name ?? 'PhiX174'}</button>}
               </div>
               <div className="row">
-                <select aria-label="Model sequence" value={opened ? -1 : p.model} onChange={(e) => p.pickModel(Number(e.target.value))}>
+                <select aria-label="Model sequence" value={opened ? -1 : p.model} onChange={(e) => { p.pickModel(Number(e.target.value)); p.setMore(false); }}>
                   {opened && <option value={-1}>(your file)</option>}
                   {p.models.map((s, k) => <option key={k} value={k}>{s.title} ({formatBp(s.bases.length)})</option>)}
                 </select>
               </div>
               {parts && (
                 <div className="row">
-                  <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => p.pickPart(Number(e.target.value))}>
+                  <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => { p.pickPart(Number(e.target.value)); p.setMore(false); }}>
                     {parts.slice(0, PART_OPTIONS).map((c, k) => (
                       <option key={k} value={k}>{k + 1} · {c.name} ({formatBp(c.length)})</option>
                     ))}
@@ -314,7 +314,7 @@ export function Pane(p: Props) {
                     aria-label="Go to a gene" value=""
                     onChange={(e) => {
                       const g = seq.genes[Number(e.target.value)];
-                      if (e.target.value !== '' && g) flyToGene(view, seq, g);
+                      if (e.target.value !== '' && g) { flyToGene(view, seq, g); p.setMore(false); }
                     }}
                   >
                     <option value="">Go to a gene…</option>
@@ -328,7 +328,7 @@ export function Pane(p: Props) {
 
               <h2>Look</h2>
               <div className="row wrap">
-                <select aria-label="Theme" value={theme.id} onChange={(e) => p.setTheme(e.target.value)}>
+                <select aria-label="Theme" value={theme.id} onChange={(e) => { p.setTheme(e.target.value); p.setMore(false); }}>
                   {p.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 {!phone && <button onClick={() => p.setRound(!p.round)}>{p.round ? '▭ Full window' : '◯ Round window'}</button>}
