@@ -277,9 +277,19 @@ function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, 
   // 29 Dec 2026: going round an upright molecule or a wheel, a name used to turn over to stay
   // the right way up on the screen). Which way it runs along the bar follows from that: the
   // way in which it is not mirrored.
-  const rev = like ? like.rev : ax * by - ay * bx < 0;
+  // (The owner, 30 Dec 2026: that put the names of the genes under the molecule upside down.
+  // So: where the bar runs more across the screen than up it, the foot of the writing is toward
+  // the bottom of the screen, whichever side of the molecule the bar is on; where the bar runs
+  // more up the screen than across, the foot is toward the molecule, as before, so that going
+  // round an upright stretch a name does not turn over. A name turns over, all at once, where
+  // its bar passes 45°.)
+  const cs = Math.cos(turnedBy);
+  const sn = Math.sin(turnedBy);
+  const across = Math.abs(ax * cs - ay * sn) >= Math.abs(ax * sn + ay * cs);
+  const flip = like ? like.flip : across && bx * sn + by * cs < 0;
+  const rev = like ? like.rev : (ax * by - ay * bx < 0) !== flip;
   if (rev) { ax = -ax; ay = -ay; }
-  const flip = false;
+  if (flip) { bx = -bx; by = -by; }
   const along = Math.hypot(ax, ay);
   return { x, y, ax, ay, bx, by, rev, flip, along, tall: along < 1e-6 ? 0 : Math.abs(ax * by - ay * bx) / along };
 }
