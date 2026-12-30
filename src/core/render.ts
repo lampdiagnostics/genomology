@@ -680,6 +680,11 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     // (And beyond the genes, which lie close to the rim, once the rows have gone.)
     const genesShown = hasGenes ? Math.max(lv.blocks, earlyGenes) : 0;
     const genesOut = seq.genes.length > 0 ? GENE_LIFT + geneLevels(seq, input.geneSides === 'strand')[0] * (GENE_LANE + GENE_LEVEL_GAP) * textScale + 2 : 0;
+    // (Drawn first: its lines come down to the molecule's edge behind the genes' bars.)
+    // (Its numbers stand outside the amino acids' rows while those are there, and outside the
+    // genes' bars, which are lifted clear of the rows, once those are.)
+    const rulerOut = Math.max(clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), genesShown * ((rowsFor(Rr)?.lift ?? 0) + genesOut));
+    drawRulerRim(ctx, input, wh, from, to, Rr, rulerOut, turned);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
     const geneAlpha = Math.max(lv.blocks, earlyGenes);
@@ -707,11 +712,6 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
       paintPieces(ctx, wh, cam, pieces, (q) => !!q.label);
     }
-    // (Over the molecule, which its marks cross.)
-    // (Its numbers stand outside the amino acids' rows while those are there, and outside the
-    // genes' bars, which are lifted clear of the rows, once those are.)
-    const rulerOut = Math.max(clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), genesShown * ((rows?.lift ?? 0) + genesOut));
-    drawRulerRim(ctx, input, wh, from, to, Rr, rulerOut, turned);
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
       if (turned) partHits = []; // a turned molecule is not clicked on for its parts; the bar at the top is
@@ -1053,14 +1053,13 @@ function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk:
 }
 
 /** The ruler round the rim, at every width (the owner, 29 Dec 2026): each mark a very thin
- * white line across the molecule, and its number alongside, `beyond` px out from the molecule's
+ * white line from the molecule's edge out to its number, `beyond` px out from the molecule's
  * surface (just outside where the genes' bars are). The molecule's band is `Rb` px thick each
  * way; turned, marks and numbers stand up from the rim as the genes' bars do (sectionFrame). */
 function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, beyond: number, turned: boolean): void {
   const { camera: cam, theme, seq } = input;
   const { uo, uk, Ck, tip, reach } = sectionFrame(wh, Rb, turned);
   const up = reach(uo, uk);
-  const down = reach(-uo, -uk);
   const at = (i: number, t: number): [number, number] => rimPoint(wh, cam, i, uo * t, Ck + uk * t);
   // (White on a dark ground; on a light one, the ruler's own colour.)
   const bg = parseColour(theme.background);
@@ -1103,19 +1102,14 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       if (room) written.push(box);
     }
     ctx.globalAlpha = seenHere * (room ? 1 : 0.5);
-    // Across the molecule, a hair's breadth; and a short mark by the number.
+    // A hair's breadth, from the molecule's edge out to the number: it passes behind the genes'
+    // bars, and is not drawn over the molecule (the owner, 29 Dec 2026).
     ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : hair;
     ctx.setLineDash(t.origin ? [4, 3] : []);
     ctx.lineWidth = 0.6 * textScale;
     ctx.beginPath();
-    ctx.moveTo(...at(i, -(down + 4)));
-    ctx.lineTo(...at(i, up + 4));
-    ctx.stroke();
-    ctx.lineWidth = textScale;
-    ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : theme.gridLabel;
-    ctx.beginPath();
-    ctx.moveTo(...at(i, up + beyond + (room ? 5 : 8)));
-    ctx.lineTo(...at(i, up + beyond + 12));
+    ctx.moveTo(...at(i, up));
+    ctx.lineTo(...at(i, up + beyond + (room ? 12 : 6)));
     ctx.stroke();
     if (input.labels && room) {
       // Numbers stand upright, set off from the rim on the side they are on.
