@@ -28,6 +28,8 @@ const ZOOM_KEYS = ['arrowup', 'arrowdown'];
 /** Option + an arrow, held, turns the view at this rate, radians a second (F: three times),
  * picking up and gliding to a stop as flying does (the owner, 29 Dec 2026: it went in steps of 15°). */
 const TURN_RATE = 1.1;
+/** A press of Option + an arrow shorter than this, ms, is a tap: a quarter turn. */
+const TAP_MS = 260;
 const TURN_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 /** How fast Shift + ↑ ↓ zoom, and Z and X bring the viewer nearer and farther: e-folds a second. */
 const FLY_ZOOM = 0.85;
@@ -301,6 +303,7 @@ export function App() {
   // detail; with Option the arrows turn the view. F, held with any of them, is three times as fast.
   useEffect(() => {
     const held = new Set<string>();
+    const pressed = new Map<string, number>();
     let frame = 0;
     let last = 0;
     const typing = (t: EventTarget | null): boolean =>
@@ -339,6 +342,7 @@ export function App() {
         view.flyBy(mx, my);
       }
       // Option + the arrows turn the view: about the level axis and about the upright one.
+      // (Held, or scrolled: tapped, a quarter turn; see `up` below.)
       if (tilt) view.rollBy(tilt * TURN_RATE * dt);
       if (swing) view.yawBy(swing * TURN_RATE * dt);
       frame = held.size > 0 || spin || zoom || near || round || up || tilt || swing ? requestAnimationFrame(fly) : 0;
@@ -350,6 +354,7 @@ export function App() {
       if (!(FLY_KEYS.includes(k) || SPIN_KEYS.includes(k) || turning) || e.metaKey || e.ctrlKey || (e.altKey && !turning) || typing(e.target)) return;
       e.preventDefault();
       held.add(turning ? `turn:${k}` : zooming ? `zoom:${k}` : k);
+      if (turning && !e.repeat) pressed.set(k, performance.now());
       if (!frame) {
         last = performance.now();
         frame = requestAnimationFrame(fly);
@@ -357,6 +362,19 @@ export function App() {
     };
     const up = (e: KeyboardEvent): void => {
       const k = e.key.toLowerCase();
+      // Option + an arrow, tapped: the whole view turns a quarter that way, to the next of the
+      // four square views (face-on, edge-on, from behind, edge-on), and stops there (the owner,
+      // 30 Dec 2026). Held longer than a tap, it turns for as long as it is held.
+      const since = pressed.get(k);
+      pressed.delete(k);
+      if (since !== undefined && held.has(`turn:${k}`) && performance.now() - since < TAP_MS) {
+        const q = Math.PI / 2;
+        const way = k === 'arrowup' || k === 'arrowright' ? 1 : -1;
+        const tilts = k === 'arrowup' || k === 'arrowdown';
+        const now = tilts ? view.camera().roll : view.camera().yaw ?? 0;
+        const to = way > 0 ? (Math.floor(now / q + 0.02) + 1) * q : (Math.ceil(now / q - 0.02) - 1) * q;
+        if (tilts) { vel.tilt = 0; view.rollBy(to - now, true); } else { vel.swing = 0; view.yawBy(to - now, true); }
+      }
       held.delete(k);
       held.delete(`turn:${k}`);
       held.delete(`zoom:${k}`);

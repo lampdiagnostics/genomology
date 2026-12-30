@@ -54,6 +54,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
         <ul>
           <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
           <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
+          <li><b>Option + an arrow, tapped</b>: a quarter turn that way, to the next square view. Held, it turns for as long as you hold it.</li>
           <li><b>On a touch screen</b>: a finger along the molecule travels, up and down zooms; a pinch zooms; two fingers moved together up or down turn it about the level axis.</li>
           <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way.</li>
           <li><b>Home</b> (0): side-on and level again.</li>

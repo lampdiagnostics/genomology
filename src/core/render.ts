@@ -1212,7 +1212,7 @@ function drawBlocksRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   // the same behind, and a tread outside and inside.
   const thick = 2 * Rb;
   const frame = sectionFrame(wh, Rb, !!sink);
-  const level: Level = { ck: frame.Ck, tip: frame.edge };
+  const level: Level = { ck: frame.Ck, tip: 0 }; // (no levelling now: the rim is seen as it is)
   ctx.save();
   ctx.globalAlpha = alpha;
   // Turned, a block far off is drawn small: there the blocks are of more base pairs each, so
@@ -1352,7 +1352,23 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
   // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
   // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
-  const { uo, uk, vo, vk, Ck, tip, edge, reach } = sectionFrame(wh, Rb, !!sink);
+  const { Ck } = sectionFrame(wh, Rb, !!sink);
+  const edge = 0; // (no levelling and no hiding of the far half now: see the swing below)
+  // Turned by hand (the owner, 30 Dec 2026, the eighth point). Face-on a box stands off the
+  // rim's edge, in the wheel's plane: 5′ boxes outside the circle, 3′ boxes inside, fronts flush
+  // with the rim's front. Through most of a turn they stay so. Near edge-on (from 70° of the
+  // way, done by 85°) they go quickly round the rim's corner to stand off its two faces
+  // instead, in tight stacks flush with the rim's outer side (3′: its inner side): 5′ boxes off
+  // whichever face is uppermost as it is seen, 3′ boxes off the other; and each box turns a
+  // quarter as it goes, so that its name, which is on its side toward the viewer, is then on
+  // what was its top. `swing` is how far that has gone.
+  const frontN = turnPoint(0, 0, 1, wh.yaw, wh.pitch);
+  const frontNear = frontN[2] >= 0;
+  const frontUp = frontN[1] <= 1e-9;
+  const swing = sink ? 1 - smoothstep(Math.cos((85 * Math.PI) / 180), Math.cos((70 * Math.PI) / 180), Math.abs(frontN[2])) : 0;
+  const outSeen = turnPoint(0, -1, 0, wh.yaw, wh.pitch)[2]; // (how far outward is toward the viewer, and back)
+  const backSeen = turnPoint(0, 0, -1, wh.yaw, wh.pitch)[2];
+
   const level: Level = { ck: Ck, tip: edge };
   const deep = sink ? LANE / 2 : 0;
   // Straight and level, with the molecule taller than the window, the genes stay in the
@@ -1449,14 +1465,23 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const g = it.thing;
     const over = outOf(side, it.lane); // (where it floats over the rim's edge)
     const off = Math.abs(over) - Rb; // (how far the bar's middle is from the rim's surface)
-    const dO = side * uo;
-    const dK = side * uk;
-    const hold = reach(dO, dK);
-    // (Face-on a box's front is flush with the rim's own: 5′ boxes stand off the rim's outer
-    // front edge, 3′ boxes off its inner front edge, and reach back from there. The owner, 30 Dec 2026.)
-    const flush = deep * (1 - tip);
-    const oc = dO * (hold + off) - flush * vo; // (the bar's middle: out, and back)
-    const kMid = Ck + dK * (hold + off) - flush * vk;
+    // (The box's middle, out and back; `uo, uk` the way it is thick, away from the rim; `vo, vk` toward the viewer.)
+    const upFace = side > 0 === frontUp; // (this side's boxes stand off the front face, edge-on)
+    const kFace = upFace ? 0 : 2 * Rb;
+    const kAway = upFace ? -1 : 1;
+    const first = Math.min(1, swing * 2);
+    const second = Math.max(0, swing * 2 - 1);
+    const ease = (t: number): number => t * t * (3 - 2 * t);
+    const k0 = frontNear ? deep : 2 * Rb - deep;
+    const k1 = kFace + kAway * off;
+    const oc = !sink ? over : side * (Rb + off) + (side * (Rb - half) - side * (Rb + off)) * ease(second);
+    const kMid = !sink ? 0 : k0 + (k1 - k0) * ease(first);
+    const turn4 = (ease(swing) * Math.PI) / 2;
+    const uo = side * Math.cos(turn4);
+    const uk = sink ? kAway * Math.sin(turn4) : 0;
+    let vo = -uk;
+    let vk = uo;
+    if (vo * outSeen + vk * backSeen < 0) { vo = -vo; vk = -vk; }
     const fO = oc + deep * vo; // (the middle of its side toward the viewer)
     const fK = kMid + deep * vk;
     const oLo = oc - half;
@@ -1473,11 +1498,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         footOver = surface + (from0 - surface) * rows.w;
       }
     }
-    const footOut = (hold * Math.abs(footOver)) / Math.max(Rb, 1e-6);
-    const foot = dO * footOut;
-    const footK = Ck + dK * footOut;
-    const inner = oc - dO * half;
-    const innerK = kMid - dK * half;
+    // (The beam, from the rim to the side of the box toward it: only while the box stands in the wheel's plane.)
+    const foot = footOver;
+    const footK = sink ? Math.min(2 * Rb, Math.max(0, kMid)) : 0;
+    const inner = oc - uo * half;
+    const innerK = kMid - uk * half;
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
     // (What is far off and small keeps no name.)
@@ -1560,7 +1585,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
           });
         };
         // The beam, from the molecule's surface up to the bar.
-        if (beam && tied > 0.01) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1 * tied, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
+        if (beam && tied > 0.01 && swing < 0.99) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1 * tied * (1 - swing), colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
         // Of its top and its underside, the nearer; and its side toward the viewer.
         const top = rimDepth(wh, cam, mid, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, mid, oc - half * uo, kMid - half * uk) ? 1 : -1;
         const tO = oc + top * half * uo;
