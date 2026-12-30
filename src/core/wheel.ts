@@ -120,7 +120,12 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
   // of the straight molecule, upright at the Atoms level, leaned every way as the ladder came
   // in, their near ends drawn farther from the middle of the window than their far ends).
   // Distance tells only as the wheel is turned away from face-on, and fully from about 30°.
-  if (wheel.yaw === 0 && wheel.pitch === 0) return [wheel.ox + (x - wheel.pivotX), wheel.oy + (y - wheel.pivotY), z];
+  // (Face-on it tells only round the curved rim, where the molecule and its genes are solid
+  // things with depth: the owner, 30 Dec 2026. Never along the straight molecule.)
+  if (wheel.yaw === 0 && wheel.pitch === 0) {
+    const q = 1 + (nearer(z, wheel) - 1) * smoothstep(0, 0.3, wheel.bend ?? 0);
+    return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
+  }
   // (Nor does it tell along a straight molecule, which only rolls about its own length: it comes in as the rim curves.)
   const told = Math.max(
     smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw))),

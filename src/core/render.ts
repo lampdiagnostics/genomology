@@ -716,21 +716,27 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     const Rg = Math.max(Rb, lv.ladder * R);
     const rows = rowsFor(Rg);
     let besideGenes: (() => void) | null = null;
-    if (!turned) {
+    // Straight, the molecule and its genes are drawn flat. Round the curved rim they are solid:
+    // the molecule a hoop of square section, a gene a box, with a little depth to be seen
+    // (wheel.ts, `seen`); they come in over the flat ones as the rim begins to curve (the owner,
+    // 30 Dec 2026). Turned by hand they are solid at once.
+    const solidW = turned ? 1 : smoothstep(0, 0.3, wh.bend);
+    if (solidW < 1) {
       if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, null);
       if (lv.ladder > 0.001) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
       if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, null, true, rows);
-    } else {
+    }
+    if (solidW > 0.001) {
       // Turned, the pieces are painted from the farthest to the nearest, the genes' first and
       // then the rim's over them, and the genes' names last: a gene's bar is solid and hides a
       // gene behind it (the owner, 17 Dec 2026), but nothing stands in front of the rim: the
       // whole ring is always to be seen (the owner, 29 Dec 2026; a bar near the viewer was a
       // large dark box with the ring gone behind it).
       const pieces: Piece[] = [];
-      if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks, pieces);
-      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha, pieces, true, rows);
+      if (lv.blocks > 0.001) blockBp = drawBlocksRim(ctx, input, wh, from, to, lv.blocks * solidW, pieces);
+      if (showGenes) besideGenes = drawGenesRim(ctx, input, wh, from, to, Rg, geneAlpha * solidW, pieces, true, rows);
       pieces.sort((u, v) => u.z - v.z);
-      const ladder = lv.ladder > 0.001;
+      const ladder = lv.ladder > 0.001 && solidW >= 1;
       if (ladder) drawLadderRim(ctx, input, wh, from, to, lv.ladder);
       // (By depth, the genes' bars and the rim together: a bar stands up from the rim as it is
       // seen, never before its own stretch of it, and inside a tipped ring it is in front of the
@@ -1346,7 +1352,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
   // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
   // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
-  const { uo, uk, vo, vk, Ck, edge, reach } = sectionFrame(wh, Rb, !!sink);
+  const { uo, uk, vo, vk, Ck, tip, edge, reach } = sectionFrame(wh, Rb, !!sink);
   const level: Level = { ck: Ck, tip: edge };
   const deep = sink ? LANE / 2 : 0;
   // Straight and level, with the molecule taller than the window, the genes stay in the
@@ -1446,8 +1452,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const dO = side * uo;
     const dK = side * uk;
     const hold = reach(dO, dK);
-    const oc = dO * (hold + off); // (the bar's middle: out, and back)
-    const kMid = Ck + dK * (hold + off);
+    // (Face-on a box's front is flush with the rim's own: 5′ boxes stand off the rim's outer
+    // front edge, 3′ boxes off its inner front edge, and reach back from there. The owner, 30 Dec 2026.)
+    const flush = deep * (1 - tip);
+    const oc = dO * (hold + off) - flush * vo; // (the bar's middle: out, and back)
+    const kMid = Ck + dK * (hold + off) - flush * vk;
     const fO = oc + deep * vo; // (the middle of its side toward the viewer)
     const fK = kMid + deep * vk;
     const oLo = oc - half;
