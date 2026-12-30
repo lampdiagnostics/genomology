@@ -19,6 +19,9 @@ export const MAX_MAG = 12;
 export const MOST_AWAY = 8;
 /** The nearest the viewer can fly: the picture eight times its size. */
 export const MOST_NEAR = 1 / 8;
+/** Round the circle, how near the viewer may come: the picture is not left drawn more than
+ * 1/NEAR_WHEEL times its size. (Nearer than that one was up against the circle, or inside it.) */
+export const NEAR_WHEEL = 0.75;
 
 export class ViewController {
   motion: Motion;
@@ -102,9 +105,10 @@ export class ViewController {
    * the window or back from it, and the picture is drawn larger or smaller as it is. Nothing
    * about what is drawn changes: not the width zoom, the level of detail, or how far the
    * molecule is bent into a wheel (the owner, 29 Dec 2026: W and S fly; they do not zoom). */
-  flyNear(factor: number, farthest = MOST_AWAY): void {
-    // (`farthest`: how far back there is anything to see from; never nearer than where the viewer is.)
-    const to = clamp(this.away / factor, MOST_NEAR, Math.max(farthest, this.away));
+  flyNear(factor: number, farthest = MOST_AWAY, nearest = MOST_NEAR): void {
+    // (`farthest`: how far back there is anything to see from; never nearer than where the viewer is.
+    // `nearest`: how near they may come; never farther than where they are.)
+    const to = clamp(this.away / factor, Math.min(nearest, this.away), Math.max(farthest, this.away));
     if (to === this.away) return;
     // (What is in the middle of the window stays there: the picture is drawn `away` times
     // smaller about the middle, then moved by the pan.)
@@ -113,6 +117,20 @@ export class ViewController {
     this.panX = this.withinX(this.panX * k);
     this.panY = this.withinY(this.panY * k);
     this.changed();
+  }
+  /** The viewer is put back out to `nearest` if they are nearer than that: a share of the way
+   * each call, so that pressing in against it gives a little and letting go comes back out
+   * (the owner, 30 Dec 2026: one could fly up to the circle and into it). True while still on the way. */
+  bounceOut(nearest: number, dt: number): boolean {
+    if (this.away >= nearest) return false;
+    const to = nearest + (this.away - nearest) * Math.exp(-dt / 0.14);
+    const next = nearest - to < 0.002 ? nearest : to;
+    const k = this.away / next;
+    this.away = next;
+    this.panX = this.withinX(this.panX * k);
+    this.panY = this.withinY(this.panY * k);
+    this.changed();
+    return next < nearest;
   }
   /** How far the picture may be moved aside: a window and a half sideways, a window and a fifth
    * up or down, and as many times more as it is drawn larger. */

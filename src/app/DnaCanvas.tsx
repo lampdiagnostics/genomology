@@ -15,7 +15,7 @@ import { P_RADIUS } from '../core/helix';
 import { onRim, rimTangent, turnFor } from '../core/wheel';
 import type { Theme } from '../core/theme';
 import { createSprites } from './sprites';
-import type { ViewController } from './view';
+import { NEAR_WHEEL, type ViewController } from './view';
 
 interface Props {
   view: ViewController;
@@ -130,6 +130,9 @@ export function DnaCanvas(props: Props) {
       });
       hits.current = info.partHits;
       view.keepInWindow(info.panBox);
+      // (Round the circle the viewer is put back out if they have come too near: however they
+      // came there, by flying in or by zooming out from near the straight molecule.)
+      if (info.wheel) view.bounceOut(NEAR_WHEEL, 1 / 60);
       wheelRef.current = info.wheel;
       view.heightCap = info.wheel ? info.wheel.rimMax / P_RADIUS : Infinity;
       if (t0 - lastInfo > 120) {

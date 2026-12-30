@@ -14,7 +14,7 @@ import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { PathBar, PathsPanel, splitPathFiles, usePaths } from './paths';
 import type { PointLook } from '../core/path';
-import { MOST_AWAY, ViewController } from './view';
+import { MOST_AWAY, NEAR_WHEEL, ViewController } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
 const FLY_KEYS = ['w', 'a', 's', 'd', 'f', 'z', 'x'];
@@ -333,7 +333,11 @@ export function App() {
       if (zoom) view.zoomWidthAbout(Math.exp(FLY_ZOOM * zoom * dt), view.width / 2);
       // Z and X: nearer and farther, the picture as it is. (From the straight molecule there is
       // less to back away for than from the wheel: to half its size.)
-      if (near) view.flyNear(Math.exp(FLY_ZOOM * near * dt), infoRef.current?.wheel ? MOST_AWAY : 2);
+      // (Round the circle the viewer may not come nearer than NEAR_WHEEL of the way: pressed
+      // against that they go a little past it, and are put back out when they let go.)
+      // (They are put back out by the canvas as it draws: DnaCanvas, `bounceOut`.)
+      const onWheel = !!infoRef.current?.wheel;
+      if (near) view.flyNear(Math.exp(FLY_ZOOM * near * dt), onWheel ? MOST_AWAY : 2, onWheel ? NEAR_WHEEL * 0.8 : undefined);
       // W A S D: the viewer moves, and the picture the other way; nothing turns or travels.
       const px = (FLY_SPEED * dt) / view.mag;
       // (Upright, the picture is turned a quarter: across the window is up the picture.)
