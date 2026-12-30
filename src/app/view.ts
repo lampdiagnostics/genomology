@@ -5,7 +5,7 @@
 import { clamp, clampCentre, trueShapePxPerAng, MAX_PX_PER_ANG, MAX_PX_PER_BP, MIN_PX_PER_ANG, type Camera } from '../core/camera';
 import { centreAt, ease, flight, flightSeconds, reanchor, type Flight, type Motion } from '../core/motion';
 import { blendPose, nearestLap, type Pose } from '../core/path';
-import { spinAt, wheelPxPerBp } from '../core/wheel';
+import { CLOSED_AT, spinAt, wheelPxPerBp } from '../core/wheel';
 
 interface Tween { from: number; to: number; t0: number; dur: number }
 
@@ -19,6 +19,8 @@ export const MAX_MAG = 12;
 export const MOST_AWAY = 8;
 /** The nearest the viewer can fly: the picture eight times its size. */
 export const MOST_NEAR = 1 / 8;
+/** How many times faster the width zoom goes between where the circle closes and the widest view. */
+const CLOSING_FAST = 3.5;
 /** Round the circle, how near the viewer may come: the picture is not left drawn more than
  * 1/NEAR_WHEEL times its size. (Nearer than that one was up against the circle, or inside it.) */
 export const NEAR_WHEEL = 0.75;
@@ -281,6 +283,12 @@ export class ViewController {
       }
       factor = 1 / still;
     }
+    // Once the circle has closed it is still larger than the window, its lower part out of
+    // it: from there to the widest view, where it stands whole in the middle, the zoom goes
+    // CLOSING_FAST times as fast, so the closed circle comes into the middle at once and is not
+    // left cut off (the owner, 30 Dec 2026). The same coming back in.
+    const closed = this.minPx * CLOSED_AT;
+    if (factor < 1 ? this.pxPerBp <= closed * 1.0001 : this.pxPerBp < closed) factor = Math.pow(factor, CLOSING_FAST);
     const c = this.land();
     const anchor = c + (x - this.width / 2) / this.pxPerBp;
     this.pxPerBp = clamp(this.pxPerBp * factor, this.minPx, this.maxPx);
