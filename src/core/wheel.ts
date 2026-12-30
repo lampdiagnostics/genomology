@@ -118,6 +118,8 @@ export function bendFor(pxPerBp: number, length: number, radius: number): number
 
 /** `radius`: the standing wheel's, where it is not the window's usual share (a wheel made smaller
  * to fit). `homeY`: where its hub stands, where that is not the middle of the window. */
+/** From how many times the width at which the wheel stands (px per base pair) it may begin to turn up. */
+const RISE_FROM = 8;
 export function wheelFor(cam: Camera, length: number, width: number, height: number, visibleWidth: number, midY: number, radius?: number, homeY?: number): Wheel {
   const R = radius ?? wheelRadius(visibleWidth, height);
   const bend = bendFor(cam.pxPerBp, length, R);
@@ -131,7 +133,17 @@ export function wheelFor(cam: Camera, length: number, width: number, height: num
   // the middle, so that the standing wheel is centred.
   const lift = Math.min(1, R * k);
   const y0 = midY + ((homeY ?? height / 2) - midY) * bend;
-  const standing = smoothstep(0.5, 0.85, lift);
+  // The wheel comes to stand as it comes to fit the window; and, for one much longer than the
+  // window, all the way from where the viewer has turned to face its rim (the owner, 29 Dec
+  // 2026: widening the view from there turns the whole circle up to fill the window, where
+  // the edge-on ring only grew smaller until it nearly fitted).
+  const fits = (2 * Math.PI * R) / (0.85 * rimLength(length)); // (px per base pair at which it stands)
+  // (Not from farther than RISE_FROM times the width at which it stands: a wheel far larger than
+  // the window is held by its top, and turned up from there it would leave the window.)
+  const faced = Math.min(FACE_FROM[0], fits * RISE_FROM);
+  // (Evenly with the zoom, so that it begins to turn as soon as the view widens from there.)
+  const rising = fits < faced ? Math.max(0, Math.min(1, Math.log(faced / Math.max(cam.pxPerBp, 1e-9)) / Math.log(faced / fits))) : 0;
+  const standing = Math.max(smoothstep(0.5, 0.85, lift), rising);
   const axisY = y0 - R * lift * standing;
   // (The top of the rim is brought toward the viewer: a tip about the level axis, with the camera's own.)
   const pitch = cam.roll - facingRim(cam.pxPerBp, standing);

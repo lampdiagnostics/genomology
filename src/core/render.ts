@@ -225,7 +225,23 @@ const LABEL_BESIDE = 14;
 /** A side of a bar to write on: its face (at `o` px outward, `k` px behind the rim's face,
  * across which outward varies) or a tread (across which depth varies). */
 /** A side of a bar to write on: a point of it (out, back), and which way in the rim's section is the writing's top. */
-interface Surface { readonly o: number; readonly k: number; readonly uo: number; readonly uk: number }
+interface Surface { readonly o: number; readonly k: number; readonly uo: number; readonly uk: number; readonly level?: Level }
+/** What stands off the rim keeps level over it when the wheel is seen from its edge (the owner,
+ * 29 Dec 2026: going away round the ring, the genes' bars and the ruler came down toward the
+ * rim as they grew smaller, in a curve over a rim that is seen straight). A point of the rim's
+ * section at index i is moved out from the middle of the band (`ck` back) by as much as it is
+ * drawn smaller there. */
+interface Level { readonly ck: number; readonly tip: number }
+function levelAt(wh: Wheel, cam: Camera, i: number, lv: Level | undefined): number {
+  if (!lv || lv.tip <= 0) return 1;
+  return 1 + lv.tip * (1 / Math.max(0.3, Math.min(1.5, rimScale(wh, cam, i))) - 1);
+}
+/** How much of what stands off the rim at index i is drawn: tipped, the far half of a ring lies behind the near one, and is left out. */
+function nearHalf(wh: Wheel, cam: Camera, i: number, tip: number): number {
+  if (wh.k === 0 || tip <= 0) return 1;
+  const d = rimAngle(wh, cam, i) - rimAngle(wh, cam, cam.centre);
+  return 1 - tip * smoothstep(0.3 * Math.PI, 0.45 * Math.PI, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
+}
 interface BarLabel { readonly text: string; readonly size: number; readonly mid: number; readonly on: Surface; readonly ppi: number; readonly share: number }
 
 /** While a frame is being drawn: how far the picture is turned on the screen, radians clockwise
@@ -244,6 +260,10 @@ let textScale = 1;
  * along the bar and one px across it, turned so that writing reads left to right, the right way up. */
 function surfaceAt(wh: Wheel, cam: Camera, i: number, on: Surface, ppi: number, like?: { rev: boolean; flip: boolean }): { x: number; y: number; ax: number; ay: number; bx: number; by: number; rev: boolean; flip: boolean; along: number; tall: number } {
   const d = 1.5 / ppi;
+  if (on.level) {
+    const g = levelAt(wh, cam, i, on.level);
+    on = { o: on.o * g, k: on.level.ck + (on.k - on.level.ck) * g, uo: on.uo, uk: on.uk };
+  }
   const [x, y] = rimPoint(wh, cam, i, on.o, on.k);
   const p0 = rimPoint(wh, cam, i - d, on.o, on.k);
   const p1 = rimPoint(wh, cam, i + d, on.o, on.k);
@@ -1060,7 +1080,11 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   const { camera: cam, theme, seq } = input;
   const { uo, uk, Ck, tip, reach } = sectionFrame(wh, Rb, turned);
   const up = reach(uo, uk);
-  const at = (i: number, t: number): [number, number] => rimPoint(wh, cam, i, uo * t, Ck + uk * t);
+  const level: Level = { ck: Ck, tip };
+  const at = (i: number, t: number): [number, number] => {
+    const g = levelAt(wh, cam, i, level);
+    return rimPoint(wh, cam, i, uo * t * g, Ck + uk * t * g);
+  };
   // (White on a dark ground; on a light one, the ruler's own colour.)
   const bg = parseColour(theme.background);
   const light = (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / (Math.max(bg[0], bg[1], bg[2]) > 1.5 ? 255 : 1) > 0.6;
@@ -1083,8 +1107,7 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     // (A mark that has gone past the viewer is not drawn; far off, where the numbers would crowd on each other, they thin and go.)
     // (Tipped, the far half of a ring lies behind the near one as it is seen, and its marks
     // would stand among the near half's genes: only the near half is marked.)
-    const round = wh.k === 0 ? 0 : Math.abs(Math.atan2(Math.sin(rimAngle(wh, cam, i) - rimAngle(wh, cam, cam.centre)), Math.cos(rimAngle(wh, cam, i) - rimAngle(wh, cam, cam.centre))));
-    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i) * (1 - tip * smoothstep(0.3 * Math.PI, 0.45 * Math.PI, round));
+    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i) * nearHalf(wh, cam, i, tip);
     if (seenHere < 0.02) continue;
     const text = t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label);
     const [lx, ly] = at(i, up + beyond + 22);
@@ -1300,7 +1323,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
   // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
   // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
-  const { uo, uk, vo, vk, Ck, reach } = sectionFrame(wh, Rb, !!sink);
+  const { uo, uk, vo, vk, Ck, tip, reach } = sectionFrame(wh, Rb, !!sink);
+  const level: Level = { ck: Ck, tip };
   const deep = sink ? LANE / 2 : 0;
   // Straight and level, with the molecule taller than the window, the genes stay in the
   // window, near its top and bottom (over the molecule), three levels deep.
@@ -1474,10 +1498,18 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const i1 = a - 0.5 + (len * (s + 1)) / steps + (steps > 1 && s < steps - 1 ? 0.2 / p : 0);
         const mid = (i0 + i1) / 2;
         // (Going away, the bar thins with the rim and is lost in the distance with it.)
-        const fade = farFade(rimScale(wh, cam, mid)) * rimInFront(wh, cam, mid);
+        const fade = farFade(rimScale(wh, cam, mid)) * rimInFront(wh, cam, mid) * nearHalf(wh, cam, mid, tip);
         if (fade < 0.02) continue;
+        // (Level over the rim: see Level.)
+        const lvl = levelAt(wh, cam, mid, level);
+        const put = (q: Piece): void => {
+          sink.push(lvl === 1 ? q : {
+            ...q, o0: q.o0 * lvl, k0: Ck + (q.k0 - Ck) * lvl, o1: q.o1 * lvl, k1: Ck + (q.k1 - Ck) * lvl,
+            ...(q.quad ? { quad: [q.quad[0] * lvl, Ck + (q.quad[1] - Ck) * lvl, q.quad[2] * lvl, Ck + (q.quad[3] - Ck) * lvl] as const } : {}),
+          });
+        };
         // The beam, from the molecule's surface up to the bar.
-        if (beam) sink.push({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
+        if (beam) put({ z: rimDepth(wh, cam, mid, (foot + inner) / 2, (footK + innerK) / 2), gene: true, alpha: alpha * fade * 0.1, colour: css(colour), a: i0, b: i1, o0: foot, k0: footK, o1: inner, k1: innerK });
         // Of its top and its underside, the nearer; and its side toward the viewer.
         const top = rimDepth(wh, cam, mid, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, mid, oc - half * uo, kMid - half * uk) ? 1 : -1;
         const tO = oc + top * half * uo;
@@ -1485,11 +1517,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         const zTread = rimDepth(wh, cam, mid, tO, tK);
         const zFace = rimDepth(wh, cam, mid, fO, fK);
         nearest = Math.max(nearest, zFace, zTread);
-        sink.push({ z: zTread, gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: tO - deep * vo, k0: tK - deep * vk, o1: tO + deep * vo, k1: tK + deep * vk });
-        sink.push({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: fO - half * uo, k0: fK - half * uk, o1: fO + half * uo, k1: fK + half * uk });
+        put({ z: zTread, gene: true, alpha: alpha * fade, colour: solid(colour, 0.6), a: i0, b: i1, o0: tO - deep * vo, k0: tK - deep * vk, o1: tO + deep * vo, k1: tK + deep * vk });
+        put({ z: zFace, gene: true, alpha: alpha * fade, colour: solid(colour, 0.78), a: i0, b: i1, o0: fO - half * uo, k0: fK - half * uk, o1: fO + half * uo, k1: fK + half * uk });
         // Its two ends, closed.
         for (const end of s === 0 ? (steps === 1 ? [i0, i1] : [i0]) : s === steps - 1 ? [i1] : []) {
-          sink.push({
+          put({
             z: rimDepth(wh, cam, end, oc, kMid), gene: true, alpha: alpha * fade, colour: solid(colour, 0.68), a: end, b: end, cap: true,
             o0: oc - half * uo - deep * vo, k0: kMid - half * uk - deep * vk, quad: [oc + half * uo - deep * vo, kMid + half * uk - deep * vk, oc - half * uo + deep * vo, kMid - half * uk + deep * vk],
             o1: oc + half * uo + deep * vo, k1: kMid + half * uk + deep * vk,
@@ -1498,15 +1530,17 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         if (g) {
           // Its bright edges.
           const edge = css(shade(colour, 0.25));
-          for (const e of [-1, 1]) sink.push({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: fO + e * half * uo, k0: fK + e * half * uk, o1: fO + e * half * uo, k1: fK + e * half * uk, line: true });
+          for (const e of [-1, 1]) put({ z: zFace + 0.2, gene: true, alpha: alpha * fade * 0.95, colour: edge, a: i0, b: i1, o0: fO + e * half * uo, k0: fK + e * half * uk, o1: fO + e * half * uo, k1: fK + e * half * uk, line: true });
         }
       }
       if (g) {
         const m = (a + b) / 2 - 0.5;
         const top = rimDepth(wh, cam, m, oc + half * uo, kMid + half * uk) > rimDepth(wh, cam, m, oc - half * uo, kMid - half * uk) ? 1 : -1;
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
-        for (const label of write([{ o: fO, k: fK, uo, uk }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk }], 0)) {
-          sink.push({ z: nearest + 0.5, gene: true, alpha, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
+        for (const label of write([{ o: fO, k: fK, uo, uk, level }, { o: oc + top * half * uo, k: kMid + top * half * uk, uo: -top * vo, uk: -top * vk, level }], 0)) {
+          // (Not on a bar that is left out, behind the near half of a tipped ring.)
+          const shown = nearHalf(wh, cam, label.mid, tip);
+          if (shown > 0.05) sink.push({ z: nearest + 0.5, gene: true, alpha: alpha * shown, colour: inkOn(colour, 0.78), a: label.mid, b: label.mid, o0: 0, k0: 0, o1: 0, k1: 0, label });
         }
       }
       continue;

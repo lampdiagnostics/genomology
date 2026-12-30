@@ -102,6 +102,16 @@ describe('the wheel', () => {
       }),
     );
   });
+  it('begins to stand as soon as the view widens from head-on, unless it is far larger than the window', () => {
+    // (A small genome: turned up evenly from where the viewer faces its rim to where it stands.)
+    const small = (px: number) => wheelFor(cam(0, px), 5386, 1280, 800, 1280, 400).standing;
+    expect(small(1.6)).toBe(0);
+    expect(small(1.2)).toBeGreaterThan(0.05);
+    expect(small(0.8)).toBeGreaterThan(small(1.2));
+    expect(small(wheelPxPerBp(5386, 1280, 800))).toBeCloseTo(1, 6);
+    // (A large one stays held by its top, edge-on, until it is within a few times the window.)
+    expect(wheelFor(cam(0, 0.05), 5_000_000, 1400, 800, 1400, 400).standing).toBe(0);
+  });
   it('standing, turns about its hub in the middle of the window', () => {
     const n = 5_000_000;
     const w = wheelFor({ ...cam(0, wheelPxPerBp(n, 1400, 800)), yaw: 1, roll: 0.5 }, n, 1400, 800, 1400, 400);
