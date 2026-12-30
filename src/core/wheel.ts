@@ -27,12 +27,14 @@ export const WHEEL_FILL = 0.27;
  * 29 Dec 2026, where it was 5: above it the molecule lies straight from edge to edge of the
  * window with its genes straight over it; by 1.2 the ladder has become the blocks, lod.ts.) A short sequence's
  * circle is true a little before its widest view, and its curve starts that much sooner. */
-const BEND_FROM = 0.75;
+const BEND_FROM = 0.9;
 const BEND_FULL = 0.6;
 /** The circle is closed from this many times the widest view's width: while it is still too
  * large for its far side to be in the window, so the gap that closes there is never seen (the
  * owner, 30 Dec 2026; it was 1.25, and the gap showed at the bottom of the window). */
-const CLOSED_AT = 2.56;
+const CLOSED_AT = 2.2;
+/* (A little more gradual, the owner again: over half as much zoom again, from 3.3 to 2.2 times
+ * the widest view's width; it was a quarter, from 3.2 to 2.56.) */
 /* (And closed at once: the owner, later the same night, "close the circle completely at the
  * beginning of the zoom out from straight, before zooming and tipping the circle into the
  * center". The rim goes from straight to a true circle over a quarter more zoom (BEND_FROM /
