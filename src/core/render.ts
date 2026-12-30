@@ -680,10 +680,6 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     // (And beyond the genes, which lie close to the rim, once the rows have gone.)
     const genesShown = hasGenes ? Math.max(lv.blocks, earlyGenes) : 0;
     const genesOut = seq.genes.length > 0 ? GENE_LIFT + geneLevels(seq, input.geneSides === 'strand')[0] * (GENE_LANE + GENE_LEVEL_GAP) * textScale + 2 : 0;
-    // (No marks or numbers round the whole genome for now, from where the viewer turns to face
-    // the rim outward: the owner, 29 Dec 2026, who will say how they come back.)
-    const ruled = smoothstep(Math.log(RULER_GOES[0]), Math.log(RULER_GOES[1]), Math.log(Math.max(p, 1e-9)));
-    if (ruled > 0.01) drawRulerRim(ctx, input, wh, from, to, Rr + clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr) + (1 - clearW) * genesShown * genesOut, false, ruled);
     drawEndsRim(ctx, input, wh, from, to, Math.max(Rb, lv.ladder * R));
     // The genes come in as the ladder of base pairs goes: none at the Base pairs or Atoms levels.
     const geneAlpha = Math.max(lv.blocks, earlyGenes);
@@ -711,6 +707,11 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
       paintPieces(ctx, wh, cam, pieces, (q) => !q.gene);
       paintPieces(ctx, wh, cam, pieces, (q) => !!q.label);
     }
+    // (Over the molecule, which its marks cross.)
+    // (Its numbers stand outside the amino acids' rows while those are there, and outside the
+    // genes' bars, which are lifted clear of the rows, once those are.)
+    const rulerOut = Math.max(clearW * Math.max(0, cy - rowTop + 3 * AMINO_ROW + 6 - Rr), genesShown * ((rows?.lift ?? 0) + genesOut));
+    drawRulerRim(ctx, input, wh, from, to, Rr, rulerOut, turned);
     if (seq.parts) {
       partHits = drawPartsRim(ctx, input, wh, from, to, Rb, 0, 0);
       if (turned) partHits = []; // a turned molecule is not clicked on for its parts; the bar at the top is
@@ -1031,11 +1032,40 @@ function marksAt(wh: Wheel, cam: Camera, i: number): number {
   return smoothstep(0.25, 0.5, rimScale(wh, cam, i));
 }
 
-/** The ruler's marks and numbers go between these widths, px per base pair, zooming out. */
-const RULER_GOES: readonly [number, number] = [1.5, 3];
+/** The rim's section (out, back) as it is seen where the viewer is looking: `u` the way that is
+ * up on the screen, `v` the way toward the viewer (face-on, or not `turned`: u is outward);
+ * `Ck` how far back the middle of the rim's band is taken to be (its face when face-on, where
+ * depth is not seen; the middle of its depth once tipped, as the ladder is); and `reach`, how
+ * far the band of half-thickness `Rb` goes from that middle in a direction of the section. */
+function sectionFrame(wh: Wheel, Rb: number, turned: boolean): { uo: number; uk: number; vo: number; vk: number; Ck: number; tip: number; reach: (dO: number, dK: number) => number } {
+  const eo = turnPoint(0, -1, 0, wh.yaw, wh.pitch);
+  const ek = turnPoint(0, 0, -1, wh.yaw, wh.pitch);
+  let uo = -eo[1];
+  let uk = -ek[1];
+  const uLen = Math.hypot(uo, uk);
+  if (!turned || uLen < 1e-3) { uo = 1; uk = 0; } else { uo /= uLen; uk /= uLen; }
+  let vo = -uk;
+  let vk = uo;
+  if (vo * eo[2] + vk * ek[2] < 0) { vo = -vo; vk = -vk; }
+  const tipW = turned ? Math.min(1, 3 * Math.abs(ek[1])) : 0;
+  const Ck = Rb * tipW;
+  return { uo, uk, vo, vk, Ck, tip: tipW, reach: (dO, dK) => Rb * Math.abs(dO) + (dK < 0 ? Ck : 2 * Rb * tipW - Ck) * Math.abs(dK) };
+}
 
-function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, inward: boolean, strength = 1): void {
+/** The ruler round the rim, at every width (the owner, 29 Dec 2026): each mark a very thin
+ * white line across the molecule, and its number alongside, `beyond` px out from the molecule's
+ * surface (just outside where the genes' bars are). The molecule's band is `Rb` px thick each
+ * way; turned, marks and numbers stand up from the rim as the genes' bars do (sectionFrame). */
+function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, Rb: number, beyond: number, turned: boolean): void {
   const { camera: cam, theme, seq } = input;
+  const { uo, uk, Ck, tip, reach } = sectionFrame(wh, Rb, turned);
+  const up = reach(uo, uk);
+  const down = reach(-uo, -uk);
+  const at = (i: number, t: number): [number, number] => rimPoint(wh, cam, i, uo * t, Ck + uk * t);
+  // (White on a dark ground; on a light one, the ruler's own colour.)
+  const bg = parseColour(theme.background);
+  const light = (0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]) / (Math.max(bg[0], bg[1], bg[2]) > 1.5 ? 255 : 1) > 0.6;
+  const hair = light ? theme.gridLabel : 'rgba(255, 255, 255, 0.7)';
   const step = niceStep(cam.pxPerBp, 90);
   ctx.save();
   ctx.lineWidth = 1;
@@ -1052,12 +1082,14 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   for (const t of marks) {
     const i = t.origin ? t.index - 0.5 : t.index;
     // (A mark that has gone past the viewer is not drawn; far off, where the numbers would crowd on each other, they thin and go.)
-    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i);
+    // (Tipped, the far half of a ring lies behind the near one as it is seen, and its marks
+    // would stand among the near half's genes: only the near half is marked.)
+    const round = wh.k === 0 ? 0 : Math.abs(Math.atan2(Math.sin(rimAngle(wh, cam, i) - rimAngle(wh, cam, cam.centre)), Math.cos(rimAngle(wh, cam, i) - rimAngle(wh, cam, cam.centre))));
+    const seenHere = rimInFront(wh, cam, i) * marksAt(wh, cam, i) * (1 - tip * smoothstep(0.3 * Math.PI, 0.45 * Math.PI, round));
     if (seenHere < 0.02) continue;
-    const dSide = inward ? -1 : 1;
     const text = t.origin ? (seq.linear ? 'end · 1' : '1 · origin') : formatInt(t.label);
-    const [lx, ly] = rimPoint(wh, cam, i, dSide * (Rb + 22));
-    const sideways = Math.sin(rimAngle(wh, cam, i)) * dSide;
+    const [lx, ly] = at(i, up + beyond + 22);
+    const sideways = Math.sin(rimAngle(wh, cam, i)) * uo;
     const align = sideways > 0.3 ? 'left' : sideways < -0.3 ? 'right' : 'center';
     let room = true;
     if (input.labels) {
@@ -1070,15 +1102,20 @@ function drawRulerRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       room = !written.some((r) => box[0] < r[2] && r[0] < box[2] && box[1] < r[3] && r[1] < box[3]);
       if (room) written.push(box);
     }
-    ctx.globalAlpha = strength * seenHere * (room ? 1 : 0.5);
-    const d = dSide; // which side of the rim the marks and numbers are on
-    const [x0, y0] = rimPoint(wh, cam, i, t.origin ? -d * (Rb + 8) : d * (Rb + 3));
-    const [x1, y1] = rimPoint(wh, cam, i, d * (Rb + (room ? 11 : 7)));
-    ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : theme.gridLabel;
+    ctx.globalAlpha = seenHere * (room ? 1 : 0.5);
+    // Across the molecule, a hair's breadth; and a short mark by the number.
+    ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : hair;
     ctx.setLineDash(t.origin ? [4, 3] : []);
+    ctx.lineWidth = 0.6 * textScale;
     ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+    ctx.moveTo(...at(i, -(down + 4)));
+    ctx.lineTo(...at(i, up + 4));
+    ctx.stroke();
+    ctx.lineWidth = textScale;
+    ctx.strokeStyle = t.origin ? css(parseColour(theme.origin), 0.8) : theme.gridLabel;
+    ctx.beginPath();
+    ctx.moveTo(...at(i, up + beyond + (room ? 5 : 8)));
+    ctx.lineTo(...at(i, up + beyond + 12));
     ctx.stroke();
     if (input.labels && room) {
       // Numbers stand upright, set off from the rim on the side they are on.
@@ -1269,20 +1306,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // the viewer is looking, and `v` the way toward them: a bar stands off the rim along u, is as
   // tall along u and as deep along v, and has its name on the side toward the viewer. Forward
   // genes are over the rim as it is seen, reverse genes under it. Face-on, u is outward.
-  const eo = turnPoint(0, -1, 0, wh.yaw, wh.pitch);
-  const ek = turnPoint(0, 0, -1, wh.yaw, wh.pitch);
-  let uo = -eo[1];
-  let uk = -ek[1];
-  const uLen = Math.hypot(uo, uk);
-  if (!sink || uLen < 1e-3) { uo = 1; uk = 0; } else { uo /= uLen; uk /= uLen; }
-  let vo = -uk;
-  let vk = uo;
-  if (vo * eo[2] + vk * ek[2] < 0) { vo = -vo; vk = -vk; }
-  // (The middle of the rim's band, about which the bars keep their distance: at its face when
-  // face-on, where depth is not seen, and at the middle of its depth once tipped, as the ladder is.)
-  const tipW = sink ? Math.min(1, 3 * Math.abs(ek[1])) : 0;
-  const Ck = Rb * tipW;
-  const reach = (dO: number, dK: number): number => Rb * Math.abs(dO) + (dK < 0 ? Ck : 2 * Rb * tipW - Ck) * Math.abs(dK);
+  const { uo, uk, vo, vk, Ck, reach } = sectionFrame(wh, Rb, !!sink);
   const deep = sink ? LANE / 2 : 0;
   // Straight and level, with the molecule taller than the window, the genes stay in the
   // window, near its top and bottom (over the molecule), three levels deep.
