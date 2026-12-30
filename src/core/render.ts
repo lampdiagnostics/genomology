@@ -16,7 +16,7 @@ import {
 import { codingPieces, codonAt, type CodingPiece } from './translate';
 import type { Theme } from './theme';
 import { formatBp, formatInt, niceStep, ticks } from './ticks';
-import { FAR_GONE, bendFor, farFade, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
+import { FAR_GONE, bendFor, farFade, RIM_MAX, rimAngle, rimDepth, rimFarReach, rimInFront, rimLarger, rimPlace, rimPoint, rimRange, rimScale, turnPoint, wheelFor, wheelRadius, type Wheel, type WheelView } from './wheel';
 
 /** Makes (and caches) a shaded ball image for a colour. Supplied by the app (needs a canvas). */
 export interface SpriteSource {
@@ -325,14 +325,30 @@ function drawBarLabel(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, l: 
   const letters = Array.from(l.text);
   const widths = letters.map((ch) => ctx.measureText(ch).width);
   let x = -widths.reduce((sum, w) => sum + w, 0) / 2;
+  // A name is seen at its own size wherever its bar is: it is not drawn larger with the bar
+  // where that comes near the viewer (the owner, 30 Dec 2026: round a turned wheel the names
+  // nearest the viewer were "absurdly magnified"). So each letter is set smaller by as much as
+  // its place is drawn larger, and the letters are set as much closer together: their places
+  // along the bar are counted out from the name's middle, letter by letter.
+  // (Never larger than it is set: far off, a name grows smaller with its bar, and stays within it.)
+  const small = (i: number): number => 1 / Math.max(1, rimLarger(wh, cam, i, l.on.o, l.on.k));
+  const dir = centre.rev ? -1 : 1;
+  const middles = letters.map((_, k) => { const xc = x + widths[k]! / 2; x += widths[k]!; return xc; });
+  const places = new Array<number>(letters.length).fill(l.mid);
+  const first = middles.findIndex((xc) => xc >= 0);
+  const split = first < 0 ? letters.length : first;
+  let at = l.mid;
+  let was = 0;
+  for (let k = split; k < letters.length; k++) { at += (dir * (middles[k]! - was) * small(at)) / l.ppi; was = middles[k]!; places[k] = at; }
+  at = l.mid;
+  was = 0;
+  for (let k = split - 1; k >= 0; k--) { at += (dir * (middles[k]! - was) * small(at)) / l.ppi; was = middles[k]!; places[k] = at; }
   letters.forEach((ch, k) => {
-    const w = widths[k]!;
-    const xc = x + w / 2;
-    x += w;
     if (ch === ' ') return;
-    const f = surfaceAt(wh, cam, l.mid + ((centre.rev ? -1 : 1) * xc) / l.ppi, l.on, l.ppi, centre);
+    const s = small(places[k]!);
+    const f = surfaceAt(wh, cam, places[k]!, l.on, l.ppi, centre);
     ctx.save();
-    ctx.transform(f.ax, f.ay, f.bx, f.by, f.x, f.y);
+    ctx.transform(f.ax * s, f.ay * s, f.bx * s, f.by * s, f.x, f.y);
     // (A name lies in its bar's side: it is not turned level, as other writing is in an upright frame.)
     // (And it is already set at the size it is to be seen at.)
     if (typeof CanvasRenderingContext2D !== 'undefined') CanvasRenderingContext2D.prototype.fillText.call(ctx, ch, 0, 0.5);
@@ -1538,7 +1554,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     // rounded, so it changes evenly with the zoom; and the name sits at the middle of what is in
     // view, kept within the gene, so it slides and does not jump. `trim` px are kept clear at
     // the end the gene is read toward, for the arrow's head.)
-    const write = (sides: readonly Surface[], trim: number): BarLabel[] => {
+    const writeOn = (sides: readonly Surface[], trim: number): BarLabel[] => {
       if (names.length === 0 || !g) return [];
       const lapOf = Math.floor((a - g.start) / n);
       const A = g.start + lapOf * n;
@@ -1579,9 +1595,14 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       }
       written.add(fit.text);
       ctx.font = geneFont(fit.size);
-      const halfText = (ctx.measureText(fit.text).width / 2 + 3 * textScale) / ppi;
-      const lo = A - 0.5 + halfText + (g.strand === -1 ? trim / ppi : 0);
-      const hi = B - 0.5 - halfText - (g.strand === 1 ? trim / ppi : 0);
+      // (A name is not drawn larger where its bar is nearer the viewer: see drawBarLabel.)
+      // So half its length along the bar, in base pairs, is not the same everywhere: it is
+      // taken where it is needed, at each end of the bar and of what is seen of it.
+      const halfPx = ctx.measureText(fit.text).width / 2 + 3 * textScale;
+      const halfAt = (i: number): number => halfPx / ppi / Math.max(1, rimLarger(wh, cam, i, best.on.o, best.on.k));
+      const halfText = halfAt(seenMid);
+      const lo = A - 0.5 + halfAt(A - 0.5) + (g.strand === -1 ? trim / ppi : 0);
+      const hi = B - 0.5 - halfAt(B - 0.5) - (g.strand === 1 ? trim / ppi : 0);
       // (In the window: the middle of the bar, brought in from the window's edge by half the
       // name and a little; on the standing wheel, where all is in view, the middle.)
       const edge = halfText + 10 / ppi;
@@ -1589,11 +1610,55 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // (Round a turned wheel the name goes across its box as the box goes across the front: at
       // the box's leading end as that end comes round into view, and at its other end as that
       // leaves. Kept in the middle it was mostly round the bend while the box arrived.)
-      const gone = Math.min(1, Math.max(0, (viewMid + span / 2 - A) / (B - A + span)));
-      const crossing = A + gone * (B - A) - 0.5;
-      const turnedW = smoothstep(0, 0.3, edgeOn);
-      const sticky = wh.k > 0 && edgeOn < 0.02 && span >= round * 0.98 ? (A + B) / 2 - 0.5 : inView + (crossing - inView) * turnedW;
-      const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, sticky));
+      // One rule everywhere (the owner, 30 Dec 2026): a name is in the middle of its box for as
+      // long as the middle can be seen. As a box comes into view the name is at the end that
+      // comes first, and slides to the middle as the box comes in; as the box leaves, the name
+      // slides from the middle to the end that leaves last. "Can be seen" is found, not worked
+      // out: places along the box are tried, and one is seen if it is in the window, on the
+      // drawn part of a turned wheel, and not seen nearly end-on there (as at the wheel's sides). The name keeps to the
+      // longest stretch of the box that is seen.
+      const want = (A + B) / 2 - 0.5;
+      const turned = wh.k > 0 && (wh.yaw !== 0 || wh.pitch !== 0);
+      const on = best.on;
+      const seenAtPlace = (i: number): boolean => {
+        const [sx, sy, sz] = rimPlace(wh, cam, i, on.o, on.k);
+        if (sx < 0 || sx > input.width || sy < 0 || sy > input.height) return false;
+        if (!turned) return true;
+        // (Not where the box itself is not drawn: gone past the viewer, or lost in the distance.
+        // A name was left there with no box under it. The far side of the wheel counts as seen.)
+        void sz;
+        if (farFade(rimScale(wh, cam, i)) * rimInFront(wh, cam, i) < 0.5) return false;
+        return surfaceAt(wh, cam, i, on, ppi).along >= 0.65 * rimLarger(wh, cam, i, on.o, on.k);
+      };
+      const TRIES = 32;
+      const place = (s: number): number => A - 0.5 + ((B - A) * s) / TRIES;
+      let runFrom = -1;
+      let runTo = -1;
+      for (let s = 0, start = -1; s <= TRIES + 1; s++) {
+        const is = s <= TRIES && seenAtPlace(place(s));
+        if (is && start < 0) start = s;
+        if (!is && start >= 0) {
+          if (s - 1 - start > runTo - runFrom || runFrom < 0) { runFrom = start; runTo = s - 1; }
+          start = -1;
+        }
+      }
+      // (Where the seen stretch begins and ends, between the places tried: found by halving.)
+      const between = (inside: number, outside: number): number => {
+        for (let r = 0; r < 7; r++) {
+          const m = (inside + outside) / 2;
+          if (seenAtPlace(m)) inside = m; else outside = m;
+        }
+        return inside;
+      };
+      let sticky = inView;
+      if (runFrom >= 0) {
+        const vLo = runFrom > 0 ? between(place(runFrom), place(runFrom - 1)) : place(0);
+        const vHi = runTo < TRIES ? between(place(runTo), place(runTo + 1)) : place(TRIES);
+        const edgeLo = halfAt(vLo) + 10 / ppi;
+        const edgeHi = halfAt(vHi) + 10 / ppi;
+        sticky = vHi - vLo < edgeLo + edgeHi ? (vLo + vHi) / 2 : Math.min(vHi - edgeHi, Math.max(vLo + edgeLo, want));
+      } else if (turned) return [];
+      const mid = lo > hi ? want : Math.min(hi, Math.max(lo, sticky));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
       // (Too small to read, it fades out.)
@@ -1606,6 +1671,24 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       // second side too as that came level with the first.)
       void second; void share;
       return out;
+    };
+    // Of two opposite sides of a box, the name is on the one that is toward the viewer at the
+    // place where the name is: so it is always in the middle of the side that is seen, top to
+    // bottom (the owner, 30 Dec 2026: round the far side of a turned wheel the box is seen from
+    // within the ring, and its name, set on the side turned away, lay off the middle of the side
+    // that is seen, and off its edge). The two change places only where the box is seen end-on,
+    // at the wheel's sides, where no name is written.
+    const write = (sides: readonly Surface[], trim: number): BarLabel[] => {
+      if (sides.length < 2) return writeOn(sides, trim);
+      for (const first of [writeOn(sides, trim), writeOn([sides[1]!], trim), writeOn([sides[0]!], trim)]) {
+        const l = first[0];
+        if (!l) continue;
+        const toward = sides.map((on) => ({ on, z: rimDepth(wh, cam, l.mid, on.o, on.k) })).sort((u, v) => v.z - u.z)[0]!.on;
+        if (toward === l.on) return first;
+        const other = writeOn([toward], trim);
+        return other.length > 0 ? other : first;
+      }
+      return [];
     };
     if (sink) {
       const steps = arc < 3 ? 1 : Math.min(96, Math.ceil(arc / 8));
@@ -1669,7 +1752,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         // the box has gone round the rim's corner, what was its top. So it changes sides once
         // in a quarter turn, with the box, and at no other time (the owner, 30 Dec 2026: it went
         // to whichever side was nearest, and so changed at 45° as well).
-        const sidesOf: Surface[] = [{ o: oc + deep * vo, k: kMid + deep * vk, uo, uk, level }];
+        const sidesOf: Surface[] = [{ o: oc + deep * vo, k: kMid + deep * vk, uo, uk, level }, { o: oc - deep * vo, k: kMid - deep * vk, uo, uk, level }];
         void m;
         for (const label of write(sidesOf, 0)) {
           const shown = nearHalf(wh, cam, label.mid, edge);

@@ -129,13 +129,17 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
   // (Round the curved rim it tells as much however the wheel is turned: turned a little from
   // face-on it used to tell less than face-on, so the depth of things went and came back as a
   // turn began. The owner, 30 Dec 2026. Along a straight molecule it tells only when swung.)
+  const q = larger(z, wheel);
+  return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
+}
+/** How many times its own size a thing at depth z is drawn in this view (see `seen`). */
+function larger(z: number, wheel: WheelView): number {
   const faceOnNow = wheel.yaw === 0 && wheel.pitch === 0;
   const told = Math.max(
     faceOnNow ? 0 : smoothstep(0, 0.15, 1 - Math.abs(Math.cos(wheel.yaw))),
     smoothstep(0, 0.3, wheel.bend ?? (faceOnNow ? 0 : 1)),
   );
-  const q = 1 + (nearer(z, wheel) - 1) * told;
-  return [wheel.ox + (x - wheel.pivotX) * q, wheel.oy + (y - wheel.pivotY) * q, z];
+  return 1 + (nearer(z, wheel) - 1) * told;
 }
 
 /** The wheel for this camera. `midY` is where the axis lies when drawn straight. */
@@ -220,6 +224,11 @@ export function rimPlace(w: Wheel, cam: Camera, i: number, out: number, back: nu
 export function rimPoint(w: Wheel, cam: Camera, i: number, out: number, back = 0): [number, number] {
   const p = rimPlace(w, cam, i, out, back);
   return [p[0], p[1]];
+}
+
+/** How many times its own size what is at that point is drawn, for being nearer the viewer or farther. */
+export function rimLarger(w: Wheel, cam: Camera, i: number, out: number, back = 0): number {
+  return larger(rimPlace(w, cam, i, out, back)[2], w);
 }
 
 /** How near the viewer that point is, px. */
