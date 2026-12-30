@@ -6,13 +6,14 @@ import { FAR_GONE, PAST_FROM, PAST_GONE, awayAlong, faceOn, farFade, genesBeside
 const cam = (centre: number, pxPerBp: number): Camera => ({ centre, pxPerBp, pxPerAng: 2, roll: 0 });
 
 describe('the wheel', () => {
-  it('is drawn straight from 1.2 px a base pair up, and curves in gradually below', () => {
-    const bends = [1.2, 1.05, 0.92, 0.8, 0.7, 0.6, 0.3].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
+  it('is drawn straight until its circle would be about twice the window, and curves in gradually below', () => {
+    // (PhiX174 in this window stands at 0.252 px a base pair: a true circle from 0.315, straight from 0.63 up.)
+    const bends = [0.64, 0.56, 0.5, 0.44, 0.39, 0.34, 0.31, 0.26].map((px) => wheelFor(cam(10, px), 5386, 1400, 800, 1400, 400).bend);
     expect(bends[0]).toBe(0);
-    expect(bends[5]).toBe(1);
+    expect(bends[6]).toBe(1);
     bends.forEach((b, k) => { if (k > 0) expect(b).toBeGreaterThanOrEqual(bends[k - 1]!); });
     // No step of zoom between brings in more than two fifths of the curve.
-    bends.slice(0, 6).forEach((b, k) => { if (k > 0) expect(b - bends[k - 1]!).toBeLessThan(0.4); });
+    bends.slice(0, 7).forEach((b, k) => { if (k > 0) expect(b - bends[k - 1]!).toBeLessThan(0.4); });
     // A sequence too short to reach 0.6 px a base pair is a whole circle at its widest view all the same.
     expect(wheelFor(cam(10, wheelPxPerBp(900, 1400, 800)), 900, 1400, 800, 1400, 400).bend).toBe(1);
     // (Face-on from 1.7 px a base pair up: between there and 1.2 the straight molecule is rolled about its own length.)
@@ -110,8 +111,9 @@ describe('the wheel', () => {
     expect(small(1.6)).toBe(0);
     // (Head-on from 1.5 px a base pair, it rests there a while before it turns up.)
     expect(small(1.2)).toBe(0);
-    expect(small(0.9)).toBeGreaterThan(0.05);
-    expect(small(0.6)).toBeGreaterThan(small(0.9));
+    expect(small(0.9)).toBe(0); // (still straight)
+    expect(small(0.5)).toBeGreaterThan(0.05);
+    expect(small(0.35)).toBeGreaterThan(small(0.5));
     expect(small(wheelPxPerBp(5386, 1280, 800))).toBeCloseTo(1, 6);
     // (A large one stays held by its top, edge-on, until it is within a few times the window.)
     expect(wheelFor(cam(0, 0.05), 5_000_000, 1400, 800, 1400, 400).standing).toBe(0);
@@ -124,11 +126,14 @@ describe('the wheel', () => {
   });
   it('zoomed in a little, offers only the stretch near the top', () => {
     const n = 5_000_000;
-    const c = cam(n / 2, 0.2);
+    // (Just curving, at 2.4 times the widest view's width: the wheel is far larger than the window.)
+    const px = 2.4 * wheelPxPerBp(n, 1400, 800);
+    const c = cam(n / 2, px);
     const w = wheelFor(c, n, 1400, 800, 1400, 400);
+    expect(w.k).toBeGreaterThan(0);
     const [a, b] = rimRange(w, c, n, true, 1400, 800);
-    expect(b - a).toBeLessThan(10_000);
-    expect(b - a).toBeGreaterThan(1400 / 0.2);
+    expect(b - a).toBeLessThan(n);
+    expect(b - a).toBeGreaterThan(1400 / px);
   });
   it('face-on, turns under a sideways push at the top and a downward one at three o\'clock, and not under a push across the rim', () => {
     const w = { ox: 700, oy: 400, pivotX: 0, pivotY: 0, rho: 240, yaw: 0, pitch: 0, eye: 1200, z0: 0 };
@@ -195,8 +200,8 @@ describe('looking along the rim: only what has gone past the viewer is not drawn
         expect(rimInFront(w, c, c.centre + round * N)).toBe(1);
       }),
     );
-    // Swung without a tip, it is whole up to twice as close as the widest view (while it is a true circle).
-    for (const deg of [45, 70, 90, -90]) for (const times of [1.5, 2]) {
+    // Swung without a tip, it is whole while it is a true circle (up to a fifth closer than the widest view).
+    for (const deg of [45, 70, 90, -90]) for (const times of [1.1, 1.2]) {
       const { c, w } = view(wheelPxPerBp(N, 1400, 800) * times, (deg * Math.PI) / 180);
       for (let k = 0; k < 40; k++) expect(rimInFront(w, c, c.centre + (k / 40) * N)).toBe(1);
     }

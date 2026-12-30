@@ -10,6 +10,7 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 *The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
 
+- **The circle closes late and quickly:** the molecule now stays straight until its circle would be about twice the window, then curves, closes and comes to the middle within about one step of zoom (an octave). A long sequence used to begin curving at 1.2 px a base pair and was a circle far larger than the window, mostly out of it, for most of the zoom out.
 - **A second model sequence, lambda:** ☰ More › Sequence has a list of the sequences that come with the app. Lambda (NCBI RefSeq NC_001416.1, 48,502 bp, 73 genes, 26 of them on the reverse strand) is there beside PhiX174, whose genes are all on one strand. It is shown as the circle it closes into in the cell.
 - Zooming out to the circle, its top goes up early, so the whole circle is in the middle of the window sooner (most of it used to be out of the window below until it nearly fitted). The genes' names stay on the whole circle; backed away from it they grow smaller with their bars, and fade only when they are small (under about 5 px).
 - The base pairs stay upright as you zoom out from the atoms: seen face-on, nothing is drawn larger for being nearer, so their near ends no longer lean out toward the window's edges.

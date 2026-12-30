@@ -124,7 +124,12 @@ export function seen(u: number, v: number, w: number, wheel: WheelView): [number
 /** The wheel for this camera. `midY` is where the axis lies when drawn straight. */
 /** How far the rim has bent at a width zoom (0 straight … 1 a true circle), for a standing wheel of that radius. */
 export function bendFor(pxPerBp: number, length: number, radius: number): number {
-  const full = Math.max(BEND_FULL, (1.25 * 2 * Math.PI * radius) / rimLength(length));
+  // (The circle is true a little before its widest view, and the rim begins to curve one step
+  // of zoom (an octave) before that: the molecule is straight until its circle would be about
+  // twice the window, then closes and comes to the middle quickly. The owner, 29 Dec 2026,
+  // night: a long sequence's circle was true from 0.6 px a base pair, far larger than the
+  // window, and spent most of the zoom out of it.)
+  const full = (1.25 * 2 * Math.PI * radius) / rimLength(length);
   return 1 - smoothstep(0, BEND_OCTAVES, Math.log(Math.max(pxPerBp, 1e-9) / full));
 }
 
@@ -347,7 +352,7 @@ export function facingRim(pxPerBp: number, standing: number, from = BEND_FROM): 
 }
 /** Where a sequence's rim begins to curve, px per base pair (see bendFor). */
 export function bendsFrom(length: number, radius: number): number {
-  return (Math.max(BEND_FULL, (1.25 * 2 * Math.PI * radius) / rimLength(length)) * BEND_FROM) / BEND_FULL;
+  return (((1.25 * 2 * Math.PI * radius) / rimLength(length)) * BEND_FROM) / BEND_FULL;
 }
 /** Coming to stand, the wheel does one thing at a time, each a turn a real wheel could make
  * before a real viewer (the owner, 29 Dec 2026: no skewing): first it is tipped up to face the
