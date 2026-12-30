@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build content/sequences/lambda.json, the second model sequence.
+"""Build public/library/lambda.json, the second model sequence (fetched when chosen).
 
-Usage: python3 -I scripts/build_lambda.py NC_001416.1.gb > content/sequences/lambda.json
+Usage: python3 -I scripts/build_lambda.py NC_001416.1.gb > public/library/lambda.json
 
 Input: the GenBank record of Enterobacteria phage lambda, NCBI RefSeq NC_001416.1 (public
 domain), fetched from NCBI:

@@ -8,7 +8,8 @@ import { levelName, presetPxPerAng } from '../core/lod';
 import { glide } from '../core/motion';
 import { ATOM_SIZE_DEFAULT, type FrameInfo } from '../core/render';
 import { buildComposition, partIndexAt } from '../core/sequence';
-import { MODELS, THEMES } from './data';
+import { DEFAULT_SEQUENCE, THEMES, loadFromLibrary, loadLibrary, type LibraryEntry } from './data';
+import type { Sequence } from '../core/sequence';
 import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
@@ -50,8 +51,14 @@ const openingPx = (): number => (window.innerWidth < 700 ? 26 : 34);
 
 export function App() {
   const [opened, setOpened] = useState<OpenedFile | null>(null);
-  const [model, setModel] = useState(0);
-  const seq = opened ? opened.seq : (MODELS[model] ?? MODELS[0]!);
+  // The model shown when no file is open: PhiX174 (0), or one fetched from the library (its place in the list, from 1).
+  const [library, setLibrary] = useState<readonly LibraryEntry[]>([]);
+  const [picked, setPicked] = useState<{ k: number; seq: Sequence } | null>(null);
+  const asked = useRef(0);
+  useEffect(() => { void loadLibrary().then(setLibrary); }, []);
+  const model = picked ? picked.k : 0;
+  const models = useMemo(() => [{ name: DEFAULT_SEQUENCE.name, title: DEFAULT_SEQUENCE.title, bases: DEFAULT_SEQUENCE.bases.length }, ...library], [library]);
+  const seq = opened ? opened.seq : (picked?.seq ?? DEFAULT_SEQUENCE);
   const comp = useMemo(() => buildComposition(seq), [seq]);
   const [themeId, setThemeId] = useState('dark');
   const theme = THEMES.find((t) => t.id === themeId) ?? THEMES[0]!;
@@ -147,6 +154,20 @@ export function App() {
     const count = seq.parts.length;
     pickPart(seq.circular ? (((here + d) % count) + count) % count : clamp(here + d, 0, count - 1));
   }, [seq, view, pickPart]);
+  const pickModel = useCallback((k: number) => {
+    const mine = ++asked.current;
+    const entry = library[k - 1];
+    if (!entry) { setOpened(null); setPicked(null); return; }
+    setNote({ text: `Fetching ${entry.name}…`, bad: false });
+    loadFromLibrary(entry).then((got) => {
+      if (mine !== asked.current) return;
+      setOpened(null);
+      setPicked({ k, seq: got });
+      setNote(null);
+    }, (err: unknown) => {
+      if (mine === asked.current) setNote({ text: `${entry.name} could not be fetched${err instanceof Error ? `: ${err.message}` : '.'}`, bad: true });
+    });
+  }, [library]);
   const closeFile = useCallback(() => {
     setOpened(null);
     setNote(null);
@@ -499,7 +520,7 @@ export function App() {
         round={roundPref} setRound={setRound} phone={phone}
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
-        opened={opened} pickPart={pickPart} models={MODELS} model={model} pickModel={(k) => { setOpened(null); setModel(k); }}
+        opened={opened} pickPart={pickPart} models={models} model={model} pickModel={pickModel}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />
       {pathsOpen && hidden === 0 && !quiet && <PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} />}

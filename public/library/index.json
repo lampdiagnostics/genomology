@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "sequences": [
+    { "id": "lambda", "file": "lambda.json", "name": "Lambda", "title": "Lambda · Enterobacteria phage lambda", "bases": 48502, "genes": 73 }
+  ]
+}
