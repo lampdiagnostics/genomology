@@ -219,7 +219,10 @@ export function rimRange(w: Wheel, cam: Camera, length: number, circular: boolea
   // Seen at an angle, more of it fits across the window.
   const across = Math.max(Math.abs(Math.cos(w.yaw)), 0.15);
   if (w.k === 0) {
-    const reach = Math.min((width / 2 + 80) / (cam.pxPerBp * across), 1500);
+    // (Never less than what is across the window face-on: a long sequence is still straight
+    // when thousands of base pairs are across it, and only its middle 3,000 were drawn. The
+    // owner, 30 Dec 2026, of lambda: "only a small block of sequence remains visible".)
+    const reach = Math.min((width / 2 + 80) / (cam.pxPerBp * across), Math.max(1500, (width / 2 + 80) / cam.pxPerBp));
     return [cam.centre - reach, cam.centre + reach];
   }
   if (w.rho < 2 * Math.max(width, height)) {
