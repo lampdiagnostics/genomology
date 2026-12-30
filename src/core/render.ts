@@ -123,7 +123,13 @@ const GENE_LEVEL_GAP = 4;
 /** How far inside the window's top and bottom the letters, and the genes, are kept when the molecule is taller than the window. */
 const LETTER_MARGIN = 118;
 /** The height of a row of amino acids; there are three above the letters and three below. */
+/** The two rows of the sequence's letters are no nearer each other than this, px. */
+const ROWS_TOGETHER = 24;
 const AMINO_ROW = 20;
+/** The size the sequence's letters and the amino acids are written at, px, and how much room a
+ * letter of that typeface needs beside its neighbour, as a share of its size. */
+const LETTER_SIZE = 16;
+const LETTER_ROOM = 0.66;
 /** The amino acids' rows stay after the sequence's letters have gone (one letter to three base
  * pairs still fits), and go between these widths, px per base pair. (Below 5 the rim has begun to
  * bend, and the rows bend with it.) */
@@ -556,8 +562,18 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   const footW = smoothstep(0, 0.45, aminoW);
   // (Flown nearer, the picture is seen larger just as it is: the rows stay where they are by the
   // molecule, and are not brought into what is then a smaller window.)
-  const rowTop = away < 1 ? cy - R - 14 : Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
-  const rowBottom = away < 1 ? cy + R + 18 : Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
+  let rowTop = away < 1 ? cy - R - 14 : Math.max(cy - R - 14, winTop + LETTER_MARGIN + aminoRows);
+  let rowBottom = away < 1 ? cy + R + 18 : Math.min(cy + R + 18, winBottom - LETTER_MARGIN - aminoRows);
+  // Moved toward an edge of the window until it leaves from between its rows, the molecule
+  // goes on alone: the two rows of letters stay together at that edge, one beside the other,
+  // each with its amino acids on its own outer side, and the molecule comes out beyond them
+  // (the owner, 29 Dec 2026).
+  if (away >= 1 && rowBottom - rowTop < ROWS_TOGETHER) {
+    const bottomHeld = cy + R + 18 > winBottom - LETTER_MARGIN - aminoRows;
+    const topHeld = cy - R - 14 < winTop + LETTER_MARGIN + aminoRows;
+    if (bottomHeld && !topHeld) rowTop = rowBottom - ROWS_TOGETHER;
+    else if (topHeld && !bottomHeld) rowBottom = rowTop + ROWS_TOGETHER;
+  }
   const rowsOver = rowTop > cy - R - 13.5 || rowBottom < cy + R + 17.5;
   // How far the picture may be moved about the window. It is never moved right out of it (the
   // owner, 29 Dec 2026). Lying straight at the letters, the molecule may go up or down until it
@@ -575,9 +591,10 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
     const keep = 48 * away;
     let minX = -wide, maxX = wide, minY: number, maxY: number;
     if (lettered) {
-      const m = LETTER_MARGIN + aminoRows + 24;
-      maxY = toBottom(cy - R - 14, m);
-      minY = toTop(cy + R + 18, m);
+      // (As far as the molecule's edge just clear of the rows gathered at that edge: the
+      // letters' two rows, and the amino acids' beyond them where they are shown.)
+      maxY = toBottom(cy - R, LETTER_MARGIN + 10 - 26 * aminoW);
+      minY = toTop(cy + R, LETTER_MARGIN + 6 - 22 * aminoW);
     } else if (wh.k > 0 && wh.rho <= 0.75 * Math.max(W, H)) {
       maxY = toBottom(wh.cy - wh.rho, keep);
       minY = toTop(wh.cy + wh.rho, keep);
@@ -1247,6 +1264,9 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   });
   for (const key of [...runs.keys()]) flush(key);
   const glow = items.length <= 80;
+  // The genes' names come in as the amino acids' letters go (the owner, 29 Dec 2026): the
+  // letters keep their size until they have no room, and fade; then the names are written.
+  const nameW = input.aminoAcids ? 1 - smoothstep(AMINO_FADE[0], AMINO_FADE[1], p) : 1;
   // A gene has one name on it: on the longest of its pieces in view.
   const longest = new Map<Thing, Item>();
   for (const it of items) {
@@ -1288,7 +1308,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const ppi = p * stretchAt(oc); // px along the bar for each base pair
     const arc = (b - a) * ppi;
     // (What is far off and small keeps no name.)
-    const names = !g || !g.name || !input.labels || longest.get(g) !== it || (sink && rimScale(wh, cam, (a + b) / 2 - 0.5) < 0.3) ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
+    const names = !g || !g.name || !input.labels || nameW < 0.01 || longest.get(g) !== it || (sink && rimScale(wh, cam, (a + b) / 2 - 0.5) < 0.3) ? [] : [g.product && g.product !== g.name ? `${g.name} · ${g.product}` : g.name, g.name];
     // On the bar if it can be read there; otherwise beside it.
     // (Steady, the owner, 29 Dec 2026: which name and how large go by the gene's whole length,
     // not by how much of it is in view, so travelling along it changes neither; the size is not
@@ -1329,8 +1349,8 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const mid = lo > hi ? (A + B) / 2 - 0.5 : Math.min(hi, Math.max(lo, seenMid));
       const second = ranked[1];
       const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
-      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: 1 }];
-      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) });
+      const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW }];
+      if (second && share < 0.98) out.push({ text: fit.text, size: fit.size, mid, on: second.on, ppi, share: 2 * (1 - share) * nameW });
       return out;
     };
     if (sink) {
@@ -1457,7 +1477,7 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
     const ink = parseColour(theme.ink);
     const placed: [number, number, number, number][] = [];
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = alpha * nameW;
     // (The plate is sized for the writing as it is seen: writing keeps its size on the screen.)
     const ts = textScale;
     ctx.font = geneFont(LABEL_BESIDE);
@@ -2078,7 +2098,10 @@ function drawLetters(
   // foreshortens. When they would run into each other (near end-on) they fade, leaving the
   // letters of the pair in the middle: the one arriving or leaving.
   const spacing = cam.pxPerBp * Math.abs(cs);
-  const size = Math.max(9, Math.min(16, spacing * 0.75));
+  // The letters keep one legible size as the view widens, for as long as they have room side by
+  // side (the owner, 29 Dec 2026; they used to shrink with the zoom); as they fade out they are
+  // no larger than fits.
+  const size = Math.max(6, Math.min(LETTER_SIZE, spacing / LETTER_ROOM));
   const others = yaw === 0 ? 1 : spacing <= 5.5 ? 0 : spacing >= 8 ? 1 : (spacing - 5.5) / 2.5;
   const mid = Math.round(cam.centre);
   let lo = Math.floor(from);
@@ -2143,7 +2166,8 @@ function drawAminoAcids(
   const cs = Math.cos(yaw);
   const turned = Math.abs(sn);
   const spacing = cam.pxPerBp * Math.abs(cs);
-  const size = Math.max(9, Math.min(16, spacing * 0.75));
+  // (One legible size, as the sequence's letters: a codon is three base pairs wide.)
+  const size = Math.max(6, Math.min(LETTER_SIZE, (3 * spacing) / LETTER_ROOM));
   // (Swung toward end-on the letters thin to the middle pair's; the amino acids go with the rest.)
   const others = yaw === 0 ? 1 : spacing <= 5.5 ? 0 : spacing >= 8 ? 1 : (spacing - 5.5) / 2.5;
   if (others <= 0) return;

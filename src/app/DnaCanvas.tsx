@@ -359,6 +359,8 @@ export function DnaCanvas(props: Props) {
           const v = dt > 0.012 && now - last.t < 60 ? (last.c - past.c) / dt : 0;
           if (Math.abs(v) * view.pxPerBp > 140) view.fling(v);
         }
+        // A turn let go comes to rest at the nearest 45°.
+        if (lock === 'turn') view.settleTurn();
         held = null;
         lock = 'none';
       } else {
@@ -391,7 +393,11 @@ export function DnaCanvas(props: Props) {
         else wheelLock = 'spin';
       }
       clearTimeout(wheelTimer);
-      wheelTimer = window.setTimeout(() => (wheelLock = 'none'), 180);
+      wheelTimer = window.setTimeout(() => {
+        // (A turn by scrolling comes to rest at the nearest 45° when the scrolling stops.)
+        if (wheelLock === 'turn') view.settleTurn();
+        wheelLock = 'none';
+      }, 180);
       const d = Math.abs(dy) > Math.abs(dx) ? dy : dx;
       // (Up is the fingers going up the trackpad, or the wheel rolled away, as a Mac reports them
       // by default: a positive delta. Right, by the same default, is a negative one.)
