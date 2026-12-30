@@ -829,7 +829,16 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
 function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Wheel, from: number, to: number, alpha: number, placeAtom?: (t: TemplateAtom, bp: number) => [number, number, number]): void {
   const { camera: cam, theme, seq } = input;
   const p = cam.pxPerBp;
-  const sy = cam.pxPerAng;
+  // The ladder lies inside the rim's band, which is the box it fades into as the view widens:
+  // no wider than the band (which is no thicker than the wheel allows), and at the middle of
+  // its depth, so that seen from the wheel's edge the coils do not stand out of the box on one
+  // side (the owner, 29 Dec 2026). (Fading into the atoms it is placed as the atoms are.)
+  const sy = placeAtom ? cam.pxPerAng : Math.min(cam.pxPerAng, wh.rimMax / P_RADIUS);
+  // (Face-on, depth is not seen, and is left alone; it goes to the middle of the band as soon as
+  // the wheel is tipped at all, quickly enough that the coils are within the band's outline at
+  // every angle on the way.)
+  const faceOn = Math.cos(wh.pitch) * Math.cos(wh.yaw);
+  const inBand = placeAtom ? 0 : P_RADIUS * sy * Math.min(1, 3 * Math.sqrt(Math.max(0, 1 - faceOn * faceOn)));
   const n = seq.bases.length;
   const lo = seq.circular ? Math.floor(from) : Math.max(Math.floor(from), 0);
   const hi = seq.circular ? Math.ceil(to) : Math.min(Math.ceil(to), n - 1);
@@ -838,7 +847,7 @@ function drawLadderRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whe
   // (Fading into the atoms, the caller places the points as the atoms are placed instead.)
   const at = placeAtom ?? ((t: TemplateAtom, bp: number): [number, number, number] => {
     const ang = t.phi - TWIST * (wrapIndex(Math.floor(bp), BP_PER_TURN) + (bp - Math.floor(bp)));
-    return rimPlace(wh, cam, bp + t.s / RISE, t.r * Math.sin(ang) * sy, -t.r * Math.cos(ang) * sy);
+    return rimPlace(wh, cam, bp + t.s / RISE, t.r * Math.sin(ang) * sy, inBand - t.r * Math.cos(ang) * sy);
   });
   // Every stroke with its depth and colour slot (0–4 a nucleotide's bar, 5 backbone).
   const segs: number[] = []; // x0, y0, x1, y1, z, slot, set
@@ -1253,7 +1262,10 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
   // (the owner, 29 Dec 2026: they used to go underneath when the top was tipped toward the
   // viewer); reverse genes off the other.
   const frontUp = turnPoint(0, 0, 1, wh.yaw, wh.pitch)[1] < 0;
-  const kOver = !sink ? 0 : (frontNear ? 0 : 2 * Rb - LANE) + LANE / 2; // (the middle of a bar that floats over the rim's edge)
+  // (The middle of a bar that floats over the rim's edge: the edge by the rim's upper face, the
+  // one the bars stand off when the wheel is seen from its edge, so that going from one to the
+  // other they only swing over that corner and never tip toward the other face first.)
+  const kOver = !sink ? 0 : (frontUp ? 0 : 2 * Rb - LANE) + LANE / 2;
   const deep = sink ? LANE / 2 : 0;
   // Seen from the wheel's edge, bars over the rim would stand between the viewer and the rim:
   // there they float beside it instead, off its two faces (wheel.ts, genesBeside), swung round
