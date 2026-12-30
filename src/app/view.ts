@@ -23,7 +23,7 @@ export const MOST_NEAR = 1 / 8;
 const CLOSING_FAST = 3.5;
 /** Round the circle, how near the viewer may come: the picture is not left drawn more than
  * 1/NEAR_WHEEL times its size. (Nearer than that one was up against the circle, or inside it.) */
-export const NEAR_WHEEL = 0.75;
+export const NEAR_WHEEL = 0.5;
 
 export class ViewController {
   motion: Motion;
