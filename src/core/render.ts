@@ -404,6 +404,8 @@ function paintPieces(ctx: CanvasRenderingContext2D, wh: Wheel, cam: Camera, piec
 
 /** The window's top and bottom are kept for the controls: the title and the round buttons above,
  * the dock and the scale below. (What is used where the caller has not measured them.) */
+/** How much higher than the middle of the free space the standing circle is, as a share of the window's height. */
+const WHEEL_HIGHER = 0.1;
 export const SAFE_TOP = 92;
 export const SAFE_BOTTOM = 72;
 /** Fitting, the molecule is not made shorter than this (its outer radius, px), nor the wheel smaller than this share of its usual size. */
@@ -616,7 +618,10 @@ function drawFrameLying(ctx: CanvasRenderingContext2D, asked: FrameInput): Frame
   // Below the Atoms level the molecule is the rim of a wheel (wheel.ts): curved when zoomed
   // out, straight when zoomed in, and seen from the camera's direction either way.
   const visibleW = round ? Math.min(W, H) - 12 : W;
-  const wh = wheelFor(cam, n, W, H, visibleW, midY, wheelR, safeTop + room / 2);
+  // (The standing circle is a tenth of the window higher than the middle of the free space: clear
+  // of the dock under it. The owner, 30 Dec 2026. Not upright, where up the window is along the picture.)
+  const wheelHome = safeTop + room / 2 - (asked.upright ? 0 : WHEEL_HIGHER * H);
+  const wh = wheelFor(cam, n, W, H, visibleW, midY, wheelR, wheelHome);
   const cy = wh.axisY;
   // The standing wheel is turned in its own plane, about its hub (wheel.ts, `turn`).
   if (wh.turn !== 0) {
