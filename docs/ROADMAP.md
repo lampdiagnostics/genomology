@@ -39,7 +39,8 @@ The second version for the web. Made on the owner's Mac, branch `local-0.3.0` (o
 - [x] `package.json` 0.3.0; the changelog; README, DECISIONS, CLAUDE.md and this page.
 - [x] The owner's last look in the browser (`npm run dev`), and the changes from it (29 to 31 December).
 - [x] On the owner's word (31 December: "Then let's release it"): `local-0.3.0` into `dev`, `dev` into `main`, tag `v0.3.0`.
-- [ ] Pushed, and seen live: see DECISIONS.md, section 0.
+- [x] Pushed by the owner, CI passed, and seen live at genomology.org (31 December): DECISIONS.md, section 0.
+- [ ] Not yet: a look on a phone, in Safari and in Firefox; the announcement.
 
 ## 0.2.1 — local only (18 December 2026)
 
