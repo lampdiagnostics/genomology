@@ -6,9 +6,9 @@ Versions carry a leading zero until the public launch, which will be 1.0. Change
 
 (Nothing yet.)
 
-## 0.3.0 — 2026-12-29 (local; not yet on genomology.org)
+## 0.3.0 — 2026-12-31
 
-*The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here. On the owner's Mac (branch `local-0.3.0`) for a last look in the browser; not pushed, not tagged. genomology.org still serves 0.2.0.*
+*The second version for the web: everything in 0.2.1 below, which was never on genomology.org, and the lines here, from the owner's review of 29 to 31 December 2026 on branch `local-0.3.0`. Released 31 December 2026 (merged into `dev` and `main`, tagged `v0.3.0`).*
 
 - The play and direction buttons are in the bottom left corner, with Review controls just over them (on a phone they are where they were, at the bottom in the middle). Choosing from a list in ☰ More closes the panel. A gene's name follows one rule at every angle: it is in the middle of its box for as long as the middle can be seen; as a box comes into view the name is at the end that comes first and slides to the middle, and as the box leaves it slides to the end that leaves last. Round a turned circle a name is no longer drawn larger where its box is nearest the viewer, it is on the side of the box that is seen (so it is in the middle of that side, top to bottom), and no name is left in the air where its box has passed the viewer. A name is never upside down: where its box runs across the screen its foot is toward the bottom of the screen, on either side of the molecule; where its box runs up the screen its foot is toward the molecule. It turns over in one frame where its box passes 45°, and no longer fades out where its box passes upright on the face-on circle.
 - Round the circle you can no longer fly up to it or inside it: Z brings you in until the circle is twice the size it stands at, and stops there. (If you arrive at the circle already nearer than that, zooming out from close to the straight molecule, you are put back out to it.)

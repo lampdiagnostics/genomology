@@ -19,14 +19,27 @@ Stream 1 is the 0.2.0 list below. Stream 3 is "The web of life" under "On the li
 - [x] Deploy files: `wrangler.jsonc`, `public/_headers`, `robots.txt`, favicon, CI.
 - [x] Tagged `v0.1.0` in `~/genomology` (not yet pushed).
 
-## 0.3.0 — local, for the web (29 December 2026)
+## After 0.3.0
 
-On the owner's Mac, branch `local-0.3.0` (off `local-0.2.1`); not pushed. It is 0.2.1 below with ? How to corrected (CHANGELOG.md). (The list further down headed "0.3.0 — your own sequences" was written before this number was used; what is left of it moves to a later version.)
+Not started. In the order the owner has spoken of them (30 and 31 December 2026):
+
+- [ ] **Paths that come with the app:** adaptations of the conjecture films, walking step by step through the five-minute film. The same machinery and content as sp4cetime, quintome and slowerverse. Genomology has points, captions, timed glides, ▷ Play and ⏺ Record; sp4cetime 0.5.0 also has paths fetched from the site (`loadExamples`), sound in a recording, screenshots and GIFs, a choice of video size, and skins named by a point's look. A film's path belongs in `public/library/`, fetched when chosen. To settle first: what is common to the four apps (playing, captions, glides, recording) and what stays each app's own (what a point holds).
+- [ ] **Merged gene boxes:** drafted in the Sand, `sand/genomology/2026-12-30-merged-gene-boxes-r1/`, not approved; its questions are open (what a run's colour says, what it is called, named units).
+- [ ] **Read-outs across the genome** (GC content, RNA-seq, proteome, after the owner's Paris poster): drafted in the Sand, `sand/genomology/2026-12-30-genome-read-outs-r1/`, not approved; its questions are open (where the data comes from, several conditions, gene averages, the five components of quintome).
+- [ ] **More sequences in the library** (`public/library/README.md` says how).
+- [ ] **Larger genomes:** a dropped file is read whole (80 MB, 5,000 sequences at most) and the app is sized for bacteria. Beyond that, sequence read in pieces (`src/core/source.ts`, built and not wired) with summaries for the wide views; a file on Cloudflare may be 25 MiB at most. Not measured: how smoothly thousands of genes are drawn.
+- [ ] **Not decided** (the owner, 31 December 2026): whether quintome.org (DNA, RNA, protein, metabolites, phenotype) and prokaryotology.org (the hand, the branches and the cloud of all living things) are sites of their own or parts of Genomology; each is thought of as an online multimedia journal edited by the owner.
+- [ ] From 0.3.0's review, left as they are: after Option + ↑ the place looked at is on the far, shaded side of the circle; names on boxes seen at a slant are squeezed with the box; held Option + arrow turns by the tap's rule, not the films' closing spins; once the "Review controls" button has faded there is no way back to that list but a reload; nothing was checked in motion, in Safari or Firefox, on a phone, or in Bright and Colour for the newer views.
+- [ ] Kept in the code though nothing uses it now: the tip of the wheel toward its rim (`wheel.ts`: `TIPS`, `facingRim`, `FACE_RIM`), the levelling of what stands off a tipped rim (`render.ts`: `levelAt`, `nearHalf`), `Unknown` and `source.ts`. Take out or use.
+
+## 0.3.0 — released (31 December 2026)
+
+The second version for the web. Made on the owner's Mac, branch `local-0.3.0` (off `local-0.2.1`), from 29 to 31 December 2026; merged into `dev` and `main` and tagged `v0.3.0` on the owner's word. What is in it is in CHANGELOG.md. (The list further down headed "Later (was planned as 0.3.0)" was written before this number was used.)
 
 - [x] `package.json` 0.3.0; the changelog; README, DECISIONS, CLAUDE.md and this page.
-- [ ] The owner's last look in the browser (`npm run dev`), and any changes from it.
-- [ ] On the owner's word: `local-0.3.0` into `dev`; push `dev` (CI's first run; a preview address); `dev` into `main`, tag `v0.3.0`, push `main` (this deploys genomology.org).
-- [ ] After it is live: the documents say so; the leftovers below (0.2.1) carry on.
+- [x] The owner's last look in the browser (`npm run dev`), and the changes from it (29 to 31 December).
+- [x] On the owner's word (31 December: "Then let's release it"): `local-0.3.0` into `dev`, `dev` into `main`, tag `v0.3.0`.
+- [ ] Pushed, and seen live: see DECISIONS.md, section 0.
 
 ## 0.2.1 — local only (18 December 2026)
 

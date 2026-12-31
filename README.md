@@ -4,9 +4,9 @@
 
 Genomology is the companion to [sp4cetime](https://sp4cetime.org), on the same bones. A DNA sequence is drawn as its true double helix, built atom by atom from the B-DNA fiber model. Zoom out and the atoms become base pairs, then blocks of sequence, then genes; further out the whole molecule curls into a wheel standing in the window.
 
-It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control, and shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
+It opens on **PhiX174**, the 5,386-base phage genome Illumina spikes into every sequencing run as a control; ☰ More › Sequences has the others that come with it (lambda so far), fetched when chosen; and it shows any FASTA, FASTQ, GenBank, GFF or BED file dropped on it.
 
-**Where it stands (29 December 2026).** **0.3.0 is on the owner's Mac** (branch `local-0.3.0`, not pushed, not tagged, not on the web), for a last look before it goes to genomology.org: all of 0.2.1 (18 December 2026, never on the web: amino acids in six frames, the circle seen head-on, the arrows and the paces reworked, flying with a little weight, and Paths with ▷ Play and ⏺ Record) and the owner's review of 29 and 30 December (CHANGELOG.md, 0.3.0): the zoom out from the straight molecule to a closed circle, genes as solid boxes with names that keep their size and stay the right way up, turning by quarter turns, lambda as a second model sequence, and the dock at the bottom left. What follows on this page describes 0.3.0; genomology.org serves 0.2.0. **Before that (17 December 2026).** 0.1.0 is released (3 November 2026). 0.2.0, the first public beta, was released locally on 17 December 2026: `beta-0.2.0` merged into `dev` and `main`, tagged `v0.2.0`. On 17 December the owner chose a simpler app to go public first: the hand, the seventeen reference genomes and the chromosome drawings were taken out and are kept in the Grove's Sand as models, to be drawn again ("The web of life" in [docs/ROADMAP.md](docs/ROADMAP.md)). It went live at **https://genomology.org** the same day (GitHub `lampdiagnostics/genomology`, public since that afternoon → Cloudflare Worker `genomology`). Solo, part-time project (Lamp Diagnostics) with AI help.
+**Where it stands (31 December 2026).** **0.3.0 is released** (31 December 2026): `local-0.3.0` merged into `dev` and `main`, tagged `v0.3.0`. It is the second version for the web, after 0.2.0 (17 December 2026). It holds all of 0.2.1 (18 December 2026, never on the web: amino acids in six frames, the circle seen head-on, the arrows and the paces reworked, flying with a little weight, Paths with ▷ Play and ⏺ Record) and the owner's review of 29 to 31 December: the zoom out from the straight molecule to a closed circle, genes as solid boxes whose names keep their size and stay the right way up, turning by quarter turns, lambda as a second sequence in a library fetched on demand, ? How to as three pages with the keys drawn as keys, ☰ More as a short stack of rows, and Home at once. Whether the push to GitHub and the deployment to genomology.org have happened, and what was checked on the live site, is in [DECISIONS.md](DECISIONS.md), section 0. [CHANGELOG.md](CHANGELOG.md) has every change. What comes next is under "Where it is going", below.
 
 ## Using it
 
@@ -24,7 +24,7 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 
 **Your own files.** Drop FASTA, FASTQ, GenBank or GFF on the window (O to browse; .gz works). A 10 MB genome opens in a fraction of a second. Several sequences lie end to end, with a map of them along the top edge. A BED file dropped on what is open is laid on as a ring of its own. N, lower-case letters and ambiguity letters are handled (the last shown as N, and counted in the note on opening). Files are read in your browser and sent nowhere.
 
-**Controls** (the "Review controls" button, bottom left, lists them for the view you are in; ? How to in ☰ More has them all)
+**Controls** (the "Review controls" button, bottom left when the page opens, lists them for the view you are in; ? How to in ☰ More has them all, on its Basic and Advanced pages)
 
 | Do | How |
 | --- | --- |
@@ -36,7 +36,9 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 | Nearer and farther, the picture as it is | hold Z, X |
 | Faster | hold F with any held key |
 | Turn the view | Option + scroll, drag or the arrows (sideways: about the upright axis; up and down: about the level one) |
-| Home | the Home button, or 0 |
+| Home | the Home button, or 0: the opening view, at once. ☰ More › Go to… › Set as Home makes the view you have the one it comes back to |
+| Go to | ☰ More › Go to…: a position, or a gene |
+| Another sequence | ☰ More › Sequences |
 | Hide | H: the controls, then the writing too, then all back |
 | Paths | ▷ (top right, or P): make a path of points (Enter adds one), ▷ Play, ⏺ Record as an MP4 |
 
@@ -54,12 +56,13 @@ Top left: the title (name, Beta, position, the sequence's name). Top right: Home
 ## Not done, and not checked
 
 - Checked only in Chrome (Playwright) in a copy of the app. Not yet tried: the owner's Mac, Safari, Firefox, a real trackpad, phones and touch, Bright and Colour for the newer views.
-- No "go to position" in the present controls; from a whole chromosome to its atoms is a long zoom.
+- Nothing longer than lambda (48.5 kb) has been looked at in 0.3.0. A dropped file may be up to 80 MB and 5,000 sequences; the app is sized for bacterial genomes, and how smoothly thousands of genes are drawn round the circle has not been measured.
+- Checked in stills, not in motion: most of what changed on 29 to 31 December (the genes' names round a turned circle, the quarter turns, Home, the menu).
 - Sequence fetched as needed (`src/core/source.ts`: a .2bit reader and a store of stretches in view) is built and tested but not wired to the drawing, and `Unknown` (a sequence of N of any length) is tested core that nothing in the app makes now. The plan for the human genome (T2T-CHM13 held as the reference, converted to GRCh38 for the common standard, other genomes as differences from it) is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Going live (0.2.0: the public beta)
+## Going live
 
-**Live since 17 December 2026.** 0.2.0 is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: the check on a phone, in Safari and in Firefox; the announcement.
+**Live since 17 December 2026** (0.2.0; 0.3.0 follows it, see "Where it stands"). The site is served at genomology.org and www.genomology.org; genomology.com, .ai and .io redirect to it, keeping the path; page counts are on (Cloudflare Web Analytics, automatic setup); hello@genomology.org forwards to the owner. Not done: the check on a phone, in Safari and in Firefox; the announcement.
 
 Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**, with genomology.com, genomology.ai and genomology.io redirecting to it. The step-by-step list, with what was done at each, is in [docs/ROADMAP.md](docs/ROADMAP.md) ("Shipping 0.2.0"). The owner approves anything that publishes, changes an account or touches DNS, and types every password and token.
 
@@ -69,7 +72,7 @@ Same pathway as sp4cetime: GitHub → Cloudflare Workers → **genomology.org**,
 4. **Page counts.** Cloudflare Web Analytics: anonymous, no cookies.
 5. **Email.** Cloudflare Email Routing: hello@genomology.org forwards to the owner's inbox.
 
-**Releases.** Only `main` is the website. Work happens on `dev`; a version ships by merging `dev` into `main` and tagging it (`v0.3.0` next). 0.3.0 is on `local-0.3.0` (off `local-0.2.1`), not yet in `dev`: it joins `dev`, then `main`, on the owner's word. Cloudflare's builds of other branches give preview addresses but never change genomology.org.
+**Releases.** Only `main` is the website. Work happens on `dev` (or a local branch off it, as `local-0.3.0` was); a version ships by merging into `dev`, then `dev` into `main`, and tagging it (`v0.3.0` was the last; 0.4.0 is next). Cloudflare's builds of other branches give preview addresses but never change genomology.org. CI's limit is on the script the page opens with (150 KB gzipped; 0.3.0 opens with about 124): sequences are in the library and the Paths panel, the recorder and ? How to are fetched when first used, so none of them counts.
 
 What goes up: everything git tracks. `.gitignore` keeps out `node_modules/`, `dist/`, `.env` files, logs and `.DS_Store`.
 
@@ -85,11 +88,11 @@ npm run dev        # http://localhost:5174 (sp4cetime keeps 5173)
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Local dev server with hot reload |
-| `npm test` | Unit and property tests (Vitest + fast-check): 74 |
+| `npm test` | Unit and property tests (Vitest + fast-check): 118 |
 | `npm run typecheck` | TypeScript, strict mode |
 | `npm run build` | Production build into `dist/` |
 | `npm run check` | All three; run before every commit |
-| `npm run single` | Build, then one self-contained `dist/genomology.html` (about 385 KB) |
+| `npm run single` | Build (`--mode single`, with the pieces fetched on demand put back inside), then one self-contained `dist/genomology.html` (about 445 KB). Opened from a disk it has no library: PhiX174 alone |
 
 ## Layout
 
@@ -98,10 +101,14 @@ src/core/     Pure TypeScript: sequences (and Unknown, a sequence of N of any le
               camera, levels of detail, the wheel, motion and flights, ruler, themes, files (FASTA, GenBank, GFF),
               overlays (BED), sequence sources (.2bit), the renderer.
 src/app/      React UI: App (the page and keys), Pane (title, buttons, dock, ☰ More), DnaCanvas (frame loop and
-              gestures), view (the controller), files (opening and laying over), How to.
-content/      Themes and sequences as validated JSON.
+              gestures), view (the controller), files (opening and laying over), data (themes, PhiX174, the
+              library), paths (playing a path) and, each fetched when first used, PathsPanel, record (with
+              videoEncode and core/mp4) and HelpDialog (? How to).
+content/      Themes, and PhiX174 (the one sequence inside the app), as validated JSON.
+public/       Served as it is: library/ (the other sequences, an index, credits, how to add one), _headers,
+              the favicon.
 scripts/      Python scripts that build the data from its sources; inline.mjs for the single-file build.
-docs/         ROADMAP.md (to-do lists), adr/ (architecture decisions, 0001 to 0008).
+docs/         ROADMAP.md (to-do lists), adr/ (architecture decisions).
 ```
 
 - [CLAUDE.md](CLAUDE.md): rules and context for anyone (human or AI) changing the code. [AGENTS.md](AGENTS.md) points other tools to it.
@@ -110,14 +117,14 @@ docs/         ROADMAP.md (to-do lists), adr/ (architecture decisions, 0001 to 00
 
 ## Where it is going
 
-The to-do list is in [docs/ROADMAP.md](docs/ROADMAP.md): 0.2.0 ends with the public beta on genomology.org; then, in three streams, building in public, views and functions grown on a collection of 2,500 *Streptococcus pneumoniae* genomes, and the "web of life" (the Hand – Thicket – Jewels model, with a place for every public genome and sequence fetched as needed); also on the list: pasting a sequence, codons and reading frames, proteins under their genes, capture (screenshots, GIFs, videos) and paths as in sp4cetime, A- and Z-DNA, and later a 3D Fly mode and Genomology as sp4cetime's **Cellular** mode on the shared spheres model.
+The to-do list is in [docs/ROADMAP.md](docs/ROADMAP.md). Next (its "After 0.3.0"): Paths that come with the app, walking step by step through the conjecture films, with the same machinery as sp4cetime; merged gene boxes and read-outs across the genome (GC content, RNA-seq, proteome), both drafted in the Sand on 30 December 2026 and not approved; more sequences in the library; larger genomes read in pieces. Not decided: whether quintome.org and prokaryotology.org are sites of their own or parts of Genomology. Beyond that, in three streams: building in public, views and functions grown on a collection of 2,500 *Streptococcus pneumoniae* genomes, and the "web of life" (the Hand – Thicket – Jewels model, with a place for every public genome and sequence fetched as needed); also on the list: pasting a sequence, proteins under their genes, screenshots and GIFs, A- and Z-DNA, and later a 3D Fly mode and Genomology as sp4cetime's **Cellular** mode on the shared spheres model.
 
 ## Licence
 
 - **Code**: [Apache License 2.0](LICENSE), with a [NOTICE](NOTICE).
 - **Documentation**: [CC BY 4.0](LICENSE-docs.md).
 - **The names** Genomology and sp4cetime: trademarks ([TRADEMARK.md](TRADEMARK.md)).
-- **Data** keeps its own terms (NOTICE, content/sequences/CREDITS.md).
+- **Data** keeps its own terms (NOTICE, content/sequences/CREDITS.md, public/library/CREDITS.md).
 
 ## Credits
 
@@ -125,5 +132,5 @@ Also in the app, under ? How to.
 
 - [sp4cetime](https://sp4cetime.org), the instrument this is built on.
 - B-DNA coordinates: S. Arnott & D. W. L. Hukins, *Biochem. Biophys. Res. Commun.* 47 (1972) 1504–1509, via Amber NAB's `fd_helix` and David O'Connor's `mol_defs`.
-- PhiX174: NCBI RefSeq NC_001422.1; Illumina's PhiX control reference.
+- PhiX174: NCBI RefSeq NC_001422.1; Illumina's PhiX control reference. Lambda: NCBI RefSeq NC_001416.1.
 - Flights between views: J. J. van Wijk & W. A. A. Nuij, "Smooth and efficient zooming and panning" (2003).
