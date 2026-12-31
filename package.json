@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
-    "single": "npm run build && node scripts/inline.mjs dist/index.html dist/genomology.html"
+    "single": "vite build --mode single && node scripts/inline.mjs dist/index.html dist/genomology.html"
   },
   "dependencies": {
     "react": "^19.0.0",

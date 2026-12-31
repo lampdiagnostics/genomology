@@ -3,6 +3,7 @@
 // mark are drawn over it in the video (they are not part of the app's own drawing).
 
 import { startEncoding } from './videoEncode';
+import { fallbackFormat } from './recordCan';
 
 export const WATERMARK = 'genomology.org';
 const FPS = 30;
@@ -18,20 +19,6 @@ const even = (x: number): number => Math.max(2, Math.round(x / 2) * 2);
 export function videoDims(width: number, height: number): { w: number; h: number; k: number } {
   const k = Math.min(1, 1920 / Math.max(width, height, 1), 1080 / Math.max(1, Math.min(width, height)));
   return { w: even(width * k), h: even(height * k), k };
-}
-
-/** The best format MediaRecorder can make (the fallback where WebCodecs is missing). */
-function fallbackFormat(): { mime: string; ext: string } | null {
-  if (typeof MediaRecorder === 'undefined') return null;
-  for (const [mime, ext] of [['video/mp4;codecs=avc1', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9', 'webm'], ['video/webm', 'webm']] as const) {
-    if (MediaRecorder.isTypeSupported(mime)) return { mime, ext };
-  }
-  return null;
-}
-
-/** Whether this browser can record at all. */
-export function canRecord(): boolean {
-  return (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') || fallbackFormat() !== null;
 }
 
 /** Record `source` until stopped. `look()` is asked every frame for the caption and the colours to write it in. */
@@ -146,16 +133,4 @@ export async function startRecording(source: HTMLCanvasElement, look: () => { ca
     console.warn('Video recording could not start:', e);
     return null;
   }
-}
-
-/** Save a file to Downloads. */
-export function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

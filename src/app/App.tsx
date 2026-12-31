@@ -1,7 +1,7 @@
 // The page: the shared state (sequence, theme, window shape, what is hidden), the keys,
 // opening files, and the window with its controls.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clamp, trueShapePxPerAng } from '../core/camera';
 import { wheelPxPerBp } from '../core/wheel';
 import { levelName, presetPxPerAng } from '../core/lod';
@@ -13,7 +13,7 @@ import type { Sequence } from '../core/sequence';
 import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
-import { PathBar, PathsPanel, splitPathFiles, usePaths } from './paths';
+import { PathBar, splitPathFiles, usePaths } from './paths';
 import type { PointLook } from '../core/path';
 import { MOST_AWAY, NEAR_WHEEL, ViewController } from './view';
 
@@ -46,6 +46,9 @@ const QUIET_OPENING_MS = 3000;
 const plainOpening = (): boolean => typeof window !== 'undefined' && !window.location.search;
 /** Where ? How to opens. */
 export type HelpAt = 'top' | 'beta' | 'files';
+
+/** The ▷ Paths panel is fetched when it is first opened. */
+const PathsPanel = lazy(() => import('./PathsPanel'));
 
 const openingPx = (): number => (window.innerWidth < 700 ? 26 : 34);
 
@@ -523,7 +526,7 @@ export function App() {
         opened={opened} pickPart={pickPart} models={models} model={model} pickModel={pickModel}
         closeFile={closeFile} chooseFile={chooseFile} home={home}
       />
-      {pathsOpen && hidden === 0 && !quiet && <PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} />}
+      {pathsOpen && hidden === 0 && !quiet && <Suspense fallback={null}><PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} /></Suspense>}
       <PathBar paths={paths} hidden={hidden !== 0} />
       {note && hidden === 0 && (
         <div className={`top-line${note.bad ? ' bad' : ''}`} role="status">{note.text}</div>
