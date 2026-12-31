@@ -1,14 +1,31 @@
-// ? How to: short points on moving, zooming, turning, files, what is drawn, how true it is,
-// this beta, and credits. Centred, with a ×. It can open at a section (the Beta mark opens
-// About this beta). Kept short on purpose: one line a point.
+// ? How to. The whole window, dimmed and blurred over the picture, with a × at the top right and
+// three pages chosen along the top (the owner, 31 Dec 2026, after a virtual tour's page of
+// controls): BASIC and ADVANCED are tables of controls, the keys drawn as keys on the left and
+// what each does on the right, under "Mouse", "Keyboard" and "Touch"; ABOUT keeps what is not a
+// control (paths, files, what is drawn, how true it is, this beta, credits). It can open at a
+// section of ABOUT (the Beta mark opens About this beta). Fetched when first opened.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { HelpAt } from './App';
 import type { Theme } from '../core/theme';
 import { PHIX_DIFFERENCES } from './data';
 
-export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme: Theme; at: HelpAt }) {
+type Page = 'basic' | 'advanced' | 'about';
+const PAGES: readonly { id: Page; label: string }[] = [{ id: 'basic', label: 'Basic' }, { id: 'advanced', label: 'Advanced' }, { id: 'about', label: 'About' }];
+
+/** A key, drawn as a key. */
+const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
+/** The four arrows, laid out as on a keyboard. */
+const Arrows = () => <span className="keys-t"><K>↑</K><span><K>←</K><K>↓</K><K>→</K></span></span>;
+const Wasd = () => <span className="keys-t"><K>W</K><span><K>A</K><K>S</K><K>D</K></span></span>;
+/** One control: how it is done, and what it does. */
+const Row = ({ how, children }: { how: ReactNode; children: ReactNode }) => (
+  <div className="howto-row"><div className="how">{how}</div><div className="what">{children}</div></div>
+);
+
+export default function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme: Theme; at: HelpAt }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState<Page>(at === 'top' ? 'basic' : 'about');
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
     if (at === 'top') return;
@@ -17,48 +34,87 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
   }, [at]);
   const nt = theme.nucleotides;
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal box" role="dialog" aria-modal="true" aria-label="How to" tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
-        <button className="close" onClick={onClose} aria-label="Close">×</button>
-        <h2>How to</h2>
+    <div className="howto" role="dialog" aria-modal="true" aria-label="How to" tabIndex={-1} ref={ref} onClick={onClose}>
+      <button className="howto-close" onClick={onClose} aria-label="Close">×</button>
+      <div className="howto-page" onClick={(e) => e.stopPropagation()}>
+        <div className="howto-tabs" role="tablist" aria-label="How to">
+          {PAGES.map((t) => (
+            <button key={t.id} role="tab" aria-selected={page === t.id} className={page === t.id ? 'on' : ''} onClick={() => { setPage(t.id); ref.current?.scrollTo({ top: 0 }); }}>{t.label}</button>
+          ))}
+        </div>
 
-        <h3>Move along the sequence</h3>
+        {page === 'basic' && (
+          <>
+            <h2>Mouse</h2>
+            <Row how="Scroll">Travel along the sequence</Row>
+            <Row how={<><K>Shift</K> + scroll</>}>Zoom out to the genes and the circle, and back</Row>
+            <Row how="Click and drag">Move the molecule about the window</Row>
+            <Row how={<><K>Option</K> + drag</>}>Turn the view</Row>
+
+            <h2>Keyboard</h2>
+            <Row how={<Arrows />}>Travel along the sequence</Row>
+            <Row how={<><K>Space</K></>}>Hold still, or move</Row>
+            <Row how={<><K>+</K><K>−</K></>}>Zoom in and out</Row>
+            <Row how={<K>0</K>}>Home: back to the start</Row>
+            <Row how={<K>M</K>}>Hide or show the menu</Row>
+            <Row how={<><K>?</K><K>Esc</K></>}>Open and close this page</Row>
+
+            <h2>Touch</h2>
+            <Row how="A finger, along the molecule">Travel along the sequence</Row>
+            <Row how="A finger, up or down, or a pinch">Zoom</Row>
+            <Row how="Two fingers, up or down">Turn the view</Row>
+          </>
+        )}
+
+        {page === 'advanced' && (
+          <>
+            <h2>Mouse</h2>
+            <Row how="Scroll">Travel along the sequence: up and right are forward (toward 3′)</Row>
+            <Row how={<><K>Shift</K> + scroll</>}>Zoom: atoms, base pairs, sequence, genes, the circle</Row>
+            <Row how="Click and drag">Move the molecule, or the circle, about the window</Row>
+            <Row how={<><K>Option</K> + scroll or drag, sideways</>}>Turn about the upright axis</Row>
+            <Row how={<><K>Option</K> + scroll or drag, up and down</>}>Turn about the level axis (also the right button)</Row>
+            <Row how="The scale, bottom right">The next step out</Row>
+            <Row how="◀◀ ▶▶, bottom left">A pace slower or faster, toward 5′ or 3′</Row>
+
+            <h2>Keyboard</h2>
+            <Row how={<Arrows />}>Travel: ↑ → forward, ↓ ← back</Row>
+            <Row how={<Wasd />}>Move the molecule about the window</Row>
+            <Row how={<><K>Z</K><K>X</K></>}>Nearer and farther, the picture just as it is</Row>
+            <Row how={<K>F</K>}>Held with any of these: three times as fast</Row>
+            <Row how={<><K>Shift</K> + <K>↑</K><K>↓</K> <span className="or">or</span> <K>+</K><K>−</K></>}>Zoom</Row>
+            <Row how={<><K>Option</K> + <K>←</K><K>↑</K><K>↓</K><K>→</K></>}>Tapped: a quarter turn. Held: turn for as long as you hold</Row>
+            <Row how={<><K>J</K><K>L</K></>}>Move by itself toward 5′ or 3′; again for the next pace</Row>
+            <Row how={<><K>Space</K> <span className="or">or</span> <K>K</K></>}>Hold still, or move</Row>
+            <Row how={<K>0</K>}>Home: the start, side-on and level</Row>
+            <Row how={<><K>PgUp</K><K>PgDn</K></>}>The sequence before or after, in a file of several</Row>
+            <Row how={<K>P</K>}>Paths: make, play and record</Row>
+            <Row how={<K>Enter</K>}>Making a path: add this view. Otherwise: play</Row>
+            <Row how={<K>O</K>}>Open a file</Row>
+            <Row how={<K>M</K>}>Hide or show the menu</Row>
+            <Row how={<K>H</K>}>Hide or show the controls</Row>
+            <Row how={<><K>?</K><K>Esc</K></>}>Open and close this page</Row>
+
+            <h2>Touch</h2>
+            <Row how="A finger, along the molecule">Travel along the sequence</Row>
+            <Row how="A finger, up or down, or a pinch">Zoom</Row>
+            <Row how="Two fingers together, up or down">Turn about the level axis</Row>
+            <Row how="On the circle: a finger on the rim">Spin it; a flick spins it on</Row>
+            <Row how="On the circle: a finger off the rim">Move it about the window</Row>
+            <p className="credits howto-note">Review controls, at the bottom left when the page opens and in ☰ More, lists what the controls do in the view you are in.</p>
+          </>
+        )}
+
+        {page === 'about' && (
+          <div className="howto-about">
+        <h3>How it moves</h3>
         <ul>
-          <li><b>Scroll</b>: travel along the sequence; up and right are forward (toward 3′), down and left are back. The arrows, held, do the same: ↑ → forward, ↓ ← back.</li>
-          <li><b>◀◀ ▶▶</b> (J, L): move toward 5′ or 3′ by itself.</li>
           <li><b>Speed</b>: ▶▶ goes a pace faster toward 3′, from 0.5 to 500,000 base pairs a second. While it is moving toward 5′, ▶▶ slows it instead, pace by pace, down to a hold, and then on toward 3′. ◀◀ is the same the other way. The pace is written beside the buttons.</li>
-          <li><b>Space</b> (K): hold still or move.</li>
-          <li><b>Home</b> (0): back to the start.</li>
-        </ul>
-
-        <h3>Move the molecule about the window</h3>
-        <ul>
-          <li><b>Click and drag</b>: take hold of the molecule and put it anywhere in the window. It cannot be put right out of it: at the letters it can go up or down until it has left from between its two rows of letters, which stay in the window, one beside the other at that edge.</li>
-          <li><b>W A S D</b>, held: the same by the keyboard. You move up, left, down and right, and the picture goes the other way. Let go and it glides to a stop.</li>
-          <li><b>Z, X</b>, held: nearer and farther. The picture grows or shrinks just as it is (to eight times; to half, or from the wheel to an eighth): its shape and its level of detail do not change.</li>
-          <li><b>F</b>, held with any of these or with the arrows: three times as fast.</li>
-          <li><b>Home</b> (0) puts everything back.</li>
-        </ul>
-
-        <h3>Zoom</h3>
-        <ul>
-          <li><b>Shift + scroll</b>, <b>Shift + ↑ ↓</b>, pinch, + −: out to the genes and the whole molecule as a wheel, and back in. From closest to widest: atoms, base pairs, sequence, genes, the wheel.</li>
           <li><b>No closer than the opening view</b>, and nothing stretches the molecule: it is never drawn out of shape there.</li>
           <li><b>The place you set out from stays in the middle</b> as you zoom out. First the molecule lies straight across the window, with its genes over it. Zooming out farther it curves into a circle, with that place at the top; farther still, it grows smaller.</li>
-          <li><b>Upright</b> (☰ More › Look): the molecule from the top of the window to the bottom, its start at the top, with the writing still level. (A gene's name runs along its bar.)</li>
-          <li><b>Amino acids</b>: at the opening view only the sequence's own letters are written; the amino acids' rows come in as soon as you begin to zoom out.</li>
-          <li><b>Scale</b>, bottom right: the next step out.</li>
-        </ul>
-
-        <h3>Turn the view (any zoom)</h3>
-        <ul>
-          <li><b>Option + scroll or drag, sideways</b> (Option + ← →): about the upright axis. A quarter turn is end-on.</li>
-          <li><b>Option + scroll or drag, up and down</b> (Option + ↑ ↓, or the right button): about the level axis (the molecule's own, when zoomed in).</li>
-          <li><b>Option + an arrow, tapped</b>: a quarter turn that way, to the next square view. Held, it turns for as long as you hold it.</li>
-          <li><b>On a touch screen</b>: a finger along the molecule travels, up and down zooms; a pinch zooms; two fingers moved together up or down turn it about the level axis.</li>
-          <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way.</li>
-          <li><b>Home</b> (0): side-on and level again.</li>
-          <li>At the atoms, end-on, base pairs appear or disappear one at a time as it moves.</li>
+          <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way. A quarter turn about the upright axis is end-on; there, at the atoms, base pairs appear or disappear one at a time as it moves.</li>
+          <li><b>Upright</b> (☰ More › Look): the molecule from the top of the window to the bottom, its start at the top, with the writing still level.</li>
+          <li><b>More sequences</b>: ☰ More › Sequence lists the ones that come with the app.</li>
         </ul>
 
         <h3>Paths (presentations)</h3>
@@ -68,16 +124,6 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>⏺ Record</b> plays a path with the controls hidden and records it as a video (an MP4, 30 frames a second, at most 1920 × 1080) into your Downloads, with each point's caption written in it.</li>
           <li>A path is a small .genomology.json file for the sequence it was made on. This browser keeps yours; ⤓ downloads one, and one dropped on the window is opened. Nothing is sent anywhere.</li>
         </ul>
-        <h3>The wheel (zoomed right out)</h3>
-        <ul>
-          <li><b>Scroll</b>, wherever the pointer is: spin it; up is forward, toward 3′. <b>The arrows, held</b>: the same (↑ → forward, ↓ ← back). ◀◀ ▶▶ (J, L): its pace.</li>
-          <li><b>Click and drag</b>, or <b>W A S D</b>: take hold of the wheel and move it about the window, to bring any part of it to the middle. <b>Z, X</b>: nearer and farther, the wheel just as it is. <b>Home</b> puts it back. (On a touch screen: a finger off the rim moves it; on the rim it spins it, and a flick spins it on.)</li>
-          <li><b>Zoom</b> (to the next level of detail, and back to the straight molecule): Shift + scroll, Shift + ↑ ↓, pinch, + and −. Scrolling out past the whole wheel backs away from it.</li>
-          <li><b>Option + scroll or drag</b>: turn it in space, as above.</li>
-          <li><b>Genes</b>: slim solid bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Seen from the wheel's edge they float beside it instead, so that they do not stand between you and the rim. Genes that overlap float at different heights, each with its name on the side nearest you. Turned, a bar hides what is behind it.</li>
-        </ul>
-        <p className="credits">Review controls, at the bottom left when the page opens and in ☰ More, lists what the controls do in the view you are in.</p>
-
         <h3 id="about-files">Your files</h3>
         <ul>
           <li><b>Drop</b> FASTA, FASTQ, GenBank or GFF on the window (O to browse). .gz works.</li>
@@ -96,6 +142,7 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Base pairs</b>: two backbones and a rung for each pair.</li>
           <li><b>Sequence</b>: blocks of colour, each the mix of its bases.</li>
           <li><b>Genes</b>: floating bars, each with an arrowhead pointing the way it is read; above the molecule for one strand, below for the other.</li>
+          <li><b>Round the circle</b>, genes are slim solid bars floating off the stretch that codes for them, on a faint beam: outside the wheel for genes read along the sequence, inside it for genes on the other strand. Seen from the wheel's edge they float beside it instead, so that they do not stand between you and the rim. Genes that overlap float at different heights, each with its name on the side nearest you. Turned, a bar hides what is behind it.</li>
           <li><b>Amino acids in six frames</b>, at the letters: what each three bases would make by the standard genetic code. Three rows above the letters for the sequence as given, three below for the other strand, read the other way. * is a stop. Every possible reading is shown, whether or not anything is made there. Zooming out, the genes arrive while the rows are still there: each gene's own row is marked in its colour and its beam rises from that row. Then the rows go, and the beam comes down to the strand the gene is on.</li>
         </ul>
 
@@ -116,12 +163,6 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li><b>Write to us</b>: <a href="mailto:hello@genomology.org">hello@genomology.org</a>.</li>
           <li><b>Open source</b>: <a href="https://github.com/lampdiagnostics/genomology" target="_blank" rel="noreferrer">github.com/lampdiagnostics/genomology</a>.</li>
         </ul>
-
-        <h3>More keys</h3>
-        <ul>
-          <li><b>M</b> menu · <b>H</b> hide the controls · <b>O</b> open a file · <b>?</b> this page · <b>Esc</b> close.</li>
-        </ul>
-
         <h3>Credits</h3>
         <ul className="credits">
           <li>A companion to <a href="https://sp4cetime.org" target="_blank" rel="noreferrer">sp4cetime</a>, by Lamp Diagnostics.</li>
@@ -130,6 +171,8 @@ export function HelpDialog({ onClose, theme, at }: { onClose: () => void; theme:
           <li>Atom sizes: Bondi, <i>J. Phys. Chem.</i> 68 (1964) 441–451. Colours as in genome browsers.</li>
         </ul>
         <p className="version-line">Genomology {__APP_VERSION__} · beta</p>
+          </div>
+        )}
       </div>
     </div>
   );

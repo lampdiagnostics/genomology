@@ -7,7 +7,7 @@
 //                 and what is listed under the title
 // H hides them all; on a touch screen, a tap on empty space.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
 import { stepPace as nextPace } from '../core/motion';
@@ -17,9 +17,11 @@ import type { Theme } from '../core/theme';
 import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
 import type { OpenedFile } from './files';
-import { HelpDialog } from './HelpDialog';
 import { BackIcon, ForwardIcon, HelpIcon, HomeIcon, MoreIcon, OpenIcon, PathsIcon, PauseIcon, PlayIcon } from './Icons';
 import type { ViewController } from './view';
+
+/** ? How to is fetched when it is first opened. */
+const HelpDialog = lazy(() => import('./HelpDialog'));
 
 /** The lines that can be listed under the title, in the order they are shown. */
 export type InfoKey = 'sequence' | 'contig' | 'basePair' | 'gene' | 'showing' | 'whole' | 'pace' | 'turn';
@@ -367,7 +369,7 @@ export function Pane(p: Props) {
         </>
       )}
 
-      {p.help && <HelpDialog onClose={() => p.setHelp(null)} theme={theme} at={p.help} />}
+      {p.help && <Suspense fallback={null}><HelpDialog onClose={() => p.setHelp(null)} theme={theme} at={p.help} /></Suspense>}
     </>
   );
 }
