@@ -1626,12 +1626,11 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
       const turned = wh.k > 0 && (wh.yaw !== 0 || wh.pitch !== 0);
       const on = best.on;
       const seenAtPlace = (i: number): boolean => {
-        const [sx, sy, sz] = rimPlace(wh, cam, i, on.o, on.k);
+        const [sx, sy] = rimPlace(wh, cam, i, on.o, on.k);
         if (sx < 0 || sx > input.width || sy < 0 || sy > input.height) return false;
         if (!turned) return true;
         // (Not where the box itself is not drawn: gone past the viewer, or lost in the distance.
         // A name was left there with no box under it. The far side of the wheel counts as seen.)
-        void sz;
         if (farFade(rimScale(wh, cam, i)) * rimInFront(wh, cam, i) < 0.5) return false;
         return surfaceAt(wh, cam, i, on, ppi).along >= 0.65 * rimLarger(wh, cam, i, on.o, on.k);
       };
@@ -1664,17 +1663,13 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         sticky = vHi - vLo < edgeLo + edgeHi ? (vLo + vHi) / 2 : Math.min(vHi - edgeHi, Math.max(vLo + edgeLo, want));
       } else if (turned) return [];
       const mid = lo > hi ? want : Math.min(hi, Math.max(lo, sticky));
-      const second = ranked[1];
-      const share = second ? smoothstep(-2, 2, best.z - second.z) : 1;
       // (Too small to read, it fades out.)
       // (And backed away from the standing circle until it is about half the window's size, it
       // has gone: between 1.3 and 1.7 times away. The owner, 30 Dec 2026.)
       const read = smoothstep(4.5, 6, (fit.size / geneScale) * seenAt) * (1 - smoothstep(1.3, 1.7, 1 + wh.standing * (backed - 1)));
       if (read < 0.02) return [];
       const out: BarLabel[] = [{ text: fit.text, size: fit.size, mid, on: best.on, ppi, share: nameW * read }];
-      // (On one side only, the one facing the viewer: the owner, 30 Dec 2026. It used to come up on a
-      // second side too as that came level with the first.)
-      void second; void share;
+      // (On one side only, the one facing the viewer: the owner, 30 Dec 2026.)
       return out;
     };
     // Of two opposite sides of a box, the name is on the one that is toward the viewer at the
@@ -1750,7 +1745,6 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         }
       }
       if (g) {
-        const m = (a + b) / 2 - 0.5;
         // (Painted after the whole of its own bar, so no piece of the bar lies over it.)
         // The name is on one side of its box always, and goes with the box: the side that is
         // toward the viewer where they are looking, which is the box's front face-on and, once
@@ -1758,7 +1752,6 @@ function drawGenesRim(ctx: CanvasRenderingContext2D, input: FrameInput, wh: Whee
         // in a quarter turn, with the box, and at no other time (the owner, 30 Dec 2026: it went
         // to whichever side was nearest, and so changed at 45° as well).
         const sidesOf: Surface[] = [{ o: oc + deep * vo, k: kMid + deep * vk, uo, uk, level }, { o: oc - deep * vo, k: kMid - deep * vk, uo, uk, level }];
-        void m;
         for (const label of write(sidesOf, 0)) {
           const shown = nearHalf(wh, cam, label.mid, edge);
           // (Its depth is that of its own bar's nearest part, a hair nearer, so no part of its own bar

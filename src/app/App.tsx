@@ -12,7 +12,7 @@ import { DEFAULT_SEQUENCE, THEMES, loadFromLibrary, loadLibrary, type LibraryEnt
 import type { Sequence } from '../core/sequence';
 import { DnaCanvas, REVEAL_MS } from './DnaCanvas';
 import { openFiles, type OpenedFile } from './files';
-import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
+import { Pane, stepPace } from './Pane';
 import { PathBar, splitPathFiles, usePaths } from './paths';
 import type { PointLook } from '../core/path';
 import { MOST_AWAY, NEAR_WHEEL, ViewController, type HomeView } from './view';
@@ -79,7 +79,6 @@ export function App() {
   const [hints, setHints] = useState(false);
   /** Genes are always thrown off their own strand's side (the owner, 29 December 2026): there is no choice in the menu. */
   const geneSides = 'strand' as const;
-  const [listed, setListed] = useState<ReadonlySet<InfoKey>>(DEFAULT_LISTED);
   const [hidden, setHidden] = useState<Hidden>(() => (plainOpening() ? 2 : 0));
   /** The quiet opening: true until the controls and the words have begun to fade in. */
   const [quiet, setQuiet] = useState<boolean>(plainOpening);
@@ -171,11 +170,6 @@ export function App() {
       if (mine === asked.current) setNote({ text: `${entry.name} could not be fetched${err instanceof Error ? `: ${err.message}` : '.'}`, bad: true });
     });
   }, [library]);
-  const closeFile = useCallback(() => {
-    setOpened(null);
-    setNote(null);
-  }, []);
-
   const openedRef = useRef(opened);
   const pathsRef = useRef<ReturnType<typeof usePaths> | null>(null);
   openedRef.current = opened;
@@ -525,12 +519,12 @@ export function App() {
         onPick={pickPart} onInfo={setInfo} onTap={onTap}
       />
       <Pane
-        view={view} seq={seq} comp={comp} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
+        view={view} seq={seq} info={info} themes={THEMES} theme={theme} setTheme={setThemeId}
         round={roundPref} setRound={setRound} phone={phone}
-        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
+        atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart} models={models} model={model} pickModel={pickModel}
-        closeFile={closeFile} chooseFile={chooseFile} home={home} homeSet={homeAt !== null} setHomeHere={setHomeHere}
+        chooseFile={chooseFile} home={home} homeSet={homeAt !== null} setHomeHere={setHomeHere}
       />
       {pathsOpen && hidden === 0 && !quiet && <Suspense fallback={null}><PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} /></Suspense>}
       <PathBar paths={paths} hidden={hidden !== 0} />

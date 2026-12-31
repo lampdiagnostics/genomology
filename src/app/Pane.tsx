@@ -1,18 +1,18 @@
 // The window's controls, condensed as in sp4cetime:
-//   top left      the title pill: name, position, and the lines chosen in ☰ More
-//   top right     a row of round buttons: Home · Open · ☰ (? How to is the first thing in ☰ More)
-//   bottom left   the dock (bottom centre on a phone): toward 5′, hold or move, toward 3′, and the pace
-//   bottom right  the scale (a button: the next scale out), with a line under it while the picture is magnified (whether it is stretched is said under the title, when Showing is listed)
-//   ☰ More        everything else: the sequence and its file, go to, look,
-//                 and what is listed under the title
+//   top left      the title pill: name, position, and the sequence's name
+//   top right     a row of round buttons: Home · Open · ▷ Paths · ☰ More
+//   bottom left   the dock (bottom centre on a phone): toward 5′, hold or move, toward 3′, and the pace;
+//                 over it, at the opening, the "Review controls" button
+//   bottom right  the scale (a button: the next scale out), with a line under it while the picture is magnified
+//   ☰ More        a stack of rows: How to; Sequences, Go to… and Look, each opening its list; Paths
 // H hides them all; on a touch screen, a tap on empty space.
 
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { RISE } from '../core/helix';
 import { WIDTH_PRESETS, presetPxPerAng, type LevelName } from '../core/lod';
 import { stepPace as nextPace } from '../core/motion';
 import { ATOM_SIZE_MIN, type FrameInfo } from '../core/render';
-import { baseAt, complement, countRange, geneSpan, genesAt, partIndexAt, wrapIndex, type Composition, type Sequence } from '../core/sequence';
+import { geneSpan, partIndexAt, wrapIndex, type Sequence } from '../core/sequence';
 import type { Theme } from '../core/theme';
 import { formatBp, formatInt, niceStep } from '../core/ticks';
 import type { HelpAt, Hidden } from './App';
@@ -22,20 +22,6 @@ import type { ViewController } from './view';
 
 /** ? How to is fetched when it is first opened. */
 const HelpDialog = lazy(() => import('./HelpDialog'));
-
-/** The lines that can be listed under the title, in the order they are shown. */
-export type InfoKey = 'sequence' | 'contig' | 'basePair' | 'gene' | 'showing' | 'whole' | 'pace' | 'turn';
-export const INFO_ITEMS: readonly { key: InfoKey; label: string; hint: string }[] = [
-  { key: 'sequence', label: 'Sequence', hint: 'its name' },
-  { key: 'contig', label: 'File', hint: 'which sequence of the file this is' },
-  { key: 'basePair', label: 'Base pair', hint: 'the pair in the middle' },
-  { key: 'gene', label: 'Gene', hint: 'the gene in the middle' },
-  { key: 'showing', label: 'Showing', hint: 'the level of detail and the shape' },
-  { key: 'whole', label: 'Whole', hint: 'length, GC and genes' },
-  { key: 'pace', label: 'Pace', hint: 'how fast it is moving' },
-  { key: 'turn', label: 'Turn', hint: 'the angle about its axis' },
-];
-export const DEFAULT_LISTED: ReadonlySet<InfoKey> = new Set<InfoKey>(['sequence']);
 
 const paceText = (v: number): string => `${v < 1 ? String(v) : formatInt(v)} bp/s`;
 
@@ -65,7 +51,6 @@ export function formatLength(angstrom: number): string {
 interface Props {
   view: ViewController;
   seq: Sequence;
-  comp: Composition;
   info: FrameInfo | null;
   themes: readonly Theme[];
   /** The sequences that come with the app (PhiX174, and the library's, fetched when chosen), and which is shown when no file is open. */
@@ -85,8 +70,6 @@ interface Props {
   setUpright: (u: boolean) => void;
   hints: boolean;
   setHints: (h: boolean) => void;
-  listed: ReadonlySet<InfoKey>;
-  setListed: (s: ReadonlySet<InfoKey>) => void;
   hidden: Hidden;
   /** The quiet opening is still on: nothing is on screen yet. */
   quiet: boolean;
@@ -101,7 +84,6 @@ interface Props {
   setHomeHere: (on: boolean) => void;
   opened: OpenedFile | null;
   pickPart: (index: number) => void;
-  closeFile: () => void;
   chooseFile: () => void;
   home: () => void;
 }
@@ -111,13 +93,11 @@ const PART_OPTIONS = 400;
 const GENE_OPTIONS = 400;
 
 export function Pane(p: Props) {
-  const { view, seq, comp, info, theme, phone, opened } = p;
+  const { view, seq, info, theme, phone, opened } = p;
   const n = seq.bases.length;
   const centre = info?.centreIndex ?? 0;
   const pos = seq.circular ? wrapIndex(centre, n) : Math.min(Math.max(centre, 0), n - 1);
   const m = view.motion;
-  const rollDeg = Math.round(((((view.roll * 180) / Math.PI) % 360) + 540) % 360 - 180);
-  const yawDeg = Math.round(((((view.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180);
   // The whole sequence standing as a wheel: the controls then mean other things, and say so.
   const wheel = (info?.wheel?.standing ?? 0) > 0.5;
   // Laid end to end, positions are read out within the sequence the middle of the window is in.
@@ -149,64 +129,6 @@ export function Pane(p: Props) {
     view.zoomTo(next.px, presetPxPerAng(next.name, next.px, view.height));
   };
 
-  const line = (key: InfoKey): ReactNode => {
-    switch (key) {
-      case 'sequence':
-        return <span title={(part ? part.description : seq.description) || undefined}>{part ? part.name : seq.title}</span>;
-      case 'contig':
-        return opened ? (
-          <>{parts ? `${formatInt(partIndex + 1)} of ${formatInt(parts.length)} in ` : ''}{opened.fileName}</>
-        ) : (
-          <span className="muted">the built-in example</span>
-        );
-      case 'basePair': {
-        const b = baseAt(seq, pos);
-        if (!b) return null;
-        return (
-          <>
-            <span className={`nt nt-${b}`}>{b}</span>·<span className={`nt nt-${complement(b)}`}>{complement(b)}</span>
-            <span className="muted"> {b === 'N' ? 'unknown' : b === 'G' || b === 'C' ? '3 hydrogen bonds' : '2 hydrogen bonds'}</span>
-          </>
-        );
-      }
-      case 'gene': {
-        if (seq.genes.length === 0) return <span className="muted">none marked (drop a .gff or .gbk)</span>;
-        const genes = genesAt(seq, pos);
-        return genes.length === 0 ? (
-          <span className="muted">between genes</span>
-        ) : (
-          genes.slice(0, 3).map((g, k) => (
-            <span key={k}>{k > 0 && ', '}<b>{g.name}</b>{!phone && <span className="muted"> {g.product}</span>}</span>
-          ))
-        );
-      }
-      case 'showing':
-        return (
-          <>
-            {info?.level ?? 'Atoms'}
-            {info?.level === 'Sequence' && info.blockBp > 1 && <span className="muted"> · blocks of {formatInt(info.blockBp)} bp</span>}
-            <span className="muted"> · {info ? stretchText(info.stretch) : 'true shape'}</span>
-          </>
-        );
-      case 'whole': {
-        const a = part ? part.start : 0;
-        const c = countRange(comp, a, a + localLength);
-        const gc = (c[1]! + c[2]!) / Math.max(1, localLength - c[4]!);
-        const circle = part ? part.circular : !seq.linear;
-        return (
-          <span className="muted">
-            {formatBp(localLength)} · {circle ? 'circular' : 'linear, shown as a circle'} · GC {Math.round(gc * 1000) / 10}%
-            {seq.genes.length > 0 && ` · ${formatInt(seq.genes.length)} genes${parts ? ' in the file' : ''}`}
-          </span>
-        );
-      }
-      case 'pace':
-        return m.playing ? <>{paceText(Math.abs(m.speed))} <span className="muted">toward {m.speed < 0 ? '5′' : '3′'}</span></> : <span className="muted">held</span>;
-      case 'turn':
-        return <>{yawDeg}° round · {rollDeg}° over</>;
-    }
-  };
-  const lines = INFO_ITEMS.filter((it) => p.listed.has(it.key)).map((it) => ({ ...it, node: line(it.key) })).filter((l) => l.node !== null);
   // ☰ More: a short stack of rows; Sequences, Go to… and Look each open a list under them, one at a time (the owner, 31 Dec 2026).
   const [menu, setMenu] = useState<'seq' | 'goto' | 'look' | null>(null);
   useEffect(() => { if (!p.more) setMenu(null); }, [p.more]);
@@ -223,16 +145,9 @@ export function Pane(p: Props) {
             <div className="readout">
               <b>{formatInt(local + 1)}</b> <span className="muted">of {formatInt(localLength)}</span>
             </div>
-            {lines.length > 0 && (
-              <dl>
-                {lines.map((l) => (
-                  <div key={l.key} className="info-line">
-                    {lines.length > 1 && <dt>{l.label}</dt>}
-                    <dd>{l.node}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            <dl>
+              <div className="info-line"><dd><span title={(part ? part.description : seq.description) || undefined}>{part ? part.name : seq.title}</span></dd></div>
+            </dl>
           </section>
 
           <nav className="watch-row" aria-label="Views and controls">
@@ -311,7 +226,7 @@ export function Pane(p: Props) {
               <button className="menu-row" aria-expanded={menu === 'goto'} onClick={() => setMenu(menu === 'goto' ? null : 'goto')}>Go to… <span className="chev" aria-hidden="true">▾</span></button>
               {menu === 'goto' && (
                 <div className="menu-body">
-                  <GoTo view={view} seq={seq} offset={part ? part.start : 0} length={localLength} />
+                  <GoTo view={view} seq={seq} offset={part ? part.start : 0} length={localLength} done={() => p.setMore(false)} />
                   {seq.genes.length > 0 && seq.genes.length <= GENE_OPTIONS && (
                     <div className="row">
                       <select
@@ -328,9 +243,9 @@ export function Pane(p: Props) {
                       </select>
                     </div>
                   )}
-                  {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} />}
+                  {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} done={() => p.setMore(false)} />}
                   <label className="check" title="The Home button comes back to the view you have now, at once. Untick for the opening view. To change it, untick and tick again where you want it.">
-                    <input type="checkbox" checked={p.homeSet} onChange={(e) => p.setHomeHere(e.target.checked)} /> Set as Home
+                    <input type="checkbox" checked={p.homeSet} onChange={(e) => { p.setHomeHere(e.target.checked); p.setMore(false); }} /> Set as Home
                   </label>
                 </div>
               )}
@@ -341,23 +256,23 @@ export function Pane(p: Props) {
                   <div className="look-line">
                     <span className="muted">Mode</span>
                     <div className="seg2" role="group" aria-label="Mode">
-                      {p.themes.map((t) => <button key={t.id} className={theme.id === t.id ? 'on' : ''} aria-pressed={theme.id === t.id} onClick={() => p.setTheme(t.id)}>{t.name}</button>)}
+                      {p.themes.map((t) => <button key={t.id} className={theme.id === t.id ? 'on' : ''} aria-pressed={theme.id === t.id} onClick={() => { p.setTheme(t.id); p.setMore(false); }}>{t.name}</button>)}
                     </div>
                   </div>
                   {!phone && (
                     <div className="look-line">
                       <span className="muted">Window</span>
                       <div className="seg2" role="group" aria-label="Window">
-                        <button className={p.round ? 'on' : ''} aria-pressed={p.round} onClick={() => p.setRound(true)}>Round</button>
-                        <button className={!p.round ? 'on' : ''} aria-pressed={!p.round} onClick={() => p.setRound(false)}>Full</button>
+                        <button className={p.round ? 'on' : ''} aria-pressed={p.round} onClick={() => { p.setRound(true); p.setMore(false); }}>Round</button>
+                        <button className={!p.round ? 'on' : ''} aria-pressed={!p.round} onClick={() => { p.setRound(false); p.setMore(false); }}>Full</button>
                       </div>
                     </div>
                   )}
                   <div className="look-line">
                     <span className="muted">View</span>
                     <div className="seg2" role="group" aria-label="View" title="Horizontal: the molecule across the window. Vertical: from the top of the window to the bottom, its start at the top; the writing stays level">
-                      <button className={!p.upright ? 'on' : ''} aria-pressed={!p.upright} onClick={() => p.setUpright(false)}>Horizontal</button>
-                      <button className={p.upright ? 'on' : ''} aria-pressed={p.upright} onClick={() => p.setUpright(true)}>Vertical</button>
+                      <button className={!p.upright ? 'on' : ''} aria-pressed={!p.upright} onClick={() => { p.setUpright(false); p.setMore(false); }}>Horizontal</button>
+                      <button className={p.upright ? 'on' : ''} aria-pressed={p.upright} onClick={() => { p.setUpright(true); p.setMore(false); }}>Vertical</button>
                     </div>
                   </div>
                   <label className="row slider">
@@ -365,12 +280,13 @@ export function Pane(p: Props) {
                     <input
                       type="range" min={ATOM_SIZE_MIN} max={1} step={0.05} value={p.atomSize}
                       onChange={(e) => p.setAtomSize(Number(e.target.value))}
+                      onPointerUp={() => p.setMore(false)} onKeyUp={(e) => { if (e.key === 'Enter') p.setMore(false); }}
                       aria-valuetext={`${Math.round(p.atomSize * 100)}% of full size`}
                     />
                     <span className="muted readout">{p.atomSize >= 0.999 ? 'full' : `${Math.round(p.atomSize * 100)}%`}</span>
                   </label>
                   <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
-                    <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
+                    <input type="checkbox" checked={p.shading} onChange={(e) => { p.setShading(e.target.checked); p.setMore(false); }} /> Shading round the atoms
                   </label>
                 </div>
               )}
@@ -392,7 +308,7 @@ function flyToGene(view: ViewController, seq: Sequence, g: Sequence['genes'][num
 }
 
 /** For a genome's thousands of genes: type a name (or the start of one, or of its product). */
-function GoToGene({ view, seq }: { view: ViewController; seq: Sequence }) {
+function GoToGene({ view, seq, done }: { view: ViewController; seq: Sequence; done: () => void }) {
   const [text, setText] = useState('');
   const [missed, setMissed] = useState(false);
   const go = (): void => {
@@ -403,7 +319,7 @@ function GoToGene({ view, seq }: { view: ViewController; seq: Sequence }) {
       seq.genes.find((x) => x.name.toLowerCase().startsWith(t)) ??
       seq.genes.find((x) => x.product.toLowerCase().includes(t));
     setMissed(!g);
-    if (g) flyToGene(view, seq, g);
+    if (g) { flyToGene(view, seq, g); done(); }
   };
   return (
     <form
@@ -422,7 +338,7 @@ function GoToGene({ view, seq }: { view: ViewController; seq: Sequence }) {
 }
 
 /** Go to a position, counted within the sequence the window is in (offset: where that one starts). */
-function GoTo({ view, seq, offset, length }: { view: ViewController; seq: Sequence; offset: number; length: number }) {
+function GoTo({ view, seq, offset, length, done }: { view: ViewController; seq: Sequence; offset: number; length: number; done: () => void }) {
   const [text, setText] = useState('');
   const n = seq.bases.length;
   const go = (): void => {
@@ -431,6 +347,7 @@ function GoTo({ view, seq, offset, length }: { view: ViewController; seq: Sequen
     // Within the sequence the window is in; on a single circle, any number wraps round.
     const within = seq.circular && length === n ? wrapIndex(v - 1, n) : Math.min(Math.max(v - 1, 0), length - 1);
     view.flyToIndex(offset + within);
+    done();
   };
   return (
     <form
@@ -447,8 +364,3 @@ function GoTo({ view, seq, offset, length }: { view: ViewController; seq: Sequen
   );
 }
 
-function stretchText(s: number): string {
-  if (Math.abs(s - 1) < 0.02) return 'true shape';
-  const f = (v: number): string => (v < 10 ? v.toFixed(1) : formatInt(v));
-  return s > 1 ? `stretched ×${f(s)} across` : `squashed ×${f(1 / s)} across`;
-}
