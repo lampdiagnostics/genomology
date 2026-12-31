@@ -372,9 +372,6 @@ export function Pane(p: Props) {
                   <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
                     <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
                   </label>
-                  <label className="check" title="A few lines at the bottom left saying what the controls do in the present view">
-                    <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Review controls
-                  </label>
                 </div>
               )}
 

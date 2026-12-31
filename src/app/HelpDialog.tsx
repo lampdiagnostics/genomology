@@ -101,7 +101,7 @@ export default function HelpDialog({ onClose, theme, at }: { onClose: () => void
             <Row how="Two fingers together, up or down">Turn about the level axis</Row>
             <Row how="On the circle: a finger on the rim">Spin it; a flick spins it on</Row>
             <Row how="On the circle: a finger off the rim">Move it about the window</Row>
-            <p className="credits howto-note">Review controls, at the bottom left when the page opens and in ☰ More, lists what the controls do in the view you are in.</p>
+            <p className="credits howto-note">Review controls, at the bottom left when the page opens, lists what the controls do in the view you are in.</p>
           </>
         )}
 
