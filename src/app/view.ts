@@ -25,6 +25,9 @@ const CLOSING_FAST = 3.5;
  * 1/NEAR_WHEEL times its size. (Nearer than that one was up against the circle, or inside it.) */
 export const NEAR_WHEEL = 0.5;
 
+/** A view as it stands: the place, the zooms, the turn, where the picture is in the window, and how it is moving. */
+export interface HomeView { centre: number; pxPerBp: number; pxPerAng: number; roll: number; yaw: number; panX: number; panY: number; away: number; speed: number; playing: boolean }
+
 export class ViewController {
   motion: Motion;
   pxPerBp: number;
@@ -408,16 +411,39 @@ export class ViewController {
     const c = this.camera().centre;
     this.flyTo(this.circular ? Math.round(c / this.length) * this.length : 0, pxPerBp);
   }
-  /** Home: the opening screen. Position 1, the given width in its true shape, level, moving 5′→3′ at 2 bp/s. */
-  home(pxPerBp: number): void {
-    this.motion = { ...this.motion, speed: 2, playing: true };
-    this.magnifyReset();
+  /** Home: the opening screen, at once. Position 1, the given width in its true shape, level, in the
+   * middle of the window, moving 5′→3′ at 2 bp/s. (The owner, 31 Dec 2026: it used to travel
+   * back from wherever the view was; now it is simply there.) */
+  home(pxPerBp: number, at?: HomeView): void {
+    this.fl = null;
+    this.poseTw = null;
+    this.heightTw = null;
+    this.rollTw = null;
+    this.yawTw = null;
+    this.spin = null;
+    this.mag = 1;
+    this.magX = 0;
+    this.magY = 0;
     this.away = 1;
     this.panX = 0;
     this.panY = 0;
-    this.flyToStart(pxPerBp);
-    this.heightTo(trueShapePxPerAng({ centre: 0, pxPerBp, pxPerAng: 1, roll: 0 }, this.height));
-    this.resetRoll();
+    this.pxPerBp = clamp(pxPerBp, this.minPx, this.maxPx);
+    this.pxPerAng = clamp(trueShapePxPerAng({ centre: 0, pxPerBp: this.pxPerBp, pxPerAng: 1, roll: 0 }, this.height), MIN_PX_PER_ANG, MAX_PX_PER_ANG);
+    this.roll = 0;
+    this.yaw = 0;
+    this.motion = reanchor({ ...this.motion, speed: 2, playing: true }, performance.now(), 0);
+    // (Or the view that was set as Home, ☰ More › Go to…: just as it was, moving or held.)
+    if (at) {
+      this.pxPerBp = clamp(at.pxPerBp, this.minPx, this.maxPx);
+      this.pxPerAng = clamp(at.pxPerAng, MIN_PX_PER_ANG, MAX_PX_PER_ANG);
+      this.roll = at.roll;
+      this.yaw = at.yaw;
+      this.panX = at.panX;
+      this.panY = at.panY;
+      this.away = at.away;
+      this.motion = reanchor({ ...this.motion, speed: at.speed, playing: at.playing }, performance.now(), clampCentre(at.centre, this.length, this.circular));
+    }
+    this.changed();
   }
   /** Width zoom to a preset about the middle (and, if given, a matching height). */
   zoomTo(pxPerBp: number, pxPerAng?: number): void {
@@ -459,7 +485,7 @@ export class ViewController {
   }
 
   /** The view as a path's point keeps it: the place as an index of the sequence itself, the zooms, the turn, the viewer's place, the pace. */
-  snapshot(): { centre: number; pxPerBp: number; pxPerAng: number; roll: number; yaw: number; panX: number; panY: number; away: number; speed: number; playing: boolean } {
+  snapshot(): HomeView {
     const c = this.camera();
     const centre = this.circular ? ((c.centre % this.length) + this.length) % this.length : c.centre;
     return { centre, pxPerBp: c.pxPerBp, pxPerAng: c.pxPerAng, roll: c.roll, yaw: c.yaw ?? 0, panX: this.panX, panY: this.panY, away: this.away, speed: this.motion.speed, playing: this.motion.playing };

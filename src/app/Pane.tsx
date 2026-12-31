@@ -96,6 +96,9 @@ interface Props {
   setMore: (m: boolean) => void;
   help: HelpAt | null;
   setHelp: (h: HelpAt | null) => void;
+  /** Whether a view has been set as Home, and setting the present one (or going back to the opening view). */
+  homeSet: boolean;
+  setHomeHere: (on: boolean) => void;
   opened: OpenedFile | null;
   pickPart: (index: number) => void;
   closeFile: () => void;
@@ -204,12 +207,9 @@ export function Pane(p: Props) {
     }
   };
   const lines = INFO_ITEMS.filter((it) => p.listed.has(it.key)).map((it) => ({ ...it, node: line(it.key) })).filter((l) => l.node !== null);
-  const toggleListed = (key: InfoKey): void => {
-    const s = new Set(p.listed);
-    if (s.has(key)) s.delete(key);
-    else s.add(key);
-    p.setListed(s);
-  };
+  // ☰ More: a short stack of rows; Sequences, Go to… and Look each open a list under them, one at a time (the owner, 31 Dec 2026).
+  const [menu, setMenu] = useState<'seq' | 'goto' | 'look' | null>(null);
+  useEffect(() => { if (!p.more) setMenu(null); }, [p.more]);
 
   return (
     <>
@@ -283,87 +283,102 @@ export function Pane(p: Props) {
           </div>
 
           {p.more && (
-            <aside className="box panel" aria-label="More">
-              <button className="help-row" onClick={() => p.setHelp('top')}><HelpIcon /> How to <span className="muted">(?)</span></button>
-              <h2>Sequence</h2>
-              <div className="panel-name">{part ? `${part.name} · ${seq.title}` : seq.title}</div>
-              <div className="row wrap">
-                <button onClick={p.chooseFile}>Open a file…</button>
-                {opened && <button onClick={p.closeFile}>Back to {p.models[p.model]?.name ?? 'PhiX174'}</button>}
-              </div>
-              <div className="row">
-                <select aria-label="Model sequence" value={opened ? -1 : p.model} onChange={(e) => { p.pickModel(Number(e.target.value)); p.setMore(false); }}>
-                  {opened && <option value={-1}>(your file)</option>}
-                  {p.models.map((s, k) => <option key={k} value={k}>{s.title} ({formatBp(s.bases)})</option>)}
-                </select>
-              </div>
-              {parts && (
-                <div className="row">
-                  <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => { p.pickPart(Number(e.target.value)); p.setMore(false); }}>
-                    {parts.slice(0, PART_OPTIONS).map((c, k) => (
-                      <option key={k} value={k}>{k + 1} · {c.name} ({formatBp(c.length)})</option>
-                    ))}
-                    {partIndex >= PART_OPTIONS && part && <option value={PART_OPTIONS}>{partIndex + 1} · {part.name}</option>}
-                  </select>
+            <aside className="box panel menu" aria-label="More">
+              <button className="menu-row" onClick={() => p.setHelp('top')}><HelpIcon /> How to <span className="menu-key">?</span></button>
+
+              <button className="menu-row" aria-expanded={menu === 'seq'} onClick={() => setMenu(menu === 'seq' ? null : 'seq')}>Sequences <span className="chev" aria-hidden="true">▾</span></button>
+              {menu === 'seq' && (
+                <div className="menu-body">
+                  {opened && <div className="menu-item" aria-current="true"><span>{part ? `${part.name} · ${seq.title}` : seq.title}</span><span className="muted">your file</span></div>}
+                  {p.models.map((s, k) => (
+                    <button key={k} className="menu-item" aria-current={!opened && p.model === k ? 'true' : undefined} onClick={() => { p.pickModel(k); p.setMore(false); }}>
+                      <span>{s.title}</span><span className="muted">{formatBp(s.bases)}</span>
+                    </button>
+                  ))}
+                  {parts && (
+                    <div className="row">
+                      <select aria-label="Sequence in this file" value={Math.min(partIndex, PART_OPTIONS)} onChange={(e) => { p.pickPart(Number(e.target.value)); p.setMore(false); }}>
+                        {parts.slice(0, PART_OPTIONS).map((c, k) => (
+                          <option key={k} value={k}>{k + 1} · {c.name} ({formatBp(c.length)})</option>
+                        ))}
+                        {partIndex >= PART_OPTIONS && part && <option value={PART_OPTIONS}>{partIndex + 1} · {part.name}</option>}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
-              <h2>Go to</h2>
-              <GoTo view={view} seq={seq} offset={part ? part.start : 0} length={localLength} />
-              {seq.genes.length > 0 && seq.genes.length <= GENE_OPTIONS && (
-                <div className="row">
-                  <select
-                    aria-label="Go to a gene" value=""
-                    onChange={(e) => {
-                      const g = seq.genes[Number(e.target.value)];
-                      if (e.target.value !== '' && g) { flyToGene(view, seq, g); p.setMore(false); }
-                    }}
-                  >
-                    <option value="">Go to a gene…</option>
-                    {seq.genes.map((g, k) => (
-                      <option key={k} value={k}>{g.name}{g.product && ` · ${g.product}`} ({formatInt(geneSpan(g, n).end - geneSpan(g, n).start)} bp)</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} />}
-
-              <h2>Look</h2>
-              <div className="row wrap">
-                <select aria-label="Theme" value={theme.id} onChange={(e) => { p.setTheme(e.target.value); p.setMore(false); }}>
-                  {p.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-                {!phone && <button onClick={() => p.setRound(!p.round)}>{p.round ? '▭ Full window' : '◯ Round window'}</button>}
-              </div>
-              <label className="row slider">
-                <span className="muted">Atom size</span>
-                <input
-                  type="range" min={ATOM_SIZE_MIN} max={1} step={0.05} value={p.atomSize}
-                  onChange={(e) => p.setAtomSize(Number(e.target.value))}
-                  aria-valuetext={`${Math.round(p.atomSize * 100)}% of full size`}
-                />
-                <span className="muted readout">{p.atomSize >= 0.999 ? 'full' : `${Math.round(p.atomSize * 100)}%`}</span>
-              </label>
-              <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
-                <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
-              </label>
-              <label className="check" title="Show the molecule from the top of the window to the bottom, its start at the top; the writing stays level">
-                <input type="checkbox" checked={p.upright} onChange={(e) => p.setUpright(e.target.checked)} /> Upright (top to bottom)
-              </label>
-
-
-              <label className="check" title="A few lines at the bottom left saying what the controls do in the present view">
-                <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Review controls
-              </label>
-
-              <h2>Listed under the title</h2>
-              <div className="checks">
-                {INFO_ITEMS.map((it) => (
-                  <label key={it.key} className="check" title={it.hint}>
-                    <input type="checkbox" checked={p.listed.has(it.key)} onChange={() => toggleListed(it.key)} /> {it.label}
+              <button className="menu-row" aria-expanded={menu === 'goto'} onClick={() => setMenu(menu === 'goto' ? null : 'goto')}>Go to… <span className="chev" aria-hidden="true">▾</span></button>
+              {menu === 'goto' && (
+                <div className="menu-body">
+                  <GoTo view={view} seq={seq} offset={part ? part.start : 0} length={localLength} />
+                  {seq.genes.length > 0 && seq.genes.length <= GENE_OPTIONS && (
+                    <div className="row">
+                      <select
+                        aria-label="Go to a gene" value=""
+                        onChange={(e) => {
+                          const g = seq.genes[Number(e.target.value)];
+                          if (e.target.value !== '' && g) { flyToGene(view, seq, g); p.setMore(false); }
+                        }}
+                      >
+                        <option value="">Go to a gene…</option>
+                        {seq.genes.map((g, k) => (
+                          <option key={k} value={k}>{g.name}{g.product && ` · ${g.product}`} ({formatInt(geneSpan(g, n).end - geneSpan(g, n).start)} bp)</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {seq.genes.length > GENE_OPTIONS && <GoToGene view={view} seq={seq} />}
+                  <label className="check" title="The Home button comes back to the view you have now, at once. Untick for the opening view. To change it, untick and tick again where you want it.">
+                    <input type="checkbox" checked={p.homeSet} onChange={(e) => p.setHomeHere(e.target.checked)} /> Set as Home
                   </label>
-                ))}
-              </div>
+                </div>
+              )}
+
+              <button className="menu-row" aria-expanded={menu === 'look'} onClick={() => setMenu(menu === 'look' ? null : 'look')}>Look <span className="chev" aria-hidden="true">▾</span></button>
+              {menu === 'look' && (
+                <div className="menu-body">
+                  <div className="look-line">
+                    <span className="muted">Mode</span>
+                    <div className="seg2" role="group" aria-label="Mode">
+                      {p.themes.map((t) => <button key={t.id} className={theme.id === t.id ? 'on' : ''} aria-pressed={theme.id === t.id} onClick={() => p.setTheme(t.id)}>{t.name}</button>)}
+                    </div>
+                  </div>
+                  {!phone && (
+                    <div className="look-line">
+                      <span className="muted">Window</span>
+                      <div className="seg2" role="group" aria-label="Window">
+                        <button className={p.round ? 'on' : ''} aria-pressed={p.round} onClick={() => p.setRound(true)}>Round</button>
+                        <button className={!p.round ? 'on' : ''} aria-pressed={!p.round} onClick={() => p.setRound(false)}>Full</button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="look-line">
+                    <span className="muted">View</span>
+                    <div className="seg2" role="group" aria-label="View" title="Horizontal: the molecule across the window. Vertical: from the top of the window to the bottom, its start at the top; the writing stays level">
+                      <button className={!p.upright ? 'on' : ''} aria-pressed={!p.upright} onClick={() => p.setUpright(false)}>Horizontal</button>
+                      <button className={p.upright ? 'on' : ''} aria-pressed={p.upright} onClick={() => p.setUpright(true)}>Vertical</button>
+                    </div>
+                  </div>
+                  <label className="row slider">
+                    <span className="muted">Atom size</span>
+                    <input
+                      type="range" min={ATOM_SIZE_MIN} max={1} step={0.05} value={p.atomSize}
+                      onChange={(e) => p.setAtomSize(Number(e.target.value))}
+                      aria-valuetext={`${Math.round(p.atomSize * 100)}% of full size`}
+                    />
+                    <span className="muted readout">{p.atomSize >= 0.999 ? 'full' : `${Math.round(p.atomSize * 100)}%`}</span>
+                  </label>
+                  <label className="check" title="Shade the space each nucleotide fills, so the molecule's outline and the line between base pairs show">
+                    <input type="checkbox" checked={p.shading} onChange={(e) => p.setShading(e.target.checked)} /> Shading round the atoms
+                  </label>
+                  <label className="check" title="A few lines at the bottom left saying what the controls do in the present view">
+                    <input type="checkbox" checked={p.hints} onChange={(e) => p.setHints(e.target.checked)} /> Review controls
+                  </label>
+                </div>
+              )}
+
+              <button className="menu-row" onClick={() => p.setPathsOpen(true)}><PathsIcon /> Paths <span className="menu-key">P</span></button>
             </aside>
           )}
         </>

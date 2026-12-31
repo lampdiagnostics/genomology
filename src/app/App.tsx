@@ -15,7 +15,7 @@ import { openFiles, type OpenedFile } from './files';
 import { DEFAULT_LISTED, Pane, stepPace, type InfoKey } from './Pane';
 import { PathBar, splitPathFiles, usePaths } from './paths';
 import type { PointLook } from '../core/path';
-import { MOST_AWAY, NEAR_WHEEL, ViewController } from './view';
+import { MOST_AWAY, NEAR_WHEEL, ViewController, type HomeView } from './view';
 
 /** Flying with W A S D R F: the keys, how fast the zoom grows (e-folds a second) and how fast the viewer moves across (px a second). */
 const FLY_KEYS = ['w', 'a', 's', 'd', 'f', 'z', 'x'];
@@ -317,7 +317,13 @@ export function App() {
     if (more) setMore(false);
     else setHidden((h) => (h === 0 ? 1 : 0));
   }, [more]);
-  const home = useCallback(() => view.home(openingPx()), [view]);
+  // Home: the opening view, or the view set as Home (☰ More › Go to… › Set as Home) for this sequence.
+  const [homeAt, setHomeAt] = useState<HomeView | null>(null);
+  const homeAtRef = useRef(homeAt);
+  homeAtRef.current = homeAt;
+  useEffect(() => setHomeAt(null), [seq]);
+  const home = useCallback(() => view.home(openingPx(), homeAtRef.current ?? undefined), [view]);
+  const setHomeHere = useCallback((on: boolean) => setHomeAt(on ? view.snapshot() : null), [view]);
 
   // The keys that are held (the owner, 29 Dec 2026). W A S D move the viewer up, left, down and
   // right, so the picture goes the other way: the keyboard's way of taking hold of the molecule
@@ -524,7 +530,7 @@ export function App() {
         atomSize={atomSize} setAtomSize={setAtomSize} shading={shading} setShading={setShading} upright={upright} setUpright={setUpright} hints={hints} setHints={setHints} listed={listed} setListed={setListed}
         hidden={hidden} quiet={quiet} more={more} setMore={setMore} pathsOpen={pathsOpen} setPathsOpen={setPathsOpen} help={help} setHelp={setHelp}
         opened={opened} pickPart={pickPart} models={models} model={model} pickModel={pickModel}
-        closeFile={closeFile} chooseFile={chooseFile} home={home}
+        closeFile={closeFile} chooseFile={chooseFile} home={home} homeSet={homeAt !== null} setHomeHere={setHomeHere}
       />
       {pathsOpen && hidden === 0 && !quiet && <Suspense fallback={null}><PathsPanel paths={paths} seq={seq} close={() => setPathsOpen(false)} chooseFile={chooseFile} /></Suspense>}
       <PathBar paths={paths} hidden={hidden !== 0} />

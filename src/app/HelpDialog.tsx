@@ -55,7 +55,7 @@ export default function HelpDialog({ onClose, theme, at }: { onClose: () => void
             <Row how={<Arrows />}>Travel along the sequence</Row>
             <Row how={<><K>Space</K></>}>Hold still, or move</Row>
             <Row how={<><K>+</K><K>−</K></>}>Zoom in and out</Row>
-            <Row how={<K>0</K>}>Home: back to the start</Row>
+            <Row how={<K>0</K>}>Home: the opening view, at once</Row>
             <Row how={<K>M</K>}>Hide or show the menu</Row>
             <Row how={<><K>?</K><K>Esc</K></>}>Open and close this page</Row>
 
@@ -86,7 +86,7 @@ export default function HelpDialog({ onClose, theme, at }: { onClose: () => void
             <Row how={<><K>Option</K> + <K>←</K><K>↑</K><K>↓</K><K>→</K></>}>Tapped: a quarter turn. Held: turn for as long as you hold</Row>
             <Row how={<><K>J</K><K>L</K></>}>Move by itself toward 5′ or 3′; again for the next pace</Row>
             <Row how={<><K>Space</K> <span className="or">or</span> <K>K</K></>}>Hold still, or move</Row>
-            <Row how={<K>0</K>}>Home: the start, side-on and level</Row>
+            <Row how={<K>0</K>}>Home: the opening view, at once</Row>
             <Row how={<><K>PgUp</K><K>PgDn</K></>}>The sequence before or after, in a file of several</Row>
             <Row how={<K>P</K>}>Paths: make, play and record</Row>
             <Row how={<K>Enter</K>}>Making a path: add this view. Otherwise: play</Row>
@@ -113,8 +113,8 @@ export default function HelpDialog({ onClose, theme, at }: { onClose: () => void
           <li><b>No closer than the opening view</b>, and nothing stretches the molecule: it is never drawn out of shape there.</li>
           <li><b>The place you set out from stays in the middle</b> as you zoom out. First the molecule lies straight across the window, with its genes over it. Zooming out farther it curves into a circle, with that place at the top; farther still, it grows smaller.</li>
           <li><b>Zooming keeps the view</b>: in or out, you go on looking the same way. A quarter turn about the upright axis is end-on; there, at the atoms, base pairs appear or disappear one at a time as it moves.</li>
-          <li><b>Upright</b> (☰ More › Look): the molecule from the top of the window to the bottom, its start at the top, with the writing still level.</li>
-          <li><b>More sequences</b>: ☰ More › Sequence lists the ones that come with the app.</li>
+          <li><b>Vertical</b> (☰ More › Look › View): the molecule from the top of the window to the bottom, its start at the top, with the writing still level.</li>
+          <li><b>More sequences</b>: ☰ More › Sequences lists the ones that come with the app.</li>
         </ul>
 
         <h3>Paths (presentations)</h3>
@@ -151,7 +151,6 @@ export default function HelpDialog({ onClose, theme, at }: { onClose: () => void
           <li><b>Ideal B-DNA</b> (Arnott &amp; Hukins 1972): 3.38 Å a pair, 10 pairs a turn. Real DNA has about 10.5, and bends.</li>
           <li><b>Atoms</b>: no hydrogens; balls smaller than real atoms (☰ More › Atom size).</li>
           <li><b>The wheel</b> is a way to see the whole, not the molecule's shape.</li>
-          <li><b>Stretched?</b> ☰ More › Listed under the title › Showing says whether the picture is in its true shape.</li>
           <li><b>PhiX174</b>: Illumina's reference; {PHIX_DIFFERENCES.length} bases differ from NC_001422.1 ({PHIX_DIFFERENCES.map((d) => `${d.pos} ${d.refseq}→${d.illumina}`).join(', ')}). Drawn double-stranded; the virus carries one strand.</li>
           <li><b>Your files</b>: other letters become N; always shown as a circle: where a file says linear, the join of end and start is marked; reads are not assembled (first 5,000 shown).</li>
         </ul>

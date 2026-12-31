@@ -203,3 +203,26 @@ input { width: 7.5em; user-select: text; -webkit-user-select: text; }
 .phone .howto h2 { font-size: 20px; margin: 20px 0 10px; }
 .phone .howto-tabs { margin-right: 52px; }
 .phone .howto-tabs button { font-size: 13px; }
+
+/* ☰ More: a stack of rows; three of them open a list under them. */
+.menu { width: 290px; padding: 10px; }
+.menu-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; font-weight: 600; text-align: left; }
+.menu-row:last-child { margin-bottom: 0; }
+.menu-row svg { width: 20px; height: 20px; }
+.menu-row .chev, .menu-row .menu-key { margin-left: auto; color: var(--muted); font-weight: 400; }
+.menu-row .chev { transition: transform 0.15s ease; }
+.menu-row[aria-expanded="true"] { border-color: var(--accent); }
+.menu-row[aria-expanded="true"] .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .menu-row .chev { transition: none; } }
+.menu-body { margin: -2px 0 10px; padding: 2px 4px 2px; }
+.menu-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 8px; text-align: left; white-space: normal; }
+button.menu-item:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.menu-item[aria-current="true"] { color: var(--accent); font-weight: 600; }
+.menu-item .muted { flex: none; font-weight: 400; }
+.look-line { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 8px; margin: 7px 0; }
+.seg2 { display: flex; border: 1px solid var(--panel-border); border-radius: 8px; overflow: hidden; }
+.seg2 button { flex: 1; border: 0; border-radius: 0; padding: 4px 6px; min-height: 30px; }
+.seg2 button + button { border-left: 1px solid var(--panel-border); }
+.seg2 button.on { background: var(--accent); color: var(--bg); }
+.menu-body .slider { margin: 9px 0 6px; }
+.menu-body select, .menu-body input[type="text"], .menu-body input:not([type]) { max-width: 100%; }

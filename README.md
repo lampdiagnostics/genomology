@@ -32,7 +32,7 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 | The pace | ◀◀ ▶▶ in the dock, or J L: one ladder, from the fastest toward 5′ down through a hold and up to the fastest toward 3′ |
 | Zoom (the levels of detail) | Shift + scroll, Shift + ↑ ↓, pinch, + and −; the scale (bottom right) steps out. No closer than the opening view |
 | Move the molecule about the window | click and drag; W A S D (you move up, left, down, right; the picture the other way). Never right out of the window |
-| Upright | ☰ More › Look › Upright: the molecule top to bottom, the writing level |
+| Vertical | ☰ More › Look › View › Vertical: the molecule top to bottom, the writing level |
 | Nearer and farther, the picture as it is | hold Z, X |
 | Faster | hold F with any held key |
 | Turn the view | Option + scroll, drag or the arrows (sideways: about the upright axis; up and down: about the level one) |
@@ -40,12 +40,12 @@ It opens quietly: three seconds of the helix drifting by with no words and no co
 | Hide | H: the controls, then the writing too, then all back |
 | Paths | ▷ (top right, or P): make a path of points (Enter adds one), ▷ Play, ⏺ Record as an MP4 |
 
-Top left: the title (name, Beta, position, and what you choose in ☰ More › Listed under the title). Top right: Home, open a file, ▷ Paths, ☰ More. Bottom left: the dock (bottom centre on a phone). Bottom right: the scale. Three looks: Dark, Bright, Colour.
+Top left: the title (name, Beta, position, the sequence's name). Top right: Home, open a file, ▷ Paths, ☰ More. Bottom left: the dock (bottom centre on a phone). Bottom right: the scale. Three looks: Dark, Bright, Colour.
 
 ## How true it is
 
 - **Geometry**: the B-DNA fiber model of Arnott & Hukins (1972), atom for atom, for every base pair: rise 3.38 Å, twist 36°, 10 bp a turn, right-handed. DNA in water has about 10.5 bp a turn, and real DNA bends; here every pair is ideal, and How to says so.
-- **Stretching** is allowed; whether the picture is in its true shape is said under the title when ☰ More › Listed under the title › Showing is ticked (the line under the scale was taken out in 0.2.1).
+- **Stretching**: whether the picture is in its true shape is no longer said on the screen: the line that said so ("Showing", listed under the title when chosen) can no longer be chosen, since ☰ More no longer has that list (31 December 2026).
 - **Amino acids in six frames** (always shown at the letters; no tick box since 0.3.0) are read by the standard genetic code only, whatever the organism: mitochondria, *Mycoplasma* and others that use another code are not yet read by their own.
 - **The wheel** is a way to see the whole, not the molecule's shape. A linear molecule closed into a circle is marked as such.
 - **An unknown base (N)** has no atoms of its own: its grey shape is a stand-in (the atoms of an A·T pair, without the bonds between the two), and a line on screen says so whenever one is in view as atoms.
